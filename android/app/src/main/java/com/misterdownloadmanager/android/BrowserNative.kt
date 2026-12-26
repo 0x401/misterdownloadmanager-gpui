@@ -38,7 +38,7 @@ object BrowserNative {
     external fun nativeAddLink(url: String)
 
     /** MDM's page 
-ame (downloads, queues, settings) shown when MDM's screen comes to the front. */
+ame (downloads, home, queues, settings) shown when MDM's screen comes to the front. */
     external fun nativeShowTab(name: String)
 
     /** A block list downloaded with MDM's engine into `path`: null when there, else why not. */

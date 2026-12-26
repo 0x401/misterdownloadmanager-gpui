@@ -98,10 +98,8 @@ impl Tool {
                 });
             }
         };
-        crate::chosen::chosen(dir, h).filter(|c| {
-            // A gallery-dl too old for MDM is passed over (#236): MDM's own is used.
-            !(self == Tool::GalleryDl && crate::gallery::too_old(&c.version))
-        })
+        // One too old for MDM is passed over (#236): MDM's own is used.
+        crate::chosen::in_use(dir, h)
     }
 }
 
@@ -1019,6 +1017,8 @@ pub async fn heal(
 
 /// Whether a failure `message` of `tool` usually means the tool is out of date with the site: a
 /// newer release is then worth looking for. yt-dlp's words, from its source:
+/// - `no such option: …`, to an option MDM passes that came with a later release (a version MDM
+///   couldn't read when it was chosen; else `chosen::too_old` finds it first);
 /// - `Unable to extract …` (an extractor's pattern no longer matches the page);
 /// - `Unsupported URL` for a page it looked up before;
 /// - its bug-report hint, `… Confirm you are on the latest version using yt-dlp -U`;
@@ -1044,6 +1044,7 @@ pub fn outdated(tool: Tool, message: &str) -> bool {
     match tool {
         Tool::YtDlp => {
             any(&[
+                "no such option",
                 "unable to extract",
                 "unsupported url",
                 "confirm you are on the latest version",
@@ -1871,6 +1872,7 @@ mod tests {
             "yt-dlp failed: [youtube] jNQXAC9IVRw: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed.".to_owned(),
             "yt-dlp failed: [youtube] jNQXAC9IVRw: Signature solving failed: Some formats may be missing.".to_owned(),
             "yt-dlp failed: No video formats found!".to_owned(),
+            "yt-dlp failed: yt-dlp: error: no such option: --no-update".to_owned(),
             "yt-dlp failed: [youtube] aqz-KE-bpKQ: The page needs to be reloaded.".to_owned(),
             fixture("bot-check.stderr"),
             fixture("api-403.stderr"),

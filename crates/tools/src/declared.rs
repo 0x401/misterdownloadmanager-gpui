@@ -160,6 +160,7 @@ pub fn look_up(
                     proxy,
                     ..reader.opts.clone()
                 },
+                named_over_https: reader.named_over_https,
             };
             &ruled
         }

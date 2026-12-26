@@ -470,7 +470,12 @@ pub fn merge_external_subs(video: &mut mdm_tools::resolve::Video, subs: &[mdm_ip
         };
         video
             .subtitles
-            .push(mdm_tools::resolve::Track { code, name: label });
+            // Captured from the page itself, not a translation (`tlang=`).
+            .push(mdm_tools::resolve::Track {
+                code,
+                name: label,
+                translated: false,
+            });
     }
 }
 
@@ -753,6 +758,11 @@ impl VideoHub {
         }
         let engine = mdm_tools::streams::Engine {
             handle: self.runtime.handle().clone(),
+            named_over_https: mdm_tools::ruleheaders::over_https([
+                context.page_url.as_deref(),
+                context.referer.as_deref(),
+                context.origin.as_deref(),
+            ]),
             opts,
         };
         // The browser menu's look-up is reused for this one start, while its

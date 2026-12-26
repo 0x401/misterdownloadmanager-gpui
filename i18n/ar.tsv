@@ -251,6 +251,11 @@
 #. in a download's log, after extracting
 #. {n} = a number (keep the braces as they are)
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	كان لـ{n} ملف اسم ملف موجود بالفعل وتم ترقيمه|كان لـ{n} ملف اسم ملف موجود بالفعل وتم ترقيمه|كان لـ{n} ملفين اسم ملف موجود بالفعل وتم ترقيمهما|كان لـ{n} ملفات اسم ملف موجود بالفعل وتم ترقيمها|كان لـ{n} ملفا اسم ملف موجود بالفعل وتم ترقيمه|كان لـ{n} ملف اسم ملف موجود بالفعل وتم ترقيمه
+#. count in excludednames.rs
+#. event log entry of a torrent added without asking (an RSS rule, the watched folder, a magnet link): {n} of its files have a name listed in Add torrent → Excluded names and are not downloaded
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file left out: its name is in Excluded file names|{n} files left out: their names are in Excluded file names	تُرك {n} ملف: اسمه في «أسماء الملفات المستبعدة»|تُرك ملف واحد ({n}): اسمه في «أسماء الملفات المستبعدة»|تُرك ملفان ({n}): اسماهما في «أسماء الملفات المستبعدة»|تُركت {n} ملفات: أسماؤها في «أسماء الملفات المستبعدة»|تُرك {n} ملفا: أسماؤها في «أسماء الملفات المستبعدة»|تُرك {n} ملف: أسماؤها في «أسماء الملفات المستبعدة»
 #. count in filetreeview.rs; count in phonefiletree.rs
 #. the phone's torrent files: how many files the search and the kind filter show
 #. {n} = a number (keep the braces as they are)
@@ -2221,6 +2226,10 @@
 #. a country's name (where a download's server is)
 	Cook Islands	جزر كوك
 #. text in settingsnames.rs
+#. Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+#, machine
+	Cookie and Authorization on to unprotected (http) addresses	Cookie و Authorization إلى العناوين غير المحمية (http)
+#. text in settingsnames.rs
 #. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
 #, machine
 	Cookie file for video sites	ملف تعريف الارتباط لمواقع الفيديو
@@ -2960,6 +2969,10 @@
 #. Options → Regional → Videos' sound: the first choice, each video's own sound (the language it was made in), the default
 #, machine
 	Each video's original	مقطع الفيديو الأصلي
+#. text in the Download video window
+#. in the Subtitles list of Download video for a whole playlist: each video's subtitles in the language that video is spoken in
+#, machine
+	Each video's own language	اللغة الأصلية لكل فيديو
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Ecuador	الإكوادور
@@ -3091,6 +3104,10 @@
 #. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
 #, machine
 	Every download in this file is in your list already.	كل تنزيل في هذا الملف موجود بالفعل في قائمتك.
+#. text in excludednames.rs
+#. why a torrent wasn't added without asking: every one of its files has a name listed in Add torrent → Excluded names
+#, machine
+	every file of it is an excluded name	كل ملفاته أسماء مستبعدة
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 #, machine
@@ -3115,6 +3132,10 @@
 	Example:	مثال:
 #. text in the Options window; text in phoneoptions.rs
 	Exceptions:	الاستثناءات:
+#. text in phonefiletree.rs
+#. a torrent file in place of its download priority: not downloaded, because its name is in the user's list of excluded file names (Add torrent → Excluded names)
+#, machine
+	Excluded	مستبعد
 #. text in settingsnames.rs; text in the Add torrent window; text in torrentphone.rs
 #. Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
 #. Excluded names window title (Add torrent → Excluded names...)
@@ -3481,9 +3502,9 @@
 #, machine
 	For 8 hours	لمدة 8 ساعات
 #. text in the Add torrent window
-#. Excluded names: under the box; they apply to every torrent added from now on, RSS rules included
+#. Excluded names: under the box; they apply to every torrent added from now on, also those added without the Add torrent window (RSS rules, the watched folder, magnet links from Link grabber or a phone)
 #, machine
-	For every torrent added from now on; RSS rules leave these files out.	لكل تورنت يضاف من الآن فصاعدا؛ تستبعد قواعد RSS هذه الملفات.
+	For every torrent added from now on, also those added without asking.	لكل تورنت يُضاف من الآن فصاعدًا، بما في ذلك ما يُضاف دون سؤال.
 #. text in the Batch download window
 #. {address} = an example web address with a * in the file name
 	For example:  {address}	على سبيل المثال: {address}
@@ -5908,6 +5929,10 @@
 #. the phone's empty Unfinished filter: its title
 #, machine
 	Nothing unfinished	لا يوجد شيء غير مكتمل
+#. text in errors.rs
+#. a torrent through a debrid service: every file of it has a name listed in Add torrent → Excluded names, so nothing was downloaded
+#, machine
+	Nothing was downloaded: every file of this torrent is an excluded name	لم يُنزَّل شيء: كل ملفات هذا التورنت أسماء مستبعدة
 #. text in phonesettings.rs
 #. the phone's Settings: the page of the notifications' settings
 #, machine
@@ -7318,6 +7343,10 @@
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 #, machine
 	Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal.	يرسل الإرسال التلقائي موضع حدوث المشكلة في كود MDM، ونسخة MDM والنظام اللذين كانا يعملان، وملاحظتك بسرية. لا يرسل أي معلومات شخصية.
+#. text in requestedit.rs
+#. Site rule: check box; Cookie and Authorization are header names and stay as they are; "on to": where a secure (https) page or link leads. http addresses are the unprotected ones (not https)
+#, machine
+	Send Cookie and Authorization on to unprotected (http) addresses	تمرير Cookie و Authorization إلى العناوين غير المحمية (http)
 #. text in the Options window
 #. checkbox: MDM sends its crash, freeze and internal error reports to its developers by itself (the user agreed); unticked, the crash report window offers to send each one from the browser
 #, machine
@@ -8918,6 +8947,10 @@
 #. text in errors.rs
 	the server answered {status}	أجاب الخادم {status}
 #. text in errors.rs
+#. why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
+#, machine
+	the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick "{box}" in Options → Connection → Site rules	أجاب الخادم {status}: أدّت صفحة آمنة أو رابط آمن إلى هذا العنوان غير المحمي (http)، لذلك لم يُرسل MDM إليه Cookie و Authorization الخاصين بقاعدة الموقع. لإرسالهما، حدّد «{box}» في الخيارات ← الاتصال ← قواعد المواقع
+#. text in errors.rs
 	the server can't send parts of the file, so it can't be resumed	لا يمكن للخادم إرسال أجزاء من الملف، لذلك لا يمكن متابعته
 #. text in errors.rs
 #. Zip preview (#1775): the server doesn't send parts of a file (HTTP ranges), so MDM can't fetch only some files from inside a ZIP; the whole archive still downloads
@@ -10509,6 +10542,10 @@
 #. the phone's Settings → General: a row; what happens when a link added is one already in the downloads list
 #, machine
 	When a link is already in the list	عندما يكون الرابط موجودا بالفعل في القائمة
+#. text in requestedit.rs
+#. Site rule: under the check box "Send Cookie and Authorization on to unprotected (http) addresses"; Cookie and Authorization are header names and stay as they are
+#, machine
+	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.	عندما تؤدي صفحة آمنة (https) أو رابط آمن إلى عنوان غير محمي (http)، يُرسَل Cookie و Authorization الخاصان بهذه القاعدة إليه أيضًا، حيث يمكن لآخرين على شبكتك قراءتهما. أما عنوان http الذي تضيفه بنفسك فيتلقاهما دائمًا.
 #. text in the Options window
 #, machine
 	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.	عند إيقاف تشغيله، تستمر التنزيلات في قائمة النافذة الرئيسية. انقر نقرا مزدوجا فوق أحدها هناك لرؤية تقدمه.
@@ -11426,6 +11463,11 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	{site}'s list of files couldn't be read.	تعذر قراءة قائمة ملفات {site}.
+#. text in settingsio.rs
+#. Import settings: a site rule ({site}) of the file has the check box {box} ticked; this computer's rule for the site has a sign-in the file doesn't, so the box is left unticked. {box}: the check box's own text, as in the Site rule window
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site}: this computer's own sign-in is kept, so "{box}" stays off	{site}: يبقى تسجيل الدخول الخاص بهذا الكمبيوتر محفوظًا، لذلك يبقى «{box}» غير محدد
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} بايت)

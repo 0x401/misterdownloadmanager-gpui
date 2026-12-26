@@ -267,12 +267,13 @@ async fn aria2_programs_drive_mdm() {
         }
     }
 
-    // A small file, named and placed by the program.
+    // A small file, named and placed by the program, with the `check-certificate` AList's web page
+    // sends: not an option an add takes, in MDM or in aria2, and no reason to lose the download.
     let folder = downloads.path().join("from-aria2");
     let gid = rpc
         .ok(
             "aria2.addUri",
-            json!([[lab.url("/gen/3M?seed=7")], {"dir": folder.to_string_lossy(), "out": "first.bin", "split": "4"}]),
+            json!([[lab.url("/gen/3M?seed=7")], {"dir": folder.to_string_lossy(), "out": "first.bin", "split": "4", "check-certificate": "false"}]),
         )
         .await;
     let gid = gid.as_str().unwrap().to_owned();

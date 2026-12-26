@@ -51,7 +51,7 @@ pub fn place_key(id: u64) -> egui::Id {
 /// streams chosen, no byte yet, #2731), where a "0%" would be one more zero. The name keeps its
 /// own direction (an Arabic one doesn't pull the percentage after it).
 fn window_title(frac: Option<f64>, starting: bool, name: &str) -> String {
-    let name = crate::i18n::isolate(name);
+    let name = crate::i18n::file_name(name);
     match frac {
         Some(f) if !starting => format!("{}% {name}", (f * 100.0).floor() as u32),
         _ => name,
@@ -449,6 +449,9 @@ pub struct Progress {
     /// its Trackers tab, to report.
     pending_peer: Option<Action>,
     show_complete: bool,
+    /// The user ticked or unticked it in this window: it stays as they left it
+    /// ([`Self::follow_complete`]).
+    complete_picked: bool,
     /// What its sharing does, or will once it finishes (the General tab says so, #2577;
     /// `torrents::sharing_row`).
     pub sharing: String,
@@ -572,6 +575,11 @@ impl Progress {
         self.details_toggled.take()
     }
 
+    /// The excluded file names (#2738), as they are now: the Files tab marks the files they name.
+    pub fn set_excluded(&mut self, names: std::sync::Arc<crate::filematch::Excluded>) {
+        self.files_tab.excluded = names;
+    }
+
     pub fn new(id: u64, show_complete: bool) -> Self {
         Progress {
             phone_covered: false,
@@ -599,6 +607,7 @@ impl Progress {
             files_tab: Default::default(),
             pending_peer: None,
             show_complete,
+            complete_picked: false,
             sharing: String::new(),
             host: None,
             kept: Default::default(),
@@ -1753,6 +1762,22 @@ impl Progress {
         self.show_complete
     }
 
+    /// "Show download complete dialog" ticked or unticked in this window: this file's own from
+    /// now on.
+    pub(crate) fn pick_complete(&mut self, on: bool) {
+        self.show_complete = on;
+        self.complete_picked = true;
+    }
+
+    /// `setting`: Options' "Show download complete dialog" now. A window left as it opened goes
+    /// with it ("Don't show this dialog again" in one download's window is for those still
+    /// running too); one where the user chose, the tick or what to do instead, keeps its own.
+    pub fn follow_complete(&mut self, setting: bool) {
+        if !(self.complete_picked || self.hang_up || self.exit || self.turn_off_on) {
+            self.show_complete = setting;
+        }
+    }
+
     /// Options on completion's other settings, when they apply (the complete dialog is off).
     pub fn when_done(&self) -> Option<crate::queue::WhenDone> {
         (!self.show_complete).then(|| crate::queue::WhenDone {
@@ -1801,13 +1826,17 @@ impl Progress {
             "save-to-path",
         );
         self.texts.keep(ui, "save-to-path");
+        let mut show = self.show_complete;
         winui::checkbox(
             ui,
             o + vec2(33.0, 55.0),
-            &mut self.show_complete,
+            &mut show,
             "Show download complete dialog",
             true,
         );
+        if show != self.show_complete {
+            self.pick_complete(show);
+        }
         winui::etched_h(&p, o.x + 33.0, o.y + 74.0, 474.0);
         text(
             &p,
@@ -2268,7 +2297,7 @@ impl Progress {
             .flatten();
         let enabled = item.status != Status::Complete && disabled_reason.is_none();
         let edit_rc = r(o, edit_x, top, edit_w, 21.0);
-        let edit_resp = winui::edit(ui, edit_rc, &mut self.rename_text, enabled, false);
+        let edit_resp = winui::name_edit(ui, edit_rc, &mut self.rename_text, enabled);
         if edit_resp.changed() {
             self.on_rename_text_changed(std::time::Instant::now());
             if let Some(wait) = self.poll_rename_autosave(std::time::Instant::now()) {
@@ -2443,47 +2472,30 @@ impl Progress {
                 }
             }
             TTab::Peers => {
-                // Its web seeds (#2155) after the peers: a row's index stays its peer's.
-                let rows: Vec<Vec<String>> = d
-                    .peers
-                    .iter()
-                    .map(|q| {
-                        vec![
-                            q.addr.clone(),
-                            q.client.clone().unwrap_or_default(),
-                            crate::torrents::encrypted_text(q.encrypted).to_owned(),
-                            model::size(q.fetched),
-                            model::size(q.uploaded),
-                        ]
-                    })
-                    .chain(d.web_seeds.iter().map(|w| {
-                        vec![
-                            w.url.clone(),
-                            crate::torrents::web_seed_text(w).to_owned(),
-                            String::new(),
-                            model::size(w.fetched),
-                            String::new(),
-                        ]
-                    }))
-                    .collect();
+                crate::swarm::load_countries(ui.ctx(), &d.peers);
+                let (rows, flags) = crate::swarm::rows(&d.peers, &d.web_seeds);
                 let (_, chosen) = table_menu(
                     ui,
                     p,
                     o,
-                    "t-peers",
+                    // Not "t-peers": the widths kept under that name are for the five columns it
+                    // had before Country and Connection (#2738).
+                    "t-peers-2",
                     &[
                         // i18n: column title: the web address (URL)
                         (25.0, crate::i18n::mark("Address")),
+                        // i18n: column title: the country a torrent's peer is in, its flag before its name
+                        (137.0, crate::i18n::mark("Country")),
                         // i18n: column title: the peer's torrent program
-                        (170.0, crate::i18n::mark("Client")),
-                        // i18n: column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
-                        (300.0, crate::i18n::mark("Encrypted")),
+                        (215.0, crate::i18n::mark("Client")),
+                        // i18n: column title: how the connection to the peer is made; its cells say TCP or uTP, then encrypted or incoming when it is
+                        (299.0, crate::i18n::mark("Connection")),
                         // i18n: column title: how much came from the peer
-                        (375.0, crate::i18n::mark("Received")),
+                        (399.0, crate::i18n::mark("Received")),
                         // i18n: column title: how much went to the peer
-                        (450.0, crate::i18n::mark("Sent")),
+                        (459.0, crate::i18n::mark("Sent")),
                     ],
-                    &[165.0, 295.0, 370.0, 445.0],
+                    &[130.0, 208.0, 292.0, 392.0, 452.0],
                     &rows,
                     false,
                     None,
@@ -2494,6 +2506,7 @@ impl Progress {
                         // i18n: a torrent's Peers tab, right-click menu: never connect to this peer's address again (any torrent)
                         (crate::i18n::mark("&Ban this peer"), true),
                     ],
+                    Some((1, &flags)),
                 );
                 self.pending_peer = match chosen {
                     Some((_, 0)) => Some(Action::AddPeers),
@@ -2530,6 +2543,7 @@ impl Progress {
                         // i18n: a torrent's Trackers tab, right-click menu: take this tracker away from the torrent
                         (crate::i18n::mark("&Remove tracker"), true),
                     ],
+                    None,
                 );
                 // The row "None: ..." (no tracker) is no tracker to edit.
                 let tracker = |row: Option<usize>| row.and_then(|r| d.trackers.get(r)).cloned();
@@ -2603,22 +2617,11 @@ impl Progress {
                     vec![
                         // i18n: a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
                         t("Other seeds"),
-                        st.map_or(String::new(), |s| {
-                            crate::i18n::integer(u64::from(s.other_seeds))
-                        }),
+                        crate::swarm::seeds_text(item),
                     ],
                     vec![
                         t("Peers"),
-                        st.map_or(String::new(), |s| {
-                            crate::i18n::fmt(
-                                // i18n: {live} = peers connected now; {known} = peers heard of
-                                crate::i18n::t("{live} connected, {known} known"),
-                                &[
-                                    ("live", &crate::i18n::integer(s.peers_live as u64)),
-                                    ("known", &crate::i18n::integer(s.peers_seen as u64)),
-                                ],
-                            )
-                        }),
+                        st.map_or(String::new(), crate::swarm::peers_text),
                     ],
                     // What it sends now: a finished torrent's sharing shows here (#2800).
                     vec![
@@ -2628,7 +2631,7 @@ impl Progress {
                     vec![
                         // i18n: how much was sent to other peers
                         t("Sent"),
-                        model::size(sent),
+                        crate::swarm::sent_text(sent, st),
                     ],
                     // i18n: sent divided by received
                     vec![t("Share ratio"), ratio],
@@ -2847,12 +2850,27 @@ fn table_sized(
     checks: Option<&[bool]>,
     shown: usize,
 ) -> Option<usize> {
-    table_menu(ui, p, o, id, heads, seps, rows, icons, checks, shown, &[]).0
+    table_menu(
+        ui,
+        p,
+        o,
+        id,
+        heads,
+        seps,
+        rows,
+        icons,
+        checks,
+        shown,
+        &[],
+        None,
+    )
+    .0
 }
 
 /// [`table_sized`] whose right-click menu has `more` after Copy: a label with its mnemonic
 /// marked, and whether it acts on a row (greyed under the rows, where the menu opens too). The
-/// row clicked (None: under the rows) and the one chosen, by its place in `more`.
+/// row clicked (None: under the rows) and the one chosen, by its place in `more`. `flags`: a
+/// column of countries, and each row's, whose flag goes before the cell's text.
 #[allow(clippy::too_many_arguments)]
 fn table_menu(
     ui: &mut Ui,
@@ -2866,6 +2884,7 @@ fn table_menu(
     checks: Option<&[bool]>,
     shown: usize,
     more: &[(&'static str, bool)],
+    flags: Option<(usize, &[Option<mdm_geo::Country>])>,
 ) -> (Option<usize>, Option<(Option<usize>, usize)>) {
     let mut clicked = None;
     let mut chosen = None;
@@ -2910,7 +2929,11 @@ fn table_menu(
             .iter()
             .filter_map(|r| r.get(c).map(|t| table_cell_text(icons, c, t).into_owned()))
             .collect();
-        let lead = if c == 0 { lead0 } else { 6.0 };
+        let lead = match flags {
+            Some((at, _)) if at == c => 6.0 + crate::whereis::FLAG_ROOM,
+            _ if c == 0 => lead0,
+            _ => 6.0,
+        };
         crate::columns::fit_texts(p, titles[c], lead, cells.iter().map(String::as_str))
     });
     let visible = shown;
@@ -2968,12 +2991,23 @@ fn table_menu(
                 winui::rect(Rect::from_min_max(pos2(x0, top), pos2(x1, top + 17.0)))
                     .intersect(clip.clip_rect()),
             );
+            let countries = flags.filter(|(at, _)| *at == c).map(|(_, of)| of);
+            let flag = countries
+                .and_then(|of| of.get(first + k)?.as_ref())
+                .and_then(|of| crate::whereis::flag(ui.ctx(), &cell_clip, of, x, top + 12.0));
+            if flag.is_some() {
+                x += crate::whereis::FLAG_ROOM;
+            }
             let (rect, cut) =
                 winui::text_fit(&cell_clip, x, top + 12.0, &shown, winui::TEXT(), x1 - 4.0);
+            let rect = flag.map_or(rect, |f| f.union(rect));
             // Cells hold info hashes, folders, trackers, peers: copyable (whole on hover).
             let on: Vec<(&'static str, bool)> = more.iter().map(|(l, _)| (*l, true)).collect();
-            let (_, picked) =
+            let (resp, picked) =
                 winui::copyable_with(ui, rect.intersect(body), (id, first + k, c), cell, cut, &on);
+            if countries.is_some() && !cell.is_empty() {
+                resp.on_hover_text(crate::whereis::credit());
+            }
             if let Some(m) = picked {
                 chosen = Some((Some(first + k), m));
             }

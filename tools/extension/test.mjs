@@ -1276,6 +1276,12 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   load(off.api, false);
   await settle();
   assert.deepEqual(off.calls.filter((c) => c[0] === "dnr").pop()[1].addRules, []);
+  // WebM, FLAC and Opus are in File types from the start, as MP4 and MP3 are.
+  const newer = fakeApi({ firefox: false, types: "WEBM FLAC OPUS" });
+  load(newer.api, false);
+  await settle();
+  const marked = newer.calls.filter((c) => c[0] === "dnr").pop()[1].addRules.find((r) => r.action.type === "modifyHeaders");
+  assert.deepEqual(marked && marked.condition.responseHeaders[0].values, ["video/webm*", "audio/flac*", "audio/x-flac*", "audio/opus*"]);
   ok("opened types: the session rule follows the app's list");
 }
 
@@ -3631,6 +3637,12 @@ function samplePage(html) {
     bestPageStream(`{"hls":"https:\\/\\/c.example.com\\/v\\/master.m3u8?a=1\\u0026amp;b=2"}`),
     "https://c.example.com/v/master.m3u8?a=1&amp;b=2",
     "\\u0026amp; undone once",
+  );
+  // JSON inside a script's string (Next.js pages): the quote that ends the address is written \\".
+  assert.equal(
+    bestPageStream(String.raw`self.__next_f.push([1,"{\"hls\":\"https://c.example.com/v/master.m3u8?a=1\u0026b=2\",\"id\":7}"])`),
+    "https://c.example.com/v/master.m3u8?a=1&b=2",
+    "an escaped quote ends the address",
   );
   assert.equal(bestPageStream("<p>no video here, just video.mp4</p>"), "", "none");
   // The page is read as a look-up starts, never as the button follows the pointer (describe).
@@ -7722,6 +7734,7 @@ for (const here of [true, false]) {
   const closedAsk = (m) => new Promise((r) => closed.listeners.message(m, sender, (v) => r(JSON.parse(JSON.stringify(v)))));
   assert.deepEqual(await closedAsk({ type: "link", url: "https://x.test/d.pdf" }, sender), { taken: false });
   assert.deepEqual(await closedAsk({ type: "link", url: "https://x.test/d%2Epdf?x=.zip" }), { taken: false });
+  for (const type of ["mp4", "webm", "flac", "opus"]) assert.deepEqual(await closedAsk({ type: "link", url: `https://x.test/d.${type}` }), { taken: false }, type);
   const zip = "https://x.test/d%2Ez%69p?x=.pdf";
   assert.deepEqual(await closedAsk({ type: "link", url: zip }), { taken: true });
   assert.deepEqual(natives(closed.calls).map((m) => [m.url, m.filename]), [[zip, "d.zip"]]);
@@ -7752,7 +7765,10 @@ for (const here of [true, false]) {
         this.clicks = 0;
       }
       closest() {
-        return this;
+        return this.href ? this : null;
+      }
+      matches() {
+        return Boolean(this.href);
       }
       getAttribute(n) {
         return this.attrs[n] || "";
@@ -7763,7 +7779,7 @@ for (const here of [true, false]) {
       dispatchEvent(ev) {
         this.clicks++;
         this.again = ev;
-        const plain = { type: "click", button: 0, isTrusted: false, target: this, preventDefault() {} };
+        const plain = { type: "click", button: 0, isTrusted: false, target: this, composedPath: () => [this], preventDefault() {} };
         handlers.click(plain);
         handlers["click:bubble"](plain);
       }
@@ -7813,10 +7829,13 @@ for (const here of [true, false]) {
     // A person's click: the button pressed, then the click going down to the link (capture) and
     // back up to the window (`page`: what the page's own listener does with it on the way).
     const click = (href, extra = {}, attrs, page = () => {}) => {
-      const { deleteKey, ...keys } = extra;
+      // `component`: the link is in a web component's open shadow root, so the window is told the
+      // component as the target, and only the event's path has the link.
+      const { deleteKey, component, ...keys } = extra;
       if (deleteKey) keyDown(deleteKey === true ? "Delete" : deleteKey);
       const a = new Element(href, attrs);
-      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: a, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
+      const path = component ? [a, {}, new Element("")] : [a];
+      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: path.at(-1), composedPath: () => path, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
       handlers.pointerdown({ ...e, type: "pointerdown" });
       handlers.click(e);
       // `false`: the page stopped the click, so it never reaches the window again.
@@ -7964,6 +7983,31 @@ for (const here of [true, false]) {
     assert.deepEqual(t.sent.slice(said), [{ type: "plain-click", url: "https://x.test/f/a.zip" }], `${who}: said once, as plain`);
   }
   ok("Safari: page.js holds a click on a listed file type, never Alt or other types; #332, #1494: Alt said at the press, the link followed in every browser");
+
+  // A link inside a web component is a link like any other: the bypass key, a plain click, a
+  // magnet link, and Safari's hold.
+  {
+    const url = "https://x.test/f/a.zip";
+    t = await run({ taken: true });
+    t.click(url, { altKey: true });
+    await t.settle();
+    const plain = t.sent.splice(0);
+    assert.deepEqual(plain[0], { type: "bypass", url, press: true });
+    ({ a, e } = t.click(url, { altKey: true, component: true }));
+    await t.settle();
+    assert.deepEqual(t.sent, plain, "a web component's link: Alt, as on any link");
+    assert.ok(e.defaultPrevented && a.clicks === 1, "a web component's link: followed");
+    t.sent.length = 0;
+    t.click(url, { component: true });
+    assert.deepEqual(t.sent, [{ type: "plain-click", url }], "a web component's link: a plain click");
+    t.sent.length = 0;
+    const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+    assert.ok(t.click(magnet, { component: true }).e.defaultPrevented, "a web component's magnet link");
+    assert.deepEqual(t.sent, [{ type: "magnet", url: magnet }]);
+    t = await run({ safari: true, taken: true });
+    assert.ok(t.click(url, { component: true }).e.defaultPrevented, "Safari: a web component's link is held");
+    ok("a link inside a web component: the bypass key, a plain click and a magnet link are seen there too");
+  }
 
   // Options → General → Keys: another key is the one that leaves a link's download to the
   // browser; Alt is then the browser's own, like any other modifier.
@@ -9479,6 +9523,20 @@ const until = async (what, ms, check) => {
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
+}
+// Half an emoji (a title cut at its 300th unit, a label or a title the page cut) made the host
+// refuse the whole message: the halves go, whole emoji stay.
+{
+  const page = "https://watch.example/ep3";
+  const { api, calls, listeners } = fakeApi({ firefox: false, rules: { videoLookup: true } });
+  load(api, false);
+  await settle();
+  const kept = `${"a".repeat(297)}😀`;
+  const subs = [{ url: "https://cdn.example/subs/de.vtt", label: "\ude00Deutsch\ud83d" }];
+  await new Promise((r) => listeners.message({ type: "video-lookup", url: page, title: `${kept}😀 and more`, subs }, { id: "ours", url: page, frameId: 0, tab: { id: 93, url: page } }, r));
+  const m = natives(calls).find((x) => x.videoLookup);
+  assert.deepEqual([m.videoLookup.title, m.subs[0].name], [kept, "Deutsch"]);
+  ok("half an emoji in a title or a subtitle's label never goes to the host");
 }
 // #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
 // repository and user folders.

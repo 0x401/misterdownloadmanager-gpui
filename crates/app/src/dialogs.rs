@@ -356,7 +356,7 @@ fn stack_rtl() -> bool {
     if let Some(rtl) = TEST_RTL.get() {
         return rtl;
     }
-    crate::i18n::rtl()
+    crate::direction::mirrored()
 }
 
 #[cfg(test)]
@@ -654,7 +654,11 @@ const CASCADE_STEP: f32 = 28.0;
 /// given by `dialog_window` before it is placed) times [`CASCADE_STEP`]; nothing for the first.
 fn cascade_offset(ctx: &egui::Context, key: egui::Id) -> egui::Vec2 {
     let k = ctx.data(|d| d.get_temp::<usize>(key.with("cascade")).unwrap_or(0)) as f32;
-    let along = if crate::i18n::rtl() { -1.0 } else { 1.0 };
+    let along = if crate::direction::mirrored() {
+        -1.0
+    } else {
+        1.0
+    };
     vec2(along * CASCADE_STEP * k, CASCADE_STEP * k)
 }
 
@@ -2134,6 +2138,14 @@ impl AddUrl {
         self.error = Some(why);
     }
 
+    /// The address in the box: a torrent's bare info hash (#2738) is its magnet link.
+    fn typed(&self) -> Result<Url, url::ParseError> {
+        match crate::infohash::typed(&self.address) {
+            Some(magnet) => Url::parse(&magnet),
+            None => crate::model::parse_address(&self.address),
+        }
+    }
+
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
@@ -2164,6 +2176,13 @@ impl AddUrl {
             }
             _ => clip,
         };
+        // A torrent's info hash (#2738), shown as the magnet link it is taken for.
+        if let Some(magnet) =
+            crate::infohash::named(clip).or_else(|| crate::infohash::bare_hex(clip))
+        {
+            self.address = magnet;
+            return;
+        }
         if let Ok(u) = Url::parse(clip)
             && (mdm_engine::supported(&u) || u.scheme() == "magnet")
         {
@@ -2212,9 +2231,11 @@ impl AddUrl {
         if let Some(clip) = self.clip.take() {
             self.fill_from_clipboard(&clip);
             // A phone: a link copied goes straight on to its sheet (Download File Info), where
-            // the address can still be changed or pasted.
+            // the address can still be changed or pasted. Not a bare hash: it may be a Git
+            // commit's id (#2738), so it waits in the box for the keyboard's Go.
             if phone
-                && let Ok(url) = crate::model::parse_address(&self.address)
+                && crate::infohash::bare_hex(&clip).is_none()
+                && let Ok(url) = self.typed()
                 && crate::edition::refused(url.as_str()).is_none()
                 && (mdm_engine::supported(&url) || url.scheme() == "magnet")
             {
@@ -2404,7 +2425,7 @@ impl AddUrl {
                 }
                 // While the page is read, OK waits: pressed again, it would read it twice.
                 if !self.reading && (ok || (enter && !list_was_open)) {
-                    match crate::model::parse_address(&self.address) {
+                    match self.typed() {
                         // A site this edition doesn't download from (edition.rs): why, here.
                         Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
                             self.error = crate::edition::refused(url.as_str());
@@ -2425,7 +2446,7 @@ impl AddUrl {
 
     /// The address typed or pasted, as OK hands it on: Done with it, or why not (`error`).
     fn go_on(&mut self) -> Outcome<NewUrl> {
-        match crate::model::parse_address(&self.address) {
+        match self.typed() {
             // A site this edition doesn't download from (edition.rs): why, here.
             Ok(url) if crate::edition::refused(url.as_str()).is_some() => {
                 self.error = crate::edition::refused(url.as_str());
@@ -2498,7 +2519,7 @@ impl AddUrl {
                 }
                 // A link pasted goes on at once, as a copied one does when the sheet opens.
                 if edited.pasted
-                    && let Ok(url) = crate::model::parse_address(&self.address)
+                    && let Ok(url) = self.typed()
                     && crate::edition::refused(url.as_str()).is_none()
                     && (mdm_engine::supported(&url) || url.scheme() == "magnet")
                 {
@@ -2611,7 +2632,7 @@ impl AddUrl {
                     ui.ctx().data_mut(|d| d.insert_temp(typed_key, now));
                 }
                 if let Some(at_t) = ui.ctx().data(|d| d.get_temp::<f64>(typed_key)) {
-                    let whole = crate::model::parse_address(&self.address).is_ok_and(|u| {
+                    let whole = self.typed().is_ok_and(|u| {
                         u.scheme() == "magnet"
                             || u.host_str().is_some_and(|h| {
                                 h.contains('.')
@@ -2751,9 +2772,12 @@ struct AddUrlLayout {
 
 impl AddUrlLayout {
     fn for_window() -> Self {
+        let client = [560.0, 115.0];
+        // The rects are made before the window enters its own surface, so they are mirrored here.
+        let _surface = winui::Surface::enter(0.0, client[0]);
         let o = Pos2::ZERO;
         AddUrlLayout {
-            client: [560.0, 115.0],
+            client,
             address_label: egui::pos2(12.0, 25.0),
             address: r(o, 68.0, 11.0, 396.0, 21.0),
             group: Some(r(o, 11.0, 45.0, 453.0, 40.0)),
@@ -2992,6 +3016,9 @@ pub struct FileInfo {
     /// The download already running while the dialog shows (Options → Downloads → "Start
     /// downloading immediately while displaying Download File Info dialog").
     pub early: Option<u64>,
+    /// Save As when that download started: left so, Start asks for no other place, even when the
+    /// engine numbered the file (its name was taken by then).
+    pub early_dest: Option<PathBuf>,
     /// The folders downloads were saved to before, newest first (the Save As drop list).
     pub folders: Vec<String>,
     folders_open: bool,
@@ -3257,6 +3284,7 @@ impl FileInfo {
             typed: false,
             replacing: ReplaceGate::default(),
             early: None,
+            early_dest: None,
             folders: Vec::new(),
             folders_open: false,
             new_category: false,
@@ -3435,7 +3463,7 @@ impl FileInfo {
     /// `replace` (the dialog asked "Replace?" about that file and was answered Yes) the download
     /// replaces it as it completes, never before. Otherwise a name taken by the time the
     /// download starts is numbered then (`Item::number_at_start`), so nothing is overwritten.
-    fn set_saved(&mut self, path: &Path, replace: bool) {
+    pub(crate) fn set_saved(&mut self, path: &Path, replace: bool) {
         self.save_as = display_path(path);
         self.edited = true;
         // A look at the disk still under way for the name shown before would number this one
@@ -4006,7 +4034,7 @@ impl FileInfo {
                     // i18n: Download File Info: label before the file's name (its folder is in Save to, above)
                     lay.name_label.draw(&p, o, crate::i18n::t("File name"));
                     let name_rc = lay.name.translate(v);
-                    let name_box = winui::edit(ui, name_rc, &mut self.split.name, true, false);
+                    let name_box = winui::name_edit(ui, name_rc, &mut self.split.name, true);
                     let name_box = name_box.on_hover_text(whole.as_str());
                     // Opened, the keys are in File name (the name is what one changes here).
                     if !self.focused {
@@ -4582,7 +4610,7 @@ impl FileInfo {
                 let probing = shown_info.is_none();
                 let name_g = kit::layout(
                     ui,
-                    &crate::i18n::isolate(&name),
+                    &crate::i18n::file_name(&name),
                     Type::BodyLarge.font(),
                     t.on_surface,
                     text_w,
@@ -6018,13 +6046,13 @@ impl GroupDone {
                     );
                     for (k, f) in self.failed.iter().take(FAILED_SHOWN).enumerate() {
                         let line = if f.error.is_empty() {
-                            crate::i18n::isolate(&f.name)
+                            crate::i18n::file_name(&f.name)
                         } else {
                             crate::i18n::fmt(
                                 // i18n: one failed download in the summary of a group of downloads: {name} its file name, {error} why it failed
                                 crate::i18n::t("{name}: {error}"),
                                 &[
-                                    ("name", &crate::i18n::isolate(&f.name)),
+                                    ("name", &crate::i18n::file_name(&f.name)),
                                     ("error", &f.error),
                                 ],
                             )
@@ -6391,8 +6419,7 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
                 false,
             )
             .clicked();
-            let keys =
-                ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape));
+            let keys = ui.input(|i| i.key_pressed(egui::Key::Enter)) || winui::escape_pressed(ui);
             if ok || keys {
                 Outcome::Closed
             } else {
@@ -6619,8 +6646,8 @@ impl LimitNotice {
                     false,
                 )
                 .clicked();
-                let keys = ui
-                    .input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape));
+                let keys =
+                    ui.input(|i| i.key_pressed(egui::Key::Enter)) || winui::escape_pressed(ui);
                 if ok || keys {
                     Outcome::Closed
                 } else {
@@ -7106,7 +7133,7 @@ it from Mister Download Manager list of downloads?",
                             "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
                         ),
                         // A file name keeps its own direction (an Arabic one reads right to left).
-                        &[("name", &crate::i18n::isolate(&name))],
+                        &[("name", &crate::i18n::file_name(&name))],
                     )
                 } else {
                     // Two or more (one download has its own sentences above); the singular form
@@ -8097,7 +8124,7 @@ fn opens_as(path: &Path) -> PathBuf {
 /// Why a download's file isn't where MDM saved it, when it was dragged out of Download complete
 /// (#869) or the list (#1210) to a place MDM couldn't learn.
 fn moved_away_text(path: &Path) -> String {
-    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    let name = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
     crate::i18n::fmt(
         crate::i18n::t(
             "{file} was moved elsewhere by dragging it out of MDM, and MDM couldn't learn where. Look for it where you dropped it.",
@@ -8108,7 +8135,7 @@ fn moved_away_text(path: &Path) -> String {
 
 /// That a download's file isn't where MDM saved it any more.
 pub fn gone_text(path: &Path) -> String {
-    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    let name = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
     crate::i18n::fmt(
         crate::i18n::t(
             "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again.",
@@ -8129,7 +8156,7 @@ fn hand_over(
     moved_away: bool,
     hand: impl FnOnce(&Path) -> Result<(), String>,
 ) -> bool {
-    let name = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
+    let name = crate::i18n::file_name(&path.file_name().unwrap_or_default().to_string_lossy());
     let failed = if !path.exists() && moved_away {
         moved_away_text(path)
     } else if !path.exists() {
@@ -8265,7 +8292,7 @@ pub fn preview_stream(part: &Path, file: &Path, link: bool) {
 pub fn cannot_preview_video(file: &str, why: &mdm_tools::video::NoPreview) {
     use mdm_tools::streams::Helper;
     use mdm_tools::video::NoPreview;
-    let name = crate::i18n::isolate(file);
+    let name = crate::i18n::file_name(file);
     let reason = match why {
         NoPreview::NotYet => crate::i18n::fmt(
             crate::i18n::t("{file} isn't there: nothing of it is on the disk yet."),
@@ -8322,7 +8349,7 @@ fn preview_part(part: PathBuf, file: &Path, link: bool) {
         .unwrap_or_default();
     let file = file.to_owned();
     crate::launch::spawn("preview", move || {
-        let name = crate::i18n::isolate(&part.file_name().unwrap_or_default().to_string_lossy());
+        let name = crate::i18n::file_name(&part.file_name().unwrap_or_default().to_string_lossy());
         let failed = if !part.exists() {
             crate::i18n::fmt(
                 // i18n: Preview of a download with no data on the disk yet (or already finished)
@@ -8512,7 +8539,7 @@ impl Duplicate {
                 let name = if self.file {
                     crate::i18n::ltr(&self.name)
                 } else {
-                    crate::i18n::isolate(&self.name)
+                    crate::i18n::file_name(&self.name)
                 };
                 let (rect, cut) =
                     winui::text_fit(&p, o.x + 11.0, o.y + 39.0, &name, ink, o.x + 449.0);
@@ -9029,15 +9056,15 @@ impl Choice {
                     &self.heading,
                     right - (o.x + 20.0),
                 );
-                for line in &heads {
-                    winui::text_font(
-                        &p,
-                        winui::tahoma_title(),
-                        o.x + 20.0,
-                        o.y + y,
-                        line,
-                        winui::TEXT(),
-                    );
+                let pens = winui::line_pens(
+                    &p,
+                    &winui::tahoma_title(),
+                    &self.heading,
+                    &heads,
+                    o.x + 20.0,
+                );
+                for (line, x) in heads.iter().zip(pens) {
+                    winui::text_font(&p, winui::tahoma_title(), x, o.y + y, line, winui::TEXT());
                     y += 22.0;
                 }
                 winui::readable(
@@ -9953,7 +9980,7 @@ impl ConfirmDelete {
         use crate::phonekit::{self as kit, AskOut, Row, Trailing};
         let n = self.ids.len() as u64;
         let (ink, _, _) = phone_inks();
-        let name = crate::i18n::isolate(&self.name);
+        let name = crate::i18n::file_name(&self.name);
         let lines: Vec<(&str, egui::Color32)> = if n == 1 {
             vec![(name.as_str(), ink)]
         } else {
@@ -10019,7 +10046,7 @@ impl Duplicate {
         let name = if self.file {
             crate::i18n::ltr(&self.name)
         } else {
-            crate::i18n::isolate(&self.name)
+            crate::i18n::file_name(&self.name)
         };
         use crate::app::phone::Ico;
         use crate::phonekit::Trailing;
@@ -10234,7 +10261,7 @@ impl Complete {
         let name = self
             .path
             .file_name()
-            .map(|n| crate::i18n::isolate(&n.to_string_lossy()))
+            .map(|n| crate::i18n::file_name(&n.to_string_lossy()))
             .unwrap_or_default();
         let folder = self
             .path
@@ -10306,7 +10333,7 @@ impl GroupDone {
             .failed
             .iter()
             .take(FAILED_SHOWN)
-            .map(|f| format!("{}: {}", crate::i18n::isolate(&f.name), f.error))
+            .map(|f| format!("{}: {}", crate::i18n::file_name(&f.name), f.error))
             .collect();
         let mut lines = vec![(done.as_str(), ink), (failed.as_str(), error)];
         for n in &named {
@@ -11890,6 +11917,44 @@ mod tests {
         }
     }
 
+    /// Set in the program [`add_url_is_mirrored_whole_in_right_to_left_languages`] starts.
+    const ADD_URL_CHILD: &str = "MDM_TEST_ADD_URL_MIRRORED";
+
+    /// In a right-to-left language OK and Cancel covered "Address" and the "Use authorization"
+    /// box: each box and button starts as far from the window's start edge as in English. In a
+    /// program of its own: the interface language is the whole program's, and other tests read
+    /// English.
+    #[test]
+    fn add_url_is_mirrored_whole_in_right_to_left_languages() {
+        if std::env::var_os(ADD_URL_CHILD).is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "dialogs::tests::add_url_is_mirrored_whole_in_right_to_left_languages",
+                    "--exact",
+                ])
+                .env(ADD_URL_CHILD, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+            assert!(said.contains("1 passed"), "{said}");
+            return;
+        }
+        // How far each box and button starts from the window's start edge, and its width.
+        let places = |code: &str| {
+            crate::i18n::set_lang(Some(code));
+            let at = AddUrlLayout::for_window();
+            let group = at.group.unwrap();
+            [at.address, group, at.login, at.password, at.ok, at.cancel].map(|b| {
+                let end = at.client[0] - b.right();
+                (if crate::i18n::rtl() { end } else { b.left() }, b.width())
+            })
+        };
+        let english = places("en");
+        for code in ["ar", "fa", "he", "ug", "ur"] {
+            assert_eq!(places(code), english, "{code}");
+        }
+    }
+
     /// #661: Add URL asks for the clipboard as it opens and draws its frames without waiting for
     /// the answer, even from a clipboard owner that never answers; the link fills the box on the
     /// frame it comes, the caret after it as when it opens with it, and never a box typed in.
@@ -11959,6 +12024,34 @@ mod tests {
         assert_eq!(typed.address, "https://typed.example/b.zip", "typed: kept");
     }
 
+    /// #2738: a bare info hash typed in Add URL goes on as its magnet link; an address stays
+    /// what it was.
+    #[test]
+    fn add_url_takes_a_torrents_bare_hash() {
+        let go = |address: &str| {
+            let mut d = AddUrl {
+                address: address.into(),
+                ..AddUrl::default()
+            };
+            match d.go_on() {
+                Outcome::Done(new) => Some(new.url.to_string()),
+                _ => {
+                    assert!(d.error.is_some(), "{address}: says why");
+                    None
+                }
+            }
+        };
+        let hash = "632872194091bedd387f2b2bb49aa76c1e591af4";
+        let magnet = Some(format!("magnet:?xt=urn:btih:{hash}"));
+        assert_eq!(go(hash), magnet);
+        assert_eq!(go("MMUHEGKASG7N2OD7FMV3JGVHNQPFSGXU"), magnet);
+        assert_eq!(go(&hash[1..]), None);
+        assert_eq!(
+            go("www.example.com/a.zip").as_deref(),
+            Some("https://www.example.com/a.zip")
+        );
+    }
+
     #[test]
     fn add_url_takes_only_an_address_it_downloads_from_the_clipboard() {
         let fill = |clip: &str| {
@@ -11975,6 +12068,12 @@ mod tests {
         );
         assert_eq!(fill("magnet:?xt=urn:btih:ab"), "magnet:?xt=urn:btih:ab");
         assert_eq!(fill("some words"), "");
+        // #2738: a torrent's info hash is its magnet link; not 32 letters that may be a key.
+        let hash = "632872194091bedd387f2b2bb49aa76c1e591af4";
+        let magnet = format!("magnet:?xt=urn:btih:{hash}");
+        assert_eq!(fill(hash), magnet);
+        assert_eq!(fill(&format!("Info hash: {hash}")), magnet);
+        assert_eq!(fill("MMUHEGKASG7N2OD7FMV3JGVHNQPFSGXU"), "");
         assert_eq!(fill("mailto:a@b.example"), "");
         // #1782: a wrapped link is shown as the address inside it; one with nothing MDM
         // downloads inside is not taken.

@@ -9067,7 +9067,7 @@ mod taskbar_tests {
                     let vid = ViewportId::from_hash_of(("progress", item.id));
                     let expected = crate::i18n::os_text(&format!(
                         "25% {}",
-                        crate::i18n::isolate(&item.file_name)
+                        crate::i18n::file_name(&item.file_name)
                     ));
                     if pass == 0 {
                         assert_eq!(*title, format!("mdm-progress-{}", item.id));
@@ -12293,8 +12293,49 @@ pub fn open_in(program: &std::path::Path, url: &str) {
     let program = program.to_owned();
     let url = url.to_owned();
     crate::launch::spawn("open browser", move || {
-        let _ = std::process::Command::new(program).arg(url).spawn();
+        let mut cmd = std::process::Command::new(&program);
+        if let Err(e) = crate::launch::start(cmd.arg(url)) {
+            tracing::warn!("{} didn't start: {e}", program.display());
+        }
     });
+}
+
+#[cfg(test)]
+mod stale_handle_tests {
+    use std::process::{Command, Stdio};
+
+    /// MDM given standard handles that aren't handles starts other programs, itself again among
+    /// them (#2733). In a process of its own: they are the whole process's.
+    #[test]
+    fn a_program_starts_with_stale_standard_handles() {
+        let out = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "win32::stale_handle_tests::stale_handles_host",
+                "--ignored",
+            ])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        // It ran, and its start worked.
+        assert!(text.contains("1 passed"), "{}: {text}", out.status);
+    }
+
+    /// The process of the test above, never run by itself.
+    #[test]
+    #[ignore = "run by a_program_starts_with_stale_standard_handles, in a process of its own"]
+    fn stale_handles_host() {
+        use windows_sys::Win32::System::Console::{STD_INPUT_HANDLE, SetStdHandle};
+        // SAFETY: only this process's own record of the handle changes: a value no handle has.
+        // Nothing here reads from it.
+        assert!(unsafe { SetStdHandle(STD_INPUT_HANDLE, 0x7fff_fff0_usize as *mut _) } != 0);
+        let mut again = Command::new(std::env::current_exe().unwrap());
+        // It starts and ends at once: no test has that name.
+        again.args(["--exact", "none"]);
+        let mut child = crate::launch::start(&mut again).expect("started");
+        assert!(child.wait().unwrap().success());
+    }
 }
 
 /// Windows' Group Policy "Do not preserve zone information in file attachments" (#813), as
@@ -13024,10 +13065,11 @@ pub fn open_power_options() {
     }
     use std::os::windows::process::CommandExt;
     crate::launch::spawn("power options", move || {
-        let _ = std::process::Command::new("control.exe")
-            .arg("powercfg.cpl,,3")
-            .creation_flags(0x0800_0000)
-            .spawn();
+        let mut cmd = std::process::Command::new("control.exe");
+        cmd.arg("powercfg.cpl,,3").creation_flags(0x0800_0000);
+        if let Err(e) = crate::launch::start(&mut cmd) {
+            tracing::warn!("power options didn't open: {e}");
+        }
     });
 }
 
@@ -16218,15 +16260,12 @@ pub mod netcheck {
         let system = std::env::var_os("SystemRoot")
             .map(|r| Path::new(&r).join("System32").join("control.exe"))
             .unwrap_or_else(|| "control.exe".into());
-        if let Err(e) = std::process::Command::new(system)
-            .args([
-                "/name",
-                "Microsoft.WindowsFirewall",
-                "/page",
-                "pageConfigureApps",
-            ])
-            .spawn()
-        {
+        if let Err(e) = crate::launch::start(std::process::Command::new(system).args([
+            "/name",
+            "Microsoft.WindowsFirewall",
+            "/page",
+            "pageConfigureApps",
+        ])) {
             tracing::warn!("network check: Windows Firewall's allowed apps didn't open: {e}");
         }
     }
@@ -16339,5 +16378,119 @@ mod error_dialog_tests {
         assert_eq!(mode & SEM_FAILCRITICALERRORS, SEM_FAILCRITICALERRORS);
         // SAFETY: gives plain flags.
         assert_eq!(unsafe { GetErrorMode() }, 0, "MDM's own mode is put back");
+    }
+}
+
+/// What tells the watched folder's thread (torrentwatch.rs, #2738) that its folder changed
+/// (`FindFirstChangeNotificationW`), and the event the app wakes that thread with.
+#[allow(unsafe_code)]
+pub mod folder_events {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::path::{Component, Path, Prefix};
+    use std::sync::Arc;
+    use std::time::Duration;
+    use windows_sys::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FindCloseChangeNotification,
+        FindFirstChangeNotificationW, GetDriveTypeW,
+    };
+    use windows_sys::Win32::System::Threading::{CreateEventW, SetEvent, WaitForMultipleObjects};
+
+    /// Ends the thread's wait, from any thread.
+    pub struct FolderWake(Arc<OwnedHandle>);
+
+    impl FolderWake {
+        pub fn wake(&self) {
+            // SAFETY: an event of ours, open as long as `self`.
+            unsafe { SetEvent(self.0.as_raw_handle()) };
+        }
+    }
+
+    pub struct FolderEvents {
+        woken: Arc<OwnedHandle>,
+        /// The folder's change notification, while it is there: made again by each
+        /// [`Self::arm`], so a folder deleted and made again is followed. As a number: the
+        /// thread that waits isn't always the one that made it.
+        folder: Option<isize>,
+    }
+
+    impl FolderEvents {
+        pub fn new() -> std::io::Result<(FolderEvents, FolderWake)> {
+            // SAFETY: an unnamed auto-reset event, not signalled.
+            let event = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
+            if event.is_null() {
+                return Err(std::io::Error::last_os_error());
+            }
+            // SAFETY: just made, owned by nothing else.
+            let woken = Arc::new(unsafe { OwnedHandle::from_raw_handle(event) });
+            let events = FolderEvents {
+                woken: woken.clone(),
+                folder: None,
+            };
+            Ok((events, FolderWake(woken)))
+        }
+
+        /// Watches `dir` from now on; whether Windows tells every change in it. Only on a fixed
+        /// drive: the notification keeps its folder open, which would keep a USB stick from
+        /// being removed, and a server need not tell what other computers change.
+        pub fn arm(&mut self, dir: &Path) -> bool {
+            use std::os::windows::ffi::OsStrExt;
+            const DRIVE_FIXED: u32 = 3;
+            self.disarm();
+            let Ok(path) = std::path::absolute(dir) else {
+                return false;
+            };
+            let Some(Component::Prefix(p)) = path.components().next() else {
+                return false;
+            };
+            let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = p.kind() else {
+                return false;
+            };
+            let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
+            // SAFETY: a NUL-terminated root, `C:\`.
+            if unsafe { GetDriveTypeW(root.as_ptr()) } != DRIVE_FIXED {
+                return false;
+            }
+            let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+            // SAFETY: a NUL-terminated path; the handle is closed in `disarm`.
+            let h = unsafe {
+                FindFirstChangeNotificationW(
+                    wide.as_ptr(),
+                    0,
+                    FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE,
+                )
+            };
+            if h == INVALID_HANDLE_VALUE || h.is_null() {
+                return false;
+            }
+            self.folder = Some(h as isize);
+            true
+        }
+
+        /// Until the app wakes the thread, the folder changes (when `folder` is asked for), or
+        /// `limit` passes: whether the folder changed.
+        pub fn wait(&mut self, limit: Duration, folder: bool) -> bool {
+            let mut handles: Vec<HANDLE> = vec![self.woken.as_raw_handle()];
+            handles.extend(self.folder.filter(|_| folder).map(|h| h as HANDLE));
+            // Rounded up: a wait of less than a millisecond isn't a turn of the loop for nothing.
+            let ms = limit.as_micros().div_ceil(1000).min(86_400_000) as u32;
+            // SAFETY: our own open handles, as many as the count says.
+            let rc =
+                unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, ms) };
+            rc == WAIT_OBJECT_0 + 1
+        }
+
+        fn disarm(&mut self) {
+            if let Some(h) = self.folder.take() {
+                // SAFETY: made in `arm`, closed once.
+                unsafe { FindCloseChangeNotification(h as HANDLE) };
+            }
+        }
+    }
+
+    impl Drop for FolderEvents {
+        fn drop(&mut self) {
+            self.disarm();
+        }
     }
 }

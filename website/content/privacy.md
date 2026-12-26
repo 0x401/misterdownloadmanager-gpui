@@ -49,7 +49,7 @@ From version 0.5.0, only if you choose them:
 - **Your own trackers in Torrent settings**, if you list any: every new public torrent contacts those trackers too, and they see which public torrents you add.
 - **Your own devices, for the remote control.** Off until you turn it on in **Options → Remote**: then MDM answers, over HTTPS on your local network, only the phones and computers you paired with its code.
 
-The server's country that **Download File Info** and the progress window show comes from a table inside MDM: no address is sent anywhere to look it up.
+The server's country that **Download File Info** and the progress window show, and the country of each of a torrent's peers, come from a table inside MDM: no address is sent anywhere to look it up.
 
 MDM has **no analytics, no automatic crash reporting, no telemetry and no advertising** (a crash report goes only where you send it yourself). It never sends us your download list, the addresses you download, or anything else.
 

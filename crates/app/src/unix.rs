@@ -11616,3 +11616,252 @@ pub mod quick_look {
         }
     }
 }
+
+/// What tells the watched folder's thread (torrentwatch.rs, #2738) that its folder changed, and
+/// the pipe the app wakes that thread with. Linux and Android: inotify; macOS: a kqueue on the
+/// folder; the BSDs: the pipe alone, so the thread's slow look finds what is new.
+#[allow(unsafe_code)]
+pub mod folder_events {
+    use std::io::{Read, Write};
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    use std::os::unix::net::UnixStream;
+    use std::path::Path;
+    use std::time::Duration;
+
+    /// Ends the thread's wait, from any thread.
+    pub struct FolderWake(UnixStream);
+
+    impl FolderWake {
+        pub fn wake(&self) {
+            // Full, it wakes already.
+            let _ = (&self.0).write(&[1]);
+        }
+    }
+
+    pub struct FolderEvents {
+        woken: UnixStream,
+        /// The folder's own notifications, while it is there: made again by each [`Self::arm`],
+        /// so a folder deleted and made again, or another disk mounted there, is followed.
+        folder: Option<OwnedFd>,
+        /// macOS: the open folder the kqueue in `folder` reports on.
+        #[cfg(target_os = "macos")]
+        opened: Option<OwnedFd>,
+    }
+
+    impl FolderEvents {
+        pub fn new() -> std::io::Result<(FolderEvents, FolderWake)> {
+            let (woken, wake) = UnixStream::pair()?;
+            woken.set_nonblocking(true)?;
+            wake.set_nonblocking(true)?;
+            let events = FolderEvents {
+                woken,
+                folder: None,
+                #[cfg(target_os = "macos")]
+                opened: None,
+            };
+            Ok((events, FolderWake(wake)))
+        }
+
+        /// Watches `dir` from now on; whether the system tells every change in it (not on a
+        /// network folder, whose changes made on other computers it doesn't).
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        pub fn arm(&mut self, dir: &Path) -> bool {
+            use std::os::unix::ffi::OsStrExt;
+            self.folder = None;
+            let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
+                return false;
+            };
+            // SAFETY: plain flags; the descriptor is owned below.
+            let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+            if fd < 0 {
+                return false;
+            }
+            // SAFETY: just made, owned by nothing else.
+            let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+            // Written files when they are closed: not each write of a download going on there.
+            let mask = libc::IN_CREATE
+                | libc::IN_CLOSE_WRITE
+                | libc::IN_MOVED_TO
+                | libc::IN_MOVED_FROM
+                | libc::IN_DELETE
+                | libc::IN_DELETE_SELF
+                | libc::IN_MOVE_SELF
+                | libc::IN_ONLYDIR;
+            // SAFETY: an open inotify descriptor and a NUL-terminated path.
+            if unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), mask) } < 0 {
+                return false;
+            }
+            self.folder = Some(fd);
+            !network(&path)
+        }
+
+        #[cfg(target_os = "macos")]
+        pub fn arm(&mut self, dir: &Path) -> bool {
+            use std::os::unix::ffi::OsStrExt;
+            self.folder = None;
+            self.opened = None;
+            // Nothing is held open on a network volume.
+            if !super::local_volume(dir) {
+                return false;
+            }
+            let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
+                return false;
+            };
+            // SAFETY: a NUL-terminated path; O_EVTONLY doesn't keep its disk from being ejected.
+            let opened = unsafe {
+                libc::open(
+                    path.as_ptr(),
+                    libc::O_EVTONLY | libc::O_CLOEXEC | libc::O_DIRECTORY,
+                )
+            };
+            if opened < 0 {
+                return false;
+            }
+            // SAFETY: just opened, owned by nothing else.
+            let opened = unsafe { OwnedFd::from_raw_fd(opened) };
+            // SAFETY: no arguments; the descriptor is owned below.
+            let queue = unsafe { libc::kqueue() };
+            if queue < 0 {
+                return false;
+            }
+            // SAFETY: as above.
+            let queue = unsafe { OwnedFd::from_raw_fd(queue) };
+            let add = |fd: i32, filter: i16, fflags: u32| libc::kevent {
+                ident: fd as libc::uintptr_t,
+                filter,
+                flags: libc::EV_ADD | libc::EV_CLEAR,
+                fflags,
+                data: 0,
+                udata: std::ptr::null_mut(),
+            };
+            let changes = [
+                add(
+                    opened.as_raw_fd(),
+                    libc::EVFILT_VNODE,
+                    libc::NOTE_WRITE | libc::NOTE_DELETE | libc::NOTE_RENAME | libc::NOTE_REVOKE,
+                ),
+                add(self.woken.as_raw_fd(), libc::EVFILT_READ, 0),
+            ];
+            // SAFETY: two filled events in, none out.
+            let rc = unsafe {
+                libc::kevent(
+                    queue.as_raw_fd(),
+                    changes.as_ptr(),
+                    changes.len() as libc::c_int,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null(),
+                )
+            };
+            if rc < 0 {
+                return false;
+            }
+            self.opened = Some(opened);
+            self.folder = Some(queue);
+            true
+        }
+
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+        pub fn arm(&mut self, _dir: &Path) -> bool {
+            false
+        }
+
+        /// Until the app wakes the thread, the folder changes (when `folder` is asked for), or
+        /// `limit` passes: whether the folder changed.
+        #[cfg(not(target_os = "macos"))]
+        pub fn wait(&mut self, limit: Duration, folder: bool) -> bool {
+            let folder = self.folder.as_ref().filter(|_| folder);
+            let mut fds = [
+                poll_in(self.woken.as_raw_fd()),
+                // A negative descriptor is passed over.
+                poll_in(folder.map_or(-1, |f| f.as_raw_fd())),
+            ];
+            // SAFETY: two filled entries.
+            unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, millis(limit)) };
+            self.drain_wake();
+            let changed = fds[1].revents != 0;
+            if changed && let Some(f) = &self.folder {
+                let mut buf = [0u8; 4096];
+                // SAFETY: a non-blocking descriptor, a buffer of the length given.
+                while unsafe { libc::read(f.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) } > 0 {
+                }
+            }
+            changed
+        }
+
+        #[cfg(target_os = "macos")]
+        pub fn wait(&mut self, limit: Duration, folder: bool) -> bool {
+            let Some(queue) = self.folder.as_ref().filter(|_| folder) else {
+                let mut fd = poll_in(self.woken.as_raw_fd());
+                // SAFETY: one filled entry.
+                unsafe { libc::poll(&mut fd, 1, millis(limit)) };
+                self.drain_wake();
+                return false;
+            };
+            let limit = libc::timespec {
+                tv_sec: limit.as_secs().min(86_400) as libc::time_t,
+                tv_nsec: limit.subsec_nanos() as libc::c_long,
+            };
+            // SAFETY: a plain C struct, all zeros a valid value.
+            let mut out: [libc::kevent; 2] = unsafe { std::mem::zeroed() };
+            // SAFETY: nothing in, room for two events out, a filled timeout.
+            let n = unsafe {
+                libc::kevent(
+                    queue.as_raw_fd(),
+                    std::ptr::null(),
+                    0,
+                    out.as_mut_ptr(),
+                    out.len() as libc::c_int,
+                    &limit,
+                )
+            };
+            self.drain_wake();
+            out.iter()
+                .take(n.max(0) as usize)
+                .any(|e| e.filter == libc::EVFILT_VNODE)
+        }
+
+        fn drain_wake(&mut self) {
+            let mut buf = [0u8; 64];
+            while matches!((&self.woken).read(&mut buf), Ok(n) if n > 0) {}
+        }
+    }
+
+    fn poll_in(fd: i32) -> libc::pollfd {
+        libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        }
+    }
+
+    /// Rounded up: a wait of less than a millisecond isn't a turn of the loop for nothing.
+    fn millis(limit: Duration) -> libc::c_int {
+        limit.as_micros().div_ceil(1000).min(86_400_000) as libc::c_int
+    }
+
+    /// Whether `path` is on a network file system (NFS, SMB, AFS, Ceph, 9P, FUSE as sshfs is,
+    /// a virtual machine's shared folder): inotify there tells only this computer's changes.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    fn network(path: &std::ffi::CStr) -> bool {
+        const KINDS: [u32; 9] = [
+            0x6969,      // NFS
+            0x517b,      // SMB
+            0xff53_4d42, // CIFS
+            0xfe53_4d42, // SMB 2 and 3
+            0x5346_414f, // AFS
+            0x00c3_6400, // Ceph
+            0x0102_1997, // 9P
+            0x6573_5546, // FUSE
+            0x786f_4256, // VirtualBox's shared folders
+        ];
+        // SAFETY: a plain C struct, all zeros a valid value.
+        let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+        // SAFETY: a NUL-terminated path and a struct to fill.
+        if unsafe { libc::statfs(path.as_ptr(), &mut st) } != 0 {
+            return true;
+        }
+        // Its type differs by system and C library; the kinds are 32 bits.
+        KINDS.contains(&(st.f_type as u32))
+    }
+}

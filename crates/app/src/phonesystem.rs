@@ -398,7 +398,7 @@ impl App {
                             .max_by_key(|i| i.id)
                             && let Ok(mut n) = crate::phonebrowser::NOTICE.lock()
                         {
-                            let name = crate::i18n::isolate(&it.file_name);
+                            let name = crate::i18n::file_name(&it.file_name);
                             *n = Some(if it.live.is_some() {
                                 crate::i18n::fmt(
                                     crate::i18n::t("Downloading {name}"),
@@ -856,7 +856,7 @@ impl App {
                     // i18n: the phone's queue page: a download in a queue that isn't running
                     crate::i18n::t("Waiting for the queue to start").to_owned()
                 };
-                (i.id, crate::i18n::isolate(&i.file_name), state)
+                (i.id, crate::i18n::file_name(&i.file_name), state)
             })
             .collect();
         let (_, bar) = Self::system_frame(ui, full, "queue", &title, &actions, |ui| {
@@ -1179,7 +1179,7 @@ impl App {
                             .items
                             .iter()
                             .find(|i| i.id == iid)
-                            .map(|i| crate::i18n::isolate(&i.file_name))
+                            .map(|i| crate::i18n::file_name(&i.file_name))
                             .unwrap_or_default();
                         Dialog::confirm(
                             // i18n: the phone's dialog: take a download out of the queue it waits in

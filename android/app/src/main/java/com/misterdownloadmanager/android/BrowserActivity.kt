@@ -320,7 +320,12 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             nav = navBar(rail = true)
             root.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                // Its five pages need more height than a small phone on its side has: it scrolls.
+                addView(ScrollView(context).apply {
+                    setBackgroundColor(k.sheet)
+                    isVerticalScrollBarEnabled = false
+                    addView(nav, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             }, k.frameMatch())
         } else {
@@ -581,9 +586,9 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     }
 
     /**
-     * MDM's bottom bar (phone.rs's nav_bar, its look): Downloads, Browser (chosen), Queues,
-     * Settings; `rail`: the same stacked from the top on a rail (phonekit's nav_rail), as wide as
-     * its widest label (80 to 128 dp), each label on up to two lines.
+     * MDM's bottom bar (phone.rs's nav_bar, its look and its pages): Downloads, Home, Browser
+     * (chosen), Queues, Settings; `rail`: the same stacked from the top on a rail (phonekit's
+     * nav_rail), as wide as its widest label (80 to 128 dp), each label on up to two lines.
      */
     private fun navBar(rail: Boolean): LinearLayout = LinearLayout(this).apply {
         orientation = if (rail) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -591,6 +596,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         if (rail) setPadding(0, k.dp(12), 0, 0) else minimumHeight = k.dp(80)
         val dests = listOf(
             Triple(Glyph.Kind.DOWNLOAD, tr("Downloads"), "downloads"),
+            Triple(Glyph.Kind.HOME, tr("Home"), "home"),
             Triple(Glyph.Kind.GLOBE, tr("Browser"), null),
             Triple(Glyph.Kind.QUEUES, tr("Queues"), "queues"),
             Triple(Glyph.Kind.SLIDERS, tr("Settings"), "settings"),
@@ -623,7 +629,14 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             cell.addView(k.label(label, 12f, ink, bold = true).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
-                if (rail) maxLines = 2 else setSingleLine()
+                maxLines = 2
+                // In the bar, as the app's own (phonekit's nav_bar): a label wider than its fifth
+                // of the bar gets smaller, down to its size at the usual font size, then two lines.
+                if (!rail) {
+                    val room = resources.displayMetrics.widthPixels / dests.size - k.dp(8)
+                    val wide = paint.measureText(label)
+                    if (wide > room) setTextSize(TypedValue.COMPLEX_UNIT_PX, maxOf(textSize * room / wide, minOf(textSize, k.dp(12).toFloat())))
+                }
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(k.dp(2), k.dp(4), k.dp(2), 0)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -1308,13 +1321,15 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val updated = Browser.get("listsUpdated")?.toLongOrNull()
         val rules = Browser.get("listRules")
         val listsLine = when {
-            // Nothing is blocked until a list has loaded: said first, whatever else is going on.
-            !Browser.Lists.ready -> tr("Ad blocking starts once its lists have downloaded.") + when {
+            // Nothing is blocked until there is a list: said first, whatever else is going on.
+            Browser.adBlock && Browser.Lists.status != "ready" -> tr("Ad blocking starts once its lists have downloaded.") + when {
                 Browser.Lists.updating -> " " + tr("Updating…")
                 Browser.Lists.failed -> " " + tr("The block lists couldn't be downloaded. They are tried again later.")
                 else -> ""
             }
             Browser.Lists.updating -> tr("Updating…")
+            // Blocking is off (above): nothing tries again until it is on, or Update now.
+            Browser.Lists.status == "failed" -> tr("The block lists couldn't be downloaded.")
             updated != null -> tr("Updated {when}, {n} rules", "when" to DateUtils.getRelativeTimeSpanString(updated * 1000), "n" to (rules ?: "0"))
             else -> tr("Not downloaded yet")
         }

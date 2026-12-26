@@ -433,6 +433,8 @@ fn video_leftovers(items: &[Item], id: u64, outputs: bool) -> Vec<PathBuf> {
 struct LeftoverSearch {
     dir: PathBuf,
     stem: String,
+    /// Its page: the resume states of its streams are for it.
+    page: url::Url,
     outputs: bool,
     /// The downloads in that folder, itself among them (`id`): shared by those deleted together,
     /// never a copy each (#3368: 5,000 videos deleted together held 12 million of them).
@@ -507,13 +509,15 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
     let held: HashSet<String> = held.iter().map(|p| low(p)).collect();
     let places = Places::of(items.iter().filter(|i| begun(i)), &Default::default());
     Box::new(move |file, by_name| {
+        let own = held.contains(&low(file));
+        // A piece is whose its folder is.
+        let file = mdm_tools::pieces::folder_of(file).unwrap_or(file);
         let path = low(file);
         let name = file.file_name().map(|n| n.to_string_lossy().to_lowercase());
-        held.contains(&path)
-            || by_name
-                && (file.parent().and_then(|f| places.0.get(&low(f))))
-                    .zip(name)
-                    .is_some_and(|(there, name)| there.iter().any(|o| o.may_own(&path, &name)))
+        own || by_name
+            && (file.parent().and_then(|f| places.0.get(&low(f))))
+                .zip(name)
+                .is_some_and(|(there, name)| there.iter().any(|o| o.may_own(&path, &name)))
     })
 }
 
@@ -585,6 +589,7 @@ impl LeftoverSearch {
         Some(LeftoverSearch {
             dir: dir.to_owned(),
             stem,
+            page: item.url.clone(),
             outputs,
             places: places.0.get(&folder).cloned().unwrap_or_default(),
             id: item.id,
@@ -598,6 +603,11 @@ impl LeftoverSearch {
     fn find(&self, looks: &mut mdm_tools::video::Looks) -> Vec<PathBuf> {
         let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
         let mut found = looks.own_files(&self.dir, &self.stem, self.outputs);
+        for f in looks.own_streams(&self.dir, &self.stem, &self.page) {
+            if !found.contains(&f) {
+                found.push(f);
+            }
+        }
         for p in &self.kept {
             if p.is_file() && !found.iter().any(|f| low(f) == low(p)) {
                 found.push(p.clone());
@@ -612,6 +622,8 @@ impl LeftoverSearch {
         found
             .into_iter()
             .filter(|f| {
+                // A piece is whose its folder is.
+                let f = mdm_tools::pieces::folder_of(f).unwrap_or(f);
                 let name = f
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
@@ -737,6 +749,12 @@ enum Cmd {
     ToggleCategories,
     /// View → Preview pane, the toolbar's toggle, Alt+P (#1368).
     TogglePreview,
+    /// View → Toolbar (toolbarmenu.rs): show it or not, small icons, where its text is, and
+    /// Customize...
+    ToggleToolbar,
+    ToolbarSmall(bool),
+    ToolbarText(crate::toolbar::Text),
+    CustomizeToolbar,
     /// View → Dark Mode support.
     ToggleDarkMode,
     /// View → Always dark (#60).
@@ -778,6 +796,9 @@ enum Cmd {
     SmoothText(bool),
     /// View → Language: a catalog's code, or follow Windows (`None`).
     Language(Option<&'static str>),
+    /// View → Layout direction (#2741): the windows laid out as the language is written, or
+    /// always one way.
+    LayoutDirection(crate::direction::Layout),
     /// View → Language...: the language picker.
     ChooseLanguage,
     Open,
@@ -869,9 +890,16 @@ enum Cmd {
 }
 
 /// The watched folder's .torrent files looked up to add without asking (`App::watch_tick`):
-/// each file and what it holds, or why it can't be read.
-type WatchEvents =
-    std::sync::Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Result<mdm_torrent::Meta, String>)>>>;
+/// each file, what it holds or why it can't be read, and the files of its names already in the
+/// folder it goes to.
+type WatchEvents = std::sync::Arc<
+    std::sync::Mutex<
+        Vec<(
+            crate::torrentwatch::Found,
+            Result<(mdm_torrent::Meta, Vec<PathBuf>), String>,
+        )>,
+    >,
+>;
 
 /// What an RSS fetch or look-up sends back to the app (`App::rss_tick`).
 enum RssEvent {
@@ -881,6 +909,8 @@ enum RssEvent {
         rule: u64,
         feed: u64,
         title: String,
+        /// The article gave a magnet link, not a .torrent's address.
+        from_magnet: bool,
         res: Result<mdm_torrent::Meta, String>,
     },
 }
@@ -1141,8 +1171,8 @@ fn not_replaced_text(old: &std::path::Path, new: &std::path::Path) -> String {
             "{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept.",
         ),
         &[
-            ("file", &crate::i18n::isolate(&name(old))),
-            ("new", &crate::i18n::isolate(&name(new))),
+            ("file", &crate::i18n::file_name(&name(old))),
+            ("new", &crate::i18n::file_name(&name(new))),
         ],
     )
 }
@@ -1398,12 +1428,11 @@ fn folder_has_untracked_item_files(item: &Item) -> bool {
             .and_then(|f| std::fs::read(f).ok())
             .and_then(|b| mdm_torrent::files_from_bytes(&b).ok());
         if let Some(entries) = manifest {
+            let on = crate::torrents::chosen_flags(spec.files.as_deref(), entries.len());
             let allowed: Vec<PathBuf> = entries
                 .into_iter()
                 .enumerate()
-                .filter(|(i, f)| {
-                    f.padding || spec.files.as_ref().is_none_or(|chosen| chosen.contains(i))
-                })
+                .filter(|(i, f)| f.padding || on[*i])
                 .map(|(_, f)| item.dest.join(f.path))
                 .collect();
             return crate::deferred_rename::folder_has_untracked_files(&item.dest, &allowed);
@@ -1517,7 +1546,9 @@ fn place_to_take(item: &Item, items: &[Item]) -> Option<PathBuf> {
 /// at (`number_at_start`: Download video's) is numbered on past what the folder holds and the
 /// stems of the other downloads there whose names are settled, as Download video named it at
 /// once before (#32, #1102); any other takes a free place when another row holds its own
-/// (`place_to_take`). None: it stays.
+/// (`place_to_take`), or when a file there isn't its own (`Item::own_files`): a video that failed
+/// or was stopped goes on from what it left, never over what another program saved under its name
+/// since. None: it stays.
 ///
 /// A file download's start asks the same when another row has its name (`claim_place`): it
 /// takes a free place when that row holds its own.
@@ -1531,10 +1562,22 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
             let _ = std::fs::create_dir_all(dir);
         }
     }
+    let dir = item.dest.parent();
     if !item.number_at_start {
-        return place_to_take(item, items);
+        let another_row = place_to_take(item, items);
+        let stays = another_row.is_some()
+            || item.replace_file.is_some()
+            || item.status == Status::Complete
+            || !item.video.as_ref().is_some_and(|v| {
+                let stem = item.dest.file_stem().map(|s| s.to_string_lossy());
+                dir.zip(stem)
+                    .is_some_and(|(dir, stem)| item.own_files.theirs(dir, &stem, &v.parts))
+            });
+        if stays {
+            return another_row;
+        }
     }
-    let dir = item.dest.parent()?;
+    let dir = dir?;
     let in_use = |stem: &str| {
         let stem = stem.to_lowercase();
         items.iter().any(|o| {
@@ -1624,6 +1667,10 @@ enum Popup {
     QueueDrop(bool),
     /// The Add Torrent button's drop-down arrow.
     TorrentDrop,
+    /// Right-click on the toolbar: View → Toolbar's items.
+    Toolbar,
+    /// The "»" of a toolbar wider than the window: its buttons from this one on.
+    ToolbarMore(usize),
     /// Right-click on the drop target.
     DropTarget,
     /// Categories right-click: the node's view (None: the "Queues" root).
@@ -1652,6 +1699,10 @@ pub(crate) mod phonetorrent;
 #[cfg(self_update)]
 #[path = "phoneupdate.rs"]
 mod phoneupdate;
+
+// View → Toolbar (#2741): its menus, and the buttons it shows.
+#[path = "toolbarmenu.rs"]
+mod toolbarmenu;
 
 // The aria2 RPC's questions (#2171), answered from the list.
 #[path = "aria2.rs"]
@@ -2223,8 +2274,20 @@ pub struct App {
     options: Option<crate::options::OptionsDialog>,
     /// Downloads to finish off once stopped: Download File Info was cancelled after an early
     /// start (`None`: the download and its data go), or its file was given another place
-    /// (`Some((dest, start))`: the data so far goes, it starts over there when `start`).
-    after_stop: Vec<(u64, Option<(PathBuf, bool)>)>,
+    /// (`Some`: a whole file moves there; else the data so far goes, and it starts over there).
+    after_stop: Vec<(u64, Option<EarlyPlace>)>,
+    /// Whole files on their way to the place chosen in Download File Info, and whether Start was
+    /// pressed: told once there ([`Self::tell_early`]).
+    early_moves: Vec<(u64, bool)>,
+    /// Downloads answered with Later in Download File Info before their run was over (its last
+    /// byte in, but its end not seen yet; its archive still tested): that run's end isn't heard.
+    early_later: Vec<u64>,
+    /// A download has finished since "Exit MDM when all downloads finish" last looked whether
+    /// anything is left (it waits for Download File Info's answer).
+    exit_look: bool,
+    /// The sounds asked for in a test ([`Self::sound`]), which plays none.
+    #[cfg(test)]
+    sounds_asked: std::cell::RefCell<Vec<usize>>,
     /// Tasks → Show drop target: the floating box links are dragged onto.
     drop_target: Option<crate::droptarget::DropTarget>,
     /// The tray icon's downloads panel while it shows (#1365).
@@ -2312,6 +2375,8 @@ pub struct App {
     /// Download a gallery (#58).
     gallery_dlg: Option<crate::gallerydlg::GalleryDialog>,
     torrent_dlg: Option<crate::torrentdlg::TorrentDialog>,
+    /// The excluded file names as the windows over a torrent's files read them (#2738).
+    excluded_names: crate::excludednames::Kept,
     /// Magnet links and .torrents handed over while Add torrent was open (#507), oldest first:
     /// each opens in Add torrent when the one before it closes.
     torrent_waiting: std::collections::VecDeque<(String, Option<crate::torrents::Remote>)>,
@@ -2371,6 +2436,12 @@ pub struct App {
     torrent_watch: crate::torrentwatch::Watch,
     /// Its files added without asking, looked up off the window's thread (`watch_tick`).
     watch_events: WatchEvents,
+    /// One of its files is being looked up: they are added one after another.
+    watch_looking: bool,
+    /// The one whose Add torrent is open, or waits to open.
+    watch_asked: Option<crate::torrentwatch::Found>,
+    /// What to say about files that weren't added, once no other message is open.
+    watch_problems: Vec<String>,
     /// Torrents whose list numbers wait for the session after an action (Recheck, files
     /// chosen; `torrent_resync`), by info hash: true when what the check found goes in the
     /// event log.
@@ -2570,6 +2641,8 @@ pub struct App {
     confirm_delete_missing: Option<dialogs::ConfirmDeleteMissing>,
     /// The Columns dialog (header right-click).
     columns_dialog: Option<dialogs::Columns>,
+    /// View → Toolbar → Customize....
+    toolbar_dialog: Option<crate::toolbar::Customize>,
     /// Queue right-click → Delete, asking first: the queue and the question.
     confirm_queue_delete: Option<(usize, dialogs::Confirm)>,
     /// Redownload, asking first: the download and the question.
@@ -2752,6 +2825,18 @@ fn extra_trackers_note(added: Option<usize>) -> Option<String> {
     }
 }
 
+/// Whether an HTTPS page named a download's address, by the browser's request for it (`context`)
+/// or by what its `row` of the list keeps.
+fn named_over_https(context: &ipc::Command, row: Option<&Item>) -> bool {
+    mdm_tools::ruleheaders::over_https([
+        context.page_url.as_deref(),
+        context.referer.as_deref(),
+        context.origin.as_deref(),
+        row.and_then(|i| i.page.as_deref()),
+        row.and_then(|i| i.referer.as_deref()),
+    ])
+}
+
 /// The Referer a browser would send for `url` from page `referrer` (its default policy,
 /// strict-origin-when-cross-origin): the whole address on the same site, only the site's origin
 /// to another, nothing from https to http.
@@ -2877,7 +2962,7 @@ fn read_shortcut(s: &str) -> Shortcut {
     let refused = |template: &str| {
         Shortcut::Refused(crate::i18n::fmt(
             template,
-            &[("item", &crate::i18n::isolate(&name))],
+            &[("item", &crate::i18n::file_name(&name))],
         ))
     };
     if bytes.len() as u64 > SHORTCUT_LIMIT {
@@ -2922,7 +3007,7 @@ fn read_shortcut(s: &str) -> Shortcut {
                 "Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.",
             ),
             &[
-                ("item", &crate::i18n::isolate(&name)),
+                ("item", &crate::i18n::file_name(&name)),
                 ("scheme", &crate::i18n::isolate(&format!("{}:", u.scheme()))),
             ],
         )),
@@ -3192,6 +3277,21 @@ fn status_group(status: Status) -> &'static str {
     }
 }
 
+/// Where a download comes from, as the Source column says it (one of its filter's values).
+fn source(it: &Item) -> &'static str {
+    if it.torrent.as_ref().is_some_and(|t| t.from_magnet) {
+        // i18n: where a download comes from: a magnet link (BitTorrent; shown on a small colored label)
+        "Magnet"
+    } else if it.torrent.is_some() || it.remote.is_some() {
+        // A torrent through a debrid account is a torrent too (#44).
+        // i18n: where a download comes from: BitTorrent (shown on a small colored label)
+        "Torrent"
+    } else {
+        // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
+        "Web"
+    }
+}
+
 fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, String) {
     let frac = it.list_fraction().unwrap_or(0.0);
     match col {
@@ -3226,7 +3326,14 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
         ),
         // Added: the order of addition itself (ids only grow), exact even without a time.
         list::ADDED => (it.id as f64, String::new()),
-        list::SOURCE => (f64::from(u8::from(it.torrent.is_some())), String::new()),
+        list::SOURCE => (
+            match source(it) {
+                "Web" => 0.0,
+                "Torrent" => 1.0,
+                _ => 2.0,
+            },
+            String::new(),
+        ),
         // A torrent's upload, its peers, and its share ratio (not the text: "10" would come
         // before "9"). Anything but a torrent, and a torrent that has taken nothing, sorts as
         // zero.
@@ -3236,6 +3343,18 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
         ),
         list::PEERS => (
             it.torrent.as_ref().map_or(0.0, |t| t.peers as f64),
+            String::new(),
+        ),
+        // The seeds last counted (#2738); a count nobody made sorts to the bottom either way.
+        list::SEEDS => (
+            crate::swarm::seeds(it).map_or(
+                if asc {
+                    f64::INFINITY
+                } else {
+                    f64::NEG_INFINITY
+                },
+                f64::from,
+            ),
             String::new(),
         ),
         list::RATIO => (
@@ -3274,6 +3393,14 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
 /// download behind the dialog: not on Android (#2202), where nothing downloads before Start
 /// download, and Options shows the setting off and greyed.
 pub(crate) const EARLY_START: bool = !cfg!(target_os = "android");
+
+/// Escape was Video Helpers' own, just drawn: Options, under it, doesn't close with it. On a
+/// phone (`phone`) its page takes Back itself, and leaves it to what opened over it (#2736).
+pub(crate) fn helpers_had_back(ctx: &egui::Context, phone: bool) {
+    if !phone {
+        ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    }
+}
 
 impl App {
     /// For a run without a window (#157): downloads go to `downloads` when given (a server's
@@ -3343,6 +3470,7 @@ impl App {
             settings.language_asked = true;
         }
         crate::i18n::set_lang(settings.language.as_deref());
+        crate::direction::set(settings.layout_direction);
         crate::theme::language_fonts(ctx);
         crate::regional::set(&settings.regional);
         crate::model::set_speed_bits(settings.speed_bits);
@@ -3678,6 +3806,11 @@ impl App {
             drops: Default::default(),
             drop_reads: Default::default(),
             after_stop: Vec::new(),
+            early_moves: Vec::new(),
+            early_later: Vec::new(),
+            exit_look: false,
+            #[cfg(test)]
+            sounds_asked: Default::default(),
             confirm_category_delete: None,
             properties: Vec::new(),
             refresh_addrs: Vec::new(),
@@ -3688,6 +3821,7 @@ impl App {
             lookups: Default::default(),
             gallery_dlg: None,
             torrent_dlg: None,
+            excluded_names: Default::default(),
             torrent_waiting: Default::default(),
             video_waiting: Default::default(),
             torrent_closed: false,
@@ -3719,6 +3853,9 @@ impl App {
             rss_events: Default::default(),
             torrent_watch: Default::default(),
             watch_events: Default::default(),
+            watch_looking: false,
+            watch_asked: None,
+            watch_problems: Vec::new(),
             torrent_resync: HashMap::new(),
             torrent_idle_since: None,
             accountant: Default::default(),
@@ -3813,6 +3950,7 @@ impl App {
             confirm_delete: None,
             confirm_delete_missing: None,
             columns_dialog: None,
+            toolbar_dialog: None,
             confirm_queue_delete: None,
             confirm_redownload: None,
             duplicate: None,
@@ -3866,6 +4004,10 @@ impl App {
             wake: Default::default(),
             commands,
         }
+    }
+
+    fn listed(&self, id: u64) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
     }
 
     fn item(&mut self, id: u64) -> Option<&mut Item> {
@@ -4125,7 +4267,7 @@ impl App {
             crate::i18n::fmt(
                 // i18n: the status strip while Tasks → Import reads a file; {file} is its name
                 crate::i18n::t("Reading {file}..."),
-                &[("file", &crate::i18n::isolate(&file))],
+                &[("file", &crate::i18n::file_name(&file))],
             )
         });
         // The Speed Limiter while on (#1191), left of what runs: forgotten on, it is why
@@ -4311,19 +4453,14 @@ impl App {
                 .map_or(String::new(), model::date_text),
             7 => it.error.clone().unwrap_or_else(|| it.description.clone()),
             list::ADDED => it.added.as_deref().map_or(String::new(), model::date_text),
-            // A torrent through a debrid account is a torrent too (#44).
-            list::SOURCE if it.torrent.is_some() || it.remote.is_some() => {
-                // i18n: where a download comes from: BitTorrent (shown on a small colored label)
-                "Torrent".into()
-            }
-            // i18n: where a download comes from: a web or FTP server (shown on a small colored label)
-            list::SOURCE => "Web".into(),
+            list::SOURCE => source(it).into(),
             // A torrent's own numbers (#357): the peers it has, what it gave back against what
             // it took (as the General tab works it out), what it sends.
             list::PEERS => it
                 .torrent
                 .as_ref()
                 .map_or(String::new(), |t| crate::i18n::integer(t.peers as u64)),
+            list::SEEDS => crate::swarm::seeds_text(it),
             list::RATIO => it.torrent.as_ref().map_or(String::new(), |t| {
                 crate::torrents::share_ratio_text(t.uploaded, it.downloaded)
             }),
@@ -4635,6 +4772,7 @@ impl App {
             return;
         }
         let dest = fi.dest();
+        fi.early_dest = Some(dest.clone());
         let id = self.push_item(
             fi.url.clone(),
             dest,
@@ -4673,28 +4811,36 @@ impl App {
         let Some(item) = self.item(id) else { return };
         item.category = fi.category;
         item.description = fi.description.clone();
-        let moved = item.dest != dest || replace.is_some();
-        item.replace_file = replace;
+        // Save As left as it was at the early start names the same place, whatever free number the
+        // engine gave the file there (two windows whose files have one name, #3695).
+        let moved =
+            (item.dest != dest && fi.early_dest.as_ref() != Some(&dest)) || replace.is_some();
+        let complete = item.status == Status::Complete;
+        // Kept with the place it is for: on the row, the end of the run behind the dialog would
+        // take it as its own and forget it.
+        item.replace_file = None;
         self.selection.set(id);
         if moved {
-            // Another name or folder than the one it started at: the data so far goes and it
-            // starts over there.
+            // Another name or folder than the one it started at: a whole file moves there; else
+            // the data so far goes and it starts over there.
             self.stop(id);
-            self.after_stop.push((id, Some((dest, now))));
+            let place = EarlyPlace {
+                dest,
+                start: now,
+                replace: replace.is_some(),
+            };
+            self.after_stop.push((id, Some(place)));
+        } else if complete {
+            // It finished behind the dialog. An archive held for its test is told when the test
+            // lets it go (`poll_tests`).
+            if !self.held_for_test(id) {
+                self.tell_early(id, now);
+            } else if !now {
+                self.early_later.push(id);
+            }
         } else if now {
-            let (live, complete) = self
-                .items
-                .iter()
-                .find(|i| i.id == id)
-                .map_or((false, false), |i| {
-                    (i.live.is_some(), i.status == Status::Complete)
-                });
-            if complete {
-                // It finished behind the dialog: its box now.
-                if self.settings.show_complete {
-                    self.complete_window(id);
-                }
-            } else if !live {
+            let live = self.item(id).is_some_and(|i| i.live.is_some());
+            if !live {
                 self.start(id, true);
             } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
                 self.progress.push(
@@ -4706,24 +4852,117 @@ impl App {
             // Later, with the queue selection panel: it stops once a queue is picked; Cancel
             // there leaves it running as it was (#2203).
             self.queue_pick_stops.push(id);
+            self.early_later.push(id);
         } else {
             // Later: paused, its data kept for the queue to resume.
             self.stop(id);
+            self.early_later.push(id);
         }
-        if !now {
+        // A whole file has nothing left to wait in a queue for.
+        if !now && !complete {
             self.queue_later(vec![id], self.settings.queue_panel_later);
         }
         self.dirty = true;
     }
 
-    /// Carry out `after_stop` for downloads that have stopped.
+    fn is_complete(&self, id: u64) -> bool {
+        self.items
+            .iter()
+            .any(|i| i.id == id && i.status == Status::Complete)
+    }
+
+    /// Finished download `id` isn't told yet: its archive is looked at, tested, or its damaged
+    /// parts are being fetched again (#1661).
+    fn held_for_test(&self, id: u64) -> bool {
+        self.tests.holding().any(|h| h == id) || self.refetching.iter().any(|(r, _)| *r == id)
+    }
+
+    /// Download File Info's answer for `id` is still being carried out: its file isn't at the
+    /// place chosen yet.
+    fn being_placed(&self, id: u64) -> bool {
+        self.after_stop.iter().any(|(i, _)| *i == id)
+            || self.early_moves.iter().any(|(i, _)| *i == id)
+    }
+
+    /// A download started early whose Download File Info isn't answered, or whose answer is
+    /// still being carried out.
+    fn early_unanswered(&self) -> bool {
+        self.file_infos.iter().any(|f| f.early.is_some())
+            || !self.after_stop.is_empty()
+            || !self.early_moves.is_empty()
+    }
+
+    /// What waited for Download File Info's answer (#3695) about a file that finished behind it:
+    /// its extraction and, after Start, its sound and Download complete.
+    fn tell_early(&mut self, id: u64, start: bool) {
+        if !self.item(id).is_some_and(|i| i.status == Status::Complete) {
+            return;
+        }
+        self.extracts.finished(id, &self.items, &self.settings);
+        self.exit_look = true;
+        self.ui_ctx.request_repaint();
+        if start {
+            self.sound(0);
+            if self.settings.show_complete {
+                self.complete_window(id);
+            }
+        }
+    }
+
+    /// Download File Info gave the whole file of `id` another name or folder: it moves there
+    /// beside the window (`mover.rs`), never downloaded again (its address may give it only
+    /// once). A file there that was chosen to be replaced (#1088) is; any other keeps its name,
+    /// and this one is numbered.
+    fn move_early(&mut self, id: u64, place: EarlyPlace) {
+        let EarlyPlace {
+            dest,
+            start,
+            replace,
+        } = place;
+        let Some(item) = self.item(id) else { return };
+        let from = item.dest.clone();
+        if dest != from {
+            // Only its letters' case changed: the file Windows or macOS finds there is this one.
+            let same_file = cfg!(any(windows, target_os = "macos"))
+                && dest.to_string_lossy().to_lowercase() == from.to_string_lossy().to_lowercase();
+            if replace || same_file {
+                self.start_move_over(id, dest, replace);
+            } else if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
+                item.note(crate::i18n::t("Moving the file..."));
+                let (listed, _) = self.listed_in(dir, &[id]);
+                self.mover.submit(vec![crate::mover::Step::InFolder {
+                    id,
+                    from,
+                    dir: dir.to_owned(),
+                    name: name.to_string_lossy().into_owned(),
+                    listed,
+                    around: None,
+                }]);
+            }
+        }
+        self.early_moves.push((id, start));
+    }
+
+    /// Carry out `after_stop` for downloads that have stopped, and tell the whole files that
+    /// have moved.
     fn finish_stopped(&mut self) {
+        for (id, start) in std::mem::take(&mut self.early_moves) {
+            if self.mover.is_moving(id) {
+                self.early_moves.push((id, start));
+            } else {
+                self.tell_early(id, start);
+            }
+        }
         if self.after_stop.is_empty() {
             return;
         }
         let pending = std::mem::take(&mut self.after_stop);
         for (id, then) in pending {
-            if self.item(id).is_some_and(|i| i.live.is_some()) {
+            // One to be moved also waits for what reads its file: its archive's test, and the
+            // extraction of one it is a part of.
+            let read = then.is_some()
+                && (self.held_for_test(id) || self.extracts.busy_ids().any(|b| b == id));
+            if read || self.item(id).is_some_and(|i| i.live.is_some()) {
                 self.after_stop.push((id, then));
                 continue;
             }
@@ -4736,22 +4975,29 @@ impl App {
                     self.complete.retain(|c| c.id != id);
                     self.remove_downloads(&[id], true);
                 }
-                Some((dest, start)) => {
+                Some(place) if item.status == Status::Complete => {
+                    self.move_early(id, place);
+                }
+                Some(EarlyPlace {
+                    dest,
+                    start,
+                    replace,
+                }) => {
                     // A restart under another name: the old files go beside the window (#423,
                     // #1170), their name held until they are gone. Under the same name the new
                     // start waits for them on its own task (`Doomed::clearing`).
-                    let complete = item.status == Status::Complete;
                     let name = item.file_name.clone();
                     let doomed = if dest == old {
-                        crate::deleter::Doomed::clearing(name, old, complete, None)
+                        crate::deleter::Doomed::clearing(name, old, false, None)
                     } else {
-                        crate::deleter::Doomed::new(name, old, complete, None)
+                        crate::deleter::Doomed::new(name, old, false, None)
                     };
                     self.deleter.delete(vec![doomed]);
                     let item = self.item(id).expect("the download just found");
                     if let Some(name) = dest.file_name() {
                         item.file_name = name.to_string_lossy().into_owned();
                     }
+                    item.replace_file = replace.then(|| dest.clone());
                     item.dest = dest;
                     item.downloaded = 0;
                     item.status = Status::Stopped;
@@ -5542,7 +5788,7 @@ impl App {
             [one] => crate::i18n::fmt(
                 // i18n: "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
                 crate::i18n::t("{name} has finished. Keep sharing it?"),
-                &[("name", &crate::i18n::isolate(one))],
+                &[("name", &crate::i18n::file_name(one))],
             ),
             // i18n: "Keep sharing?" window, its headline when several torrents finished
             _ => crate::i18n::t("Your torrents have finished. Keep sharing them?").to_owned(),
@@ -5898,6 +6144,7 @@ impl App {
             "batch-clipboard" => self.run(Cmd::BatchClipboard, None, ctx),
             "find" => self.run(Cmd::Find, None, ctx),
             "columns" => self.run(Cmd::ColumnsDialog, None, ctx),
+            "toolbar" => self.run(Cmd::CustomizeToolbar, None, ctx),
             // scheduler:files opens it on its main queue's Files in the queue.
             "scheduler" => {
                 self.run(Cmd::Scheduler, None, ctx);
@@ -6114,12 +6361,14 @@ impl App {
                     self.run(Cmd::TorrentSettings, None, ctx);
                 }
                 // torrent-settings:<tab> (general, sharing, connection, peers, trackers): that
-                // tab; :own-trackers and :banned: its Own trackers or Banned peers window over
+                // tab; :own-trackers, :banned and :watched: its Own trackers, Banned peers or
+                // Watched folder window over
                 // the tab with its button (#2738, the docs' screenshots).
                 if let Some(t) = &mut self.torrent_settings {
                     match tab {
                         "own-trackers" => t.open_own_trackers(),
                         "banned" => t.open_banned(),
+                        "watched" => t.open_watched(),
                         _ => {
                             t.open_tab(tab);
                         }
@@ -6380,13 +6629,14 @@ impl App {
             }
             // A YouTube Look up that found no format (#3108): `video-failed:runtime` for want of
             // a JavaScript runtime, as yt-dlp says it; `video-failed:outdated` for YouTube's
-            // "The page needs to be reloaded" on a system yt-dlp (#2973); `video-failed` the
+            // "The page needs to be reloaded" on a system yt-dlp (#2973), `video-failed:picked`
+            // on one the person picked (#2731); `video-failed` the
             // format error without the runtime warning.
             "video-failed" => {
                 self.run(Cmd::VideoPage, None, ctx);
                 if let Some(v) = &mut self.video_dlg {
-                    if tab == "outdated" {
-                        v.show_sample_outdated_failure();
+                    if tab == "outdated" || tab == "picked" {
+                        v.show_sample_outdated_failure(tab == "picked");
                     } else {
                         v.show_sample_failure(tab == "runtime");
                     }
@@ -6636,6 +6886,8 @@ impl App {
                     "theme" => "Theme",
                     "size" => "&Interface size",
                     "font" => "&Font",
+                    // menu:3:toolbar: View → Toolbar (#2741).
+                    "toolbar" => "Toolbar",
                     // menu:0:export / menu:0:import: Tasks → Export / Import (#2723).
                     "export" => "E&xport",
                     "import" => "&Import",
@@ -6661,6 +6913,17 @@ impl App {
                 if let Some(id) = self.shown_ids().first().copied() {
                     self.open_popup(Popup::Item(Some(id)), egui::pos2(360.0, 220.0));
                 }
+            }
+            // The toolbar's right-click menu, and its "»" menu from a button on (#2741), for
+            // screenshots.
+            "context" if tab.starts_with("toolbar") => {
+                self.open_menu = None;
+                let more = tab.strip_prefix("toolbar-more-").map(str::parse);
+                let kind = match more {
+                    Some(Ok(first)) => Popup::ToolbarMore(first),
+                    _ => Popup::Toolbar,
+                };
+                self.open_popup(kind, egui::pos2(360.0, 60.0));
             }
             // A finished archive's right-click menu (Extract, #37), for screenshots.
             "context" => {
@@ -6874,6 +7137,7 @@ impl App {
                 .map(|url| crate::transfer::Imported {
                     url: url.clone(),
                     referer: cmd.referer.clone(),
+                    page: cmd.page_url.clone(),
                     cookies: page_data_for(url, cmd.referer.as_deref(), cmd.cookies.as_deref()),
                     user_agent: cmd.user_agent.clone(),
                     private: cmd.private,
@@ -6948,7 +7212,8 @@ impl App {
             && !cmd.silent
             && (torrent(&url) || final_url.as_ref().is_some_and(torrent))
         {
-            let parts = self.request_parts(&url, None, &cmd, crate::debrid::browser_started(&cmd));
+            let parts =
+                self.request_parts(&url, None, &cmd, crate::debrid::browser_started(&cmd), None);
             self.show_for_dialog(ctx);
             self.open_torrent_dialog_with(
                 Some(url.to_string()),
@@ -6971,6 +7236,7 @@ impl App {
             let found = crate::transfer::Imported {
                 url: url.to_string(),
                 referer: cmd.referer.clone(),
+                page: cmd.page_url.clone(),
                 cookies: cmd.cookies.clone(),
                 user_agent: cmd.user_agent.clone(),
                 private: cmd.private,
@@ -7058,12 +7324,17 @@ impl App {
     ///
     /// Through the first debrid account whose service takes its host (#44), unless turned off
     /// or `direct` (`Item::direct`).
+    ///
+    /// `row`: the download of the list it is for, if it is there already. It keeps the page and
+    /// the Referer it was added with, which `context` has lost after a restart: whether they were
+    /// HTTPS decides what a site rule sends to a plain HTTP address (`named_over_https`).
     pub fn request_parts(
         &self,
         url: &url::Url,
         login: Option<&(String, String)>,
         context: &ipc::Command,
         direct: bool,
+        row: Option<&Item>,
     ) -> RequestParts {
         let site_login = self.settings.site_login(url);
         let url_login = mdm_engine::ftp::is_ftp(url)
@@ -7159,7 +7430,10 @@ impl App {
             browser_first: site.browser_like,
             // The site rules' headers and User-Agent (#1778), each for the addresses its rule
             // names: they replace the browser's of their names there.
-            rule_headers: mdm_tools::ruleheaders::rule_headers(&self.settings.site_rules),
+            rule_headers: mdm_tools::ruleheaders::rule_headers(
+                &self.settings.site_rules,
+                named_over_https(context, row),
+            ),
             allowed_certs: self.settings.allowed_certs.clone(),
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
@@ -7586,7 +7860,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&url, login.as_ref(), &context, direct);
+        } = self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
         // Its own settings, from its Properties (#1778): above the site rules' and Options'.
         if let Some(own) = self
             .items
@@ -9282,6 +9556,12 @@ impl App {
         let Some(text) = crate::clipboard::copied().filter(|_| on) else {
             return;
         };
+        // A torrent's info hash that says so (#2738). A bare one isn't taken: by its shape it is
+        // a Git commit's id as well.
+        if let Some(magnet) = crate::infohash::named(&text) {
+            self.offer_copied_hash(magnet, ctx);
+            return;
+        }
         // Several links (or words) are not one address: the address parser drops line breaks,
         // and made one address of a copied list (#709). They are for Tasks → Add batch download
         // from clipboard.
@@ -9346,20 +9626,49 @@ impl App {
             }
             // Where a Download File Info came from, without the address (#1157).
             tracing::info!("clipboard: a newly copied link, offered for download");
-            // Its Download File Info waits during a full-screen app, as every window that comes
-            // up by itself does (#1773), behind those already waiting.
-            if self.hold.busy().is_some() || self.hold.waiting() > 0 {
-                tracing::info!("clipboard: the link waits until the user is back");
-                self.copied_serial += 1;
-                self.copied_waiting.push_back((self.copied_serial, text));
-                return;
-            }
-            let cmd = ipc::Command {
-                url: Some(text),
-                ..Default::default()
-            };
-            self.handle_command(cmd, ctx);
+            self.offer_copied(text, ctx);
         }
+    }
+
+    /// A torrent's info hash was copied (#2738): Add torrent opens with its magnet link. Not when
+    /// copied links aren't offered or magnet links are another program's, not for a torrent in
+    /// the list, and not when a debrid account takes the torrents: it would get this one with
+    /// nobody asked.
+    fn offer_copied_hash(&mut self, magnet: String, ctx: &egui::Context) {
+        if self.offers_hash(&magnet) {
+            tracing::info!("clipboard: a newly copied info hash, offered for download");
+            self.offer_copied(magnet, ctx);
+        }
+    }
+
+    /// Whether a copied info hash is offered, by its magnet link ([`App::offer_copied_hash`]).
+    fn offers_hash(&self, magnet: &str) -> bool {
+        let hash = mdm_torrent::trackers::magnet_hash(magnet);
+        self.settings.clipboard_autostart
+            && !self.settings.torrent_no_magnets
+            && self.torrent_account().is_none()
+            && !self
+                .items
+                .iter()
+                .filter_map(|i| i.torrent.as_ref())
+                .any(|t| Some(&t.hash) == hash.as_ref())
+    }
+
+    /// Hands on `text`, a copied address, as if a browser had sent it.
+    fn offer_copied(&mut self, text: String, ctx: &egui::Context) {
+        // Its Download File Info waits during a full-screen app, as every window that comes
+        // up by itself does (#1773), behind those already waiting.
+        if self.hold.busy().is_some() || self.hold.waiting() > 0 {
+            tracing::info!("clipboard: the link waits until the user is back");
+            self.copied_serial += 1;
+            self.copied_waiting.push_back((self.copied_serial, text));
+            return;
+        }
+        let cmd = ipc::Command {
+            url: Some(text),
+            ..Default::default()
+        };
+        self.handle_command(cmd, ctx);
     }
 
     /// Share limits... answered (#2738): torrent `id` keeps `share` (None: Torrent settings'
@@ -9574,8 +9883,7 @@ impl App {
                     saved.final_url = saved.url.clone();
                 }
                 if let Some(url) = readdressed {
-                    saved.final_url = url.clone();
-                    saved.url = url;
+                    saved.go_on_from(url);
                 }
                 let _ = saved.write(&state);
             }
@@ -9711,7 +10019,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&at, login, &context, direct);
+        } = self.request_parts(&at, login, &context, direct, Some(item));
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
         let rt = self.rt.clone();
@@ -9772,7 +10080,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&url, login, &context, direct);
+        } = self.request_parts(&url, login, &context, direct, Some(item));
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
         let state_file = Some(mdm_engine::state::state_path(&item.dest));
@@ -11105,7 +11413,7 @@ impl App {
         if phone::active(&self.ui_ctx) {
             self.phone_empty_trash();
             self.phone_snack_undo = phonedl::Undo::Resume;
-            let shown = crate::i18n::isolate(&name);
+            let shown = crate::i18n::file_name(&name);
             let text = if goes == VideoGoes::Start {
                 crate::i18n::fmt(crate::i18n::t("Downloading {name}"), &[("name", &shown)])
             } else {
@@ -11361,11 +11669,12 @@ impl App {
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self
-                .request_parts(&i.url, None, &i.context, true)
+                .request_parts(&i.url, None, &i.context, true, Some(i))
                 .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
+                named_over_https: named_over_https(&i.context, Some(i)),
                 opts,
             }
         });
@@ -11422,6 +11731,7 @@ impl App {
                     &[("version", &tool.version), ("format", &spec.selector)],
                 ));
                 let url = item.url.clone();
+                item.own_files = job.own_files();
                 item.live = Some(Live::new(model::Job::Video { job, url }, item.downloaded));
                 // This run's stream addresses are new ones (signed, they expire): the windows
                 // show the page until the engine has the first (#795).
@@ -11537,11 +11847,12 @@ impl App {
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self
-                .request_parts(&i.url, None, &i.context, true)
+                .request_parts(&i.url, None, &i.context, true, Some(i))
                 .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
+                named_over_https: named_over_https(&i.context, Some(i)),
                 opts,
             }
         });
@@ -11724,7 +12035,18 @@ impl App {
                 })
         {
             let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
-            self.add_remote_torrent(magnet, dir, Category::Torrents, true, None, None, None);
+            // Its files aren't known here: the service's list goes by the excluded names (#2738).
+            let excluded = self.settings.torrent_excluded.clone();
+            self.add_remote_torrent(
+                magnet,
+                dir,
+                Category::Torrents,
+                true,
+                None,
+                None,
+                None,
+                excluded,
+            );
             self.show_window(ctx);
             return;
         }
@@ -11743,22 +12065,30 @@ impl App {
             }
             return;
         }
-        self.torrent_dlg = Some(
-            crate::torrentdlg::TorrentDialog::new(
-                source,
-                remote,
-                self.torrent_host.clone(),
-                self.session_hashes(),
-                self.torrent_hashes(),
-                self.downloads.clone(),
-                self.settings.category_dirs.clone(),
-                &self.rt,
-                ctx,
-            )
-            .with_one_folder(self.settings.one_folder)
-            .with_excluded(self.settings.torrent_excluded.clone())
-            .with_create_folder(self.settings.torrent_create_folder),
-        );
+        // From the watched folder, with a Save to of its own (#2738).
+        let save = self.settings.torrent_watch_save.trim().to_owned();
+        let watched = self.watch_asked.as_ref().is_some_and(|f| {
+            !save.is_empty() && source.as_deref() == Some(&*f.path.display().to_string())
+        });
+        let dlg = crate::torrentdlg::TorrentDialog::new(
+            source,
+            remote,
+            self.torrent_host.clone(),
+            self.session_hashes(),
+            self.torrent_hashes(),
+            self.downloads.clone(),
+            self.settings.category_dirs.clone(),
+            &self.rt,
+            ctx,
+        )
+        .with_one_folder(self.settings.one_folder)
+        .with_excluded(self.settings.torrent_excluded.clone())
+        .with_create_folder(self.settings.torrent_create_folder);
+        self.torrent_dlg = Some(if watched {
+            dlg.with_save_to(&save)
+        } else {
+            dlg
+        });
     }
 
     /// The debrid account torrents go to (#44): Options → Accounts' "Torrents and magnet links
@@ -11771,7 +12101,8 @@ impl App {
 
     /// A torrent through the debrid account (#44): a row whose files come over HTTP once the
     /// service has them, into `dir` (a torrent of several files in a folder of its own there).
-    /// `files`: the paths ticked in Add torrent (None: all), `size` theirs when known.
+    /// `files`: the paths ticked in Add torrent (None: all), `size` theirs when known;
+    /// `excluded`: the excluded file names, for one whose files nobody saw.
     #[allow(clippy::too_many_arguments)]
     fn add_remote_torrent(
         &mut self,
@@ -11782,6 +12113,7 @@ impl App {
         renamed: Option<String>,
         files: Option<Vec<String>>,
         size: Option<u64>,
+        excluded: Vec<String>,
     ) {
         let Some((account, service)) = self.torrent_account() else {
             return;
@@ -11832,6 +12164,7 @@ impl App {
                 folder: dir,
                 renamed,
                 files,
+                excluded,
             });
         }
         self.selection.set(id);
@@ -11855,7 +12188,7 @@ impl App {
         // The files' requests: Options' connections, proxy, DNS and adapter; the service's own
         // unlocking is the torrent job's (not a host's link).
         let mut net = self
-            .request_parts(&url, None, &Default::default(), true)
+            .request_parts(&url, None, &Default::default(), true, self.listed(id))
             .for_helper(&url);
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
@@ -11869,6 +12202,7 @@ impl App {
                 folder: spec.folder.clone(),
                 renamed: spec.renamed.clone(),
                 files: spec.files.clone(),
+                skip: crate::excludednames::skip(&spec.excluded),
                 net,
                 poll: std::time::Duration::from_secs(5),
             },
@@ -11910,7 +12244,7 @@ impl App {
             return;
         };
         let RequestParts { headers, mut opts } =
-            self.request_parts(&url, login.as_ref(), &context, direct);
+            self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
         opts.speed_limit = own.or(limit);
         let into = folder.clone();
         let sink: mdm_engine::remotezip::Sink = Box::new(move |e, data| {
@@ -12013,6 +12347,7 @@ impl App {
                 renamed,
                 files,
                 Some(size).filter(|s| *s > 0),
+                Vec::new(),
             );
             return None;
         }
@@ -12069,15 +12404,14 @@ impl App {
             ));
             return None;
         }
+        let on = crate::torrents::chosen_flags(add.files.as_deref(), meta.files.len());
         let preexisting =
             if dest == folder && crate::deferred_rename::folder_has_any_entries(&folder) {
                 let allowed: Vec<PathBuf> = meta
                     .files
                     .iter()
                     .enumerate()
-                    .filter(|(i, f)| {
-                        f.padding || add.files.as_ref().is_none_or(|chosen| chosen.contains(i))
-                    })
+                    .filter(|(i, f)| f.padding || on[*i])
                     .map(|(_, f)| folder.join(&f.path))
                     .collect();
                 crate::deferred_rename::folder_has_untracked_files(&folder, &allowed)
@@ -12088,7 +12422,7 @@ impl App {
             .files
             .iter()
             .enumerate()
-            .filter(|(i, f)| !f.padding && add.files.as_ref().is_none_or(|c| c.contains(i)))
+            .filter(|(i, f)| !f.padding && on[*i])
             .map(|(_, f)| f.size)
             .sum();
         let direct = !add.create_subfolder && meta.files.iter().filter(|f| !f.padding).count() > 1;
@@ -12123,6 +12457,7 @@ impl App {
                 item.file_name = meta.name.clone();
             }
             item.torrent = Some(crate::torrents::TorrentSpec {
+                from_magnet: add.from_magnet,
                 ownership: Some(ownership),
                 hash: meta.info_hash.clone(),
                 files: add.files.clone(),
@@ -12266,8 +12601,9 @@ impl App {
                     rule,
                     feed,
                     title,
+                    from_magnet,
                     res,
-                } => self.rss_add(rule, feed, &title, res),
+                } => self.rss_add(rule, feed, &title, from_magnet, res),
             }
         }
         for id in self.rss.due(now) {
@@ -12334,8 +12670,10 @@ impl App {
             self.rss_events.clone(),
         );
         self.rt.spawn(async move {
+            let magnet = mdm_torrent::Source::magnet(&article.torrent);
+            let from_magnet = magnet.is_some();
             let res = async {
-                let src = match mdm_torrent::Source::magnet(&article.torrent) {
+                let src = match magnet {
                     Some(m) => m,
                     None => {
                         let url =
@@ -12360,6 +12698,7 @@ impl App {
                 rule,
                 feed,
                 title: article.title,
+                from_magnet,
                 res,
             });
         });
@@ -12373,6 +12712,7 @@ impl App {
         rule: u64,
         feed: u64,
         title: &str,
+        from_magnet: bool,
         res: Result<mdm_torrent::Meta, String>,
     ) {
         let Some(r) = self.rss.rules.iter().find(|r| r.id == rule).cloned() else {
@@ -12438,17 +12778,9 @@ impl App {
             return;
         }
         // Excluded names (#2696): their files left out; none left, not added.
-        let chosen =
-            crate::filematch::Excluded::new(&self.settings.torrent_excluded).chosen(&meta.files);
-        let files = (!chosen.iter().zip(&meta.files).all(|(c, f)| *c || f.padding)).then(|| {
-            chosen
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| **c)
-                .map(|(i, _)| i)
-                .collect::<Vec<_>>()
-        });
-        if files.as_ref().is_some_and(Vec::is_empty) {
+        let Some((files, left_out)) =
+            crate::excludednames::Taken::of(&self.settings.torrent_excluded, &meta.files).files()
+        else {
             tracing::info!("rss: rule {:?}: {title}: every file excluded", r.name);
             self.rss.note(
                 now,
@@ -12460,9 +12792,8 @@ impl App {
             );
             self.save_rss();
             return;
-        }
+        };
         let hash = meta.info_hash.clone();
-        let from_magnet = false;
         self.add_torrent(crate::torrentdlg::TorrentAdd {
             existing: Vec::new(),
             meta,
@@ -12510,6 +12841,9 @@ impl App {
                     ("feed", &crate::i18n::isolate(&feed)),
                 ],
             ));
+            if let Some(note) = crate::excludednames::note(left_out) {
+                item.note(note);
+            }
         }
     }
 
@@ -13704,7 +14038,7 @@ impl App {
                 mdm_remote::What::File { name, .. } => name.clone(),
             };
             let device = crate::i18n::isolate(&job.peer_name);
-            let name = crate::i18n::isolate(&name);
+            let name = crate::i18n::file_name(&name);
             let line = match got {
                 Ok(_) => crate::i18n::fmt(
                     // i18n: Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
@@ -13738,10 +14072,12 @@ impl App {
         }
         // Finished here: their files go; failed here: said.
         for (id, peer) in std::mem::take(&mut self.send_after) {
+            // On its way to the place chosen in Download File Info: sent from there.
+            let placing = self.being_placed(id);
             let state = self.item(id).map(|i| {
                 (
                     i.status,
-                    i.live.is_some(),
+                    i.live.is_some() || placing,
                     i.dest.clone(),
                     i.file_name.clone(),
                     file_origin(i),
@@ -13908,6 +14244,35 @@ impl App {
                     .collect();
                 (!f.is_empty()).then_some(f)
             });
+            // None named: the excluded names' files stay out, as nobody ticks them here (#2738).
+            let (files, left_out) = match files {
+                Some(f) => (Some(f), 0),
+                None => {
+                    let taken = crate::excludednames::Taken::of(
+                        &self.settings.torrent_excluded,
+                        &meta.files,
+                    );
+                    match taken.files() {
+                        Some(t) => t,
+                        None => {
+                            tracing::warn!("{}: not added: every file excluded", meta.name);
+                            looked(self, Err("every file of it is an excluded name".into()));
+                            if tell {
+                                self.notice = Some((
+                                    crate::i18n::mark("Link grabber"),
+                                    crate::i18n::fmt(
+                                        crate::i18n::t(
+                                            "{title}: not added: every file of it is an excluded name",
+                                        ),
+                                        &[("title", &crate::i18n::isolate(&meta.name))],
+                                    ),
+                                ));
+                            }
+                            continue;
+                        }
+                    }
+                }
+            };
             let paused = aria2.as_ref().is_some_and(|a| a.pause);
             let id = self.add_torrent(crate::torrentdlg::TorrentAdd {
                 existing: Vec::new(),
@@ -13924,6 +14289,11 @@ impl App {
                 quiet: true,
             });
             looked(self, Ok(id));
+            if let (Some(note), Some(id)) = (crate::excludednames::note(left_out), id)
+                && let Some(i) = self.item(id)
+            {
+                i.note(note);
+            }
             if let (Some(g), Some(id)) = (group, id)
                 && let Some(i) = self.item(id)
             {
@@ -14078,6 +14448,7 @@ impl App {
             }
             self.settings.language_asked = true;
         }
+        crate::direction::set(now.layout_direction);
         if now.theme != before.theme && crate::theme::pick(&now.theme, ctx) {
             crate::theme::apply_theme(ctx);
             crate::theme::apply_mode(ctx);
@@ -14115,6 +14486,11 @@ impl App {
         if let Some((true, file)) = self.settings.sounds.get(i)
             && !file.is_empty()
         {
+            tracing::info!("sound: {}", crate::options::SOUND_EVENTS[i]);
+            // A test counts what would be heard.
+            #[cfg(test)]
+            self.sounds_asked.borrow_mut().push(i);
+            #[cfg(not(test))]
             crate::options::play_sound(file);
         }
     }
@@ -14505,9 +14881,10 @@ impl App {
         #[cfg(windows)]
         if w.hang_up && !dialogs::power_held_for_test("hang up") {
             crate::launch::spawn("rasdial", move || {
-                let _ = std::process::Command::new("rasdial")
-                    .arg("/disconnect")
-                    .spawn();
+                let mut cmd = std::process::Command::new("rasdial");
+                if let Err(e) = crate::launch::start(cmd.arg("/disconnect")) {
+                    tracing::warn!("hang up: rasdial didn't start: {e}");
+                }
             });
         }
         if let Some(mode) = w.turn_off {
@@ -14746,6 +15123,10 @@ impl App {
                 }
                 self.dirty = true;
             }
+            Cmd::ToggleToolbar
+            | Cmd::ToolbarSmall(_)
+            | Cmd::ToolbarText(_)
+            | Cmd::CustomizeToolbar => self.run_toolbar(cmd, ctx),
             // A phone: its own searchable language page (phonesettings.rs).
             Cmd::ChooseLanguage if phone::active(ctx) => {
                 phone::set_tab(ctx, phone::Tab::Settings);
@@ -14768,6 +15149,12 @@ impl App {
                 if let Some(tray) = &self.tray {
                     tray.relabel();
                 }
+                self.dirty = true;
+                ctx.request_repaint();
+            }
+            Cmd::LayoutDirection(layout) => {
+                self.settings.layout_direction = layout;
+                crate::direction::set(layout);
                 self.dirty = true;
                 ctx.request_repaint();
             }
@@ -15168,7 +15555,10 @@ impl App {
                         &self.torrent_host,
                         &self.rt,
                         ctx,
-                    );
+                    )
+                    .map(|w| {
+                        w.with_excluded(self.excluded_names.of(&self.settings.torrent_excluded))
+                    });
                 }
             }
             Cmd::TorrentWindow => {
@@ -15553,10 +15943,30 @@ impl App {
         self.network_check(ctx);
         let now = Instant::now();
         self.check_limits(now);
-        if !finished.is_empty() {
+        // A download started early behind a Download File Info stays quiet until the dialog's
+        // answer, and while that is carried out (#3695): `tell_early` tells a whole file then,
+        // Start tries a failed one again, Cancel drops either.
+        let mut early: Vec<u64> = self
+            .file_infos
+            .iter()
+            .filter_map(|f| f.early)
+            .chain(self.after_stop.iter().map(|(id, _)| *id))
+            .collect();
+        // Answered with Later before its run was over: quiet as it ends, and only then (its
+        // queue may start it again).
+        let mut later_whole = Vec::new();
+        for id in std::mem::take(&mut self.early_later) {
+            early.push(id);
+            if finished.contains(&id) {
+                later_whole.push(id);
+            } else if self.held_for_test(id) || self.item(id).is_some_and(|i| i.live.is_some()) {
+                self.early_later.push(id);
+            }
+        }
+        if finished.iter().any(|id| !early.contains(id)) {
             self.sound(0);
         }
-        if !failed.is_empty() {
+        if failed.iter().any(|id| !early.contains(id)) {
             self.sound(1);
         }
         // Downloads added together (#766): their group is looked at until all of it is done, and
@@ -15606,7 +16016,7 @@ impl App {
                 self.site_waits.worked(&site);
             }
             let renaming = self.apply_deferred_rename(*id);
-            if !renaming {
+            if !renaming && !early.contains(id) {
                 // Its archive, when it is to be extracted and its last volume is in (#37).
                 self.extracts.finished(*id, &self.items, &self.settings);
             }
@@ -15630,10 +16040,7 @@ impl App {
         if let Some(end) = self.site_waits.next_end(now) {
             ctx.request_repaint_after(end - now + Duration::from_millis(250));
         }
-        // A download started early behind a Download File Info stays quiet until the dialog's
-        // answer (Start shows its box then; Cancel drops it).
-        let early: Vec<u64> = self.file_infos.iter().filter_map(|f| f.early).collect();
-        let one_finished = !finished.is_empty();
+        self.exit_look |= finished.iter().any(|id| !early.contains(id));
         let close = finished_windows(
             finished,
             |id| self.progress.iter().any(|p| p.id == id && !p.hidden),
@@ -15648,9 +16055,18 @@ impl App {
         for id in close {
             self.close_finished(id, &early);
         }
+        for id in later_whole {
+            self.tell_early(id, false);
+        }
         // Options → Downloads: "Exit MDM when all downloads finish" (#2487): one has just
-        // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it.
-        if one_finished && self.settings.exit_when_all_done && self.all_done() {
+        // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it. Never
+        // behind a Download File Info that asks about a download started early: once answered.
+        if self.exit_look
+            && !self.early_unanswered()
+            && std::mem::take(&mut self.exit_look)
+            && self.settings.exit_when_all_done
+            && self.all_done()
+        {
             tracing::info!("exit when all downloads finish: nothing is left");
             self.when_done(crate::queue::WhenDone {
                 exit: true,
@@ -15789,6 +16205,9 @@ impl App {
                 }
             }
         }
+        // Removed from the list, or started again, as its archive's test ended, before that was
+        // seen here (`forget` came too late to stop it): no download's end.
+        finished.retain(|id| self.is_complete(*id));
         if !self.refetching.is_empty() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
@@ -16072,21 +16491,27 @@ impl App {
     /// the download Download File Info started early, which stays quiet).
     fn close_finished(&mut self, id: u64, early: &[u64]) {
         // This file's "Show download complete dialog" (its progress window's Options on
-        // completion tab), read before the window closes.
-        let window = self.progress.iter().find(|p| p.id == id);
-        let this_file = window.is_none_or(|p| p.shows_complete());
-        if let Some(w) = window.and_then(Progress::when_done) {
+        // completion tab), read before the window closes: it decides for this file, and Options'
+        // setting is where it starts. Without a window, the setting decides.
+        let setting = self.settings.show_complete;
+        let mut window = self.progress.iter_mut().find(|p| p.id == id);
+        if let Some(p) = &mut window {
+            p.follow_complete(setting);
+        }
+        let show = window.as_ref().map_or(setting, |p| p.shows_complete());
+        if let Some(w) = window.and_then(|p| p.when_done()) {
             self.when_done(w);
         }
         self.progress.retain(|p| p.id != id);
         if early.contains(&id) {
             return;
         }
-        // One of a group: its summary speaks for it (#766).
-        if self.group_finished.remove(&id) {
+        // One of a group: its summary speaks for it (#766). With the setting off there is no
+        // summary (`settle_groups`), and a file ticked in its own window has its own.
+        if self.group_finished.remove(&id) && setting {
             return;
         }
-        if self.settings.show_complete && this_file {
+        if show {
             self.complete_window(id);
         }
     }
@@ -16534,7 +16959,7 @@ impl App {
                 ),
                 self.arrange_menu(),
                 // i18n: noun: the toolbar (submenu of View with its settings)
-                Sub("Toolbar", false, vec![]),
+                Sub("Toolbar", true, self.toolbar_menu()),
                 // MDM's icon in the notification area, or none (#2741), as Options → General.
                 I(
                     // i18n: View menu: a check item: MDM's icon in the notification area (system tray) shows
@@ -16565,6 +16990,8 @@ impl App {
                 // IDM's place for it; a window rather than IDM's submenu, which 86 languages
                 // would make taller than the screen (langpick.rs).
                 I("&Language...", Cmd::ChooseLanguage, true, false),
+                // MDM's (#2741): beside it, whether the windows follow the language's direction.
+                self.layout_direction_menu(),
             ],
             // IDM's Help menu, ours (D-020): pages of the user guide (docs/); "Video downloads" stands
             // where IDM has "Grabber Help"; "Report a problem" where "Contact IDM Support";
@@ -16700,6 +17127,38 @@ impl App {
             .collect();
         // i18n: View menu: submenu choosing how large MDM draws its windows and text (100 % to 200 %), as a browser's zoom
         MenuEntry::Sub("&Interface size", true, items)
+    }
+
+    /// View → Layout direction (#2741). Applies at once.
+    fn layout_direction_menu(&self) -> MenuEntry<Cmd> {
+        use crate::direction::Layout;
+        let now = self.settings.layout_direction;
+        let cmd = Cmd::LayoutDirection;
+        let items = vec![
+            // i18n: View → Layout direction: menus, lists and buttons run as the interface language is written (right to left in Arabic, Hebrew, Persian...). Also Window system → Automatic
+            MenuEntry::Radio(
+                "&Automatic",
+                cmd(Layout::Automatic),
+                true,
+                now == Layout::Automatic,
+            ),
+            // i18n: View → Layout direction: menus, lists and buttons start at the left, as in English, whatever the language
+            MenuEntry::Radio(
+                "&Left to right",
+                cmd(Layout::LeftToRight),
+                true,
+                now == Layout::LeftToRight,
+            ),
+            // i18n: View → Layout direction: menus, lists and buttons start at the right, as in Arabic, whatever the language
+            MenuEntry::Radio(
+                "&Right to left",
+                cmd(Layout::RightToLeft),
+                true,
+                now == Layout::RightToLeft,
+            ),
+        ];
+        // i18n: View menu: submenu choosing which side the windows' menus, lists and buttons start at (left to right or right to left); the text itself doesn't change
+        MenuEntry::Sub("Layout &direction", true, items)
     }
 
     /// View → Font (#1489): the file the interface's text is drawn in, and its own size, both
@@ -17163,6 +17622,8 @@ impl App {
                 ],
                 None,
             ),
+            Popup::Toolbar => (self.toolbar_menu(), None),
+            Popup::ToolbarMore(first) => (self.toolbar_more(first), None),
             Popup::Node(node) => (self.node_entries(node), None),
             Popup::Window => (self.window_menu_entries(), None),
             Popup::DropTarget => (
@@ -17701,7 +18162,7 @@ impl App {
     ) -> f32 {
         use crate::preview::{self, Shows, Summary};
         let ctx = ui.ctx().clone();
-        let top = o.y + chrome::MENU_H + chrome::pane_top();
+        let top = o.y + chrome::MENU_H + chrome::pane_top(self.settings.toolbar.look());
         let bottom = o.y + h - STRIP_H - 5.0;
         let right = o.x + w - 7.0;
         // As wide as it was left, the list keeping room of its own (a narrow window: the pane
@@ -18367,29 +18828,39 @@ impl App {
                 } else {
                     None
                 };
-                let pane = tab_to(from, self.show_categories, self.settings.preview_pane, back);
+                let next =
+                    |from| tab_to(from, self.show_categories, self.settings.preview_pane, back);
+                let mut pane = next(from);
+                // Past a toolbar that isn't shown.
+                if pane == Pane::Toolbar && self.settings.toolbar.look().is_none() {
+                    pane = next(Some(pane));
+                }
                 self.give_keys(pane);
                 crate::chrome::show_cues(&ctx);
             }
         }
 
         // Toolbar — full labels (IDM truncates "Delete Co...", "Start Qu...": user decision).
-        let buttons = self.toolbar_buttons();
-        let tb: Vec<(Icon, &str, bool)> = buttons.iter().map(|(i, l, e, _)| (*i, *l, *e)).collect();
+        // The ones the user chose, in their order (View → Toolbar), or none at all.
+        let look = self.settings.toolbar.look();
+        let buttons = self.shown_toolbar_buttons();
+        let tb: Vec<_> = buttons.iter().map(|(b, _)| *b).collect();
         let tb_keys = (self.toolbar_keys && free).then_some(self.toolbar_at);
-        // The preview pane's toggle at the band's end (#1368), its picture on the pane's side.
-        // i18n: toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
-        let mut toggle = (Icon::PreviewPane, "Preview", self.settings.preview_pane);
-        if winui::rtl() {
-            toggle.0 = Icon::PreviewPaneLeft;
-        }
-        match chrome::toolbar(ui, o, w, &tb, Some(toggle), tb_keys) {
-            Some(ToolbarEvent::Click(k)) if k == buttons.len() => {
-                chosen = Some((Cmd::TogglePreview, None));
+        let tb_event = match look {
+            Some(look) => chrome::toolbar(ui, o, w, look, &tb, tb_keys),
+            None => {
+                chrome::etch(ui.painter(), o, w);
+                None
             }
-            Some(ToolbarEvent::Click(k)) => chosen = Some((buttons[k].3, None)),
+        };
+        match tb_event {
+            Some(ToolbarEvent::Click(k)) => chosen = Some((buttons[k].1, None)),
+            Some(ToolbarEvent::More(first, at)) => {
+                self.open_popup_asked(Popup::ToolbarMore(first), at, &ctx);
+            }
+            Some(ToolbarEvent::Context(at)) => self.open_popup_asked(Popup::Toolbar, at, &ctx),
             Some(ToolbarEvent::Drop(k, at)) => {
-                let kind = match buttons[k].0 {
+                let kind = match tb[k].0 {
                     Icon::AddTorrent => Popup::TorrentDrop,
                     icon => Popup::QueueDrop(matches!(icon, Icon::StartQueue)),
                 };
@@ -18414,7 +18885,7 @@ impl App {
             let cat_w = (self.settings.categories_width as f32).clamp(100.0, max_w);
             let right = o.x + 6.0 + cat_w;
             let split = winui::rect(egui::Rect::from_min_max(
-                pos2(right, o.y + chrome::MENU_H + chrome::pane_top()),
+                pos2(right, o.y + chrome::MENU_H + chrome::pane_top(look)),
                 pos2(right + 4.0, o.y + h - STRIP_H - 5.0),
             ));
             let sr = ui.interact(
@@ -18499,6 +18970,7 @@ impl App {
                 &tree,
                 self.tree_keys && free,
                 dragged.then_some(&mut drop),
+                look,
             );
             let over = drop.over.map(|k| (k, targets[k]));
             self.drag_over_tree(&rows, over);
@@ -18549,7 +19021,10 @@ impl App {
             w - 7.0
         };
         let outer = egui::Rect::from_min_max(
-            pos2(o.x + list_left, o.y + chrome::MENU_H + chrome::pane_top()),
+            pos2(
+                o.x + list_left,
+                o.y + chrome::MENU_H + chrome::pane_top(look),
+            ),
             pos2(o.x + list_right, o.y + h - STRIP_H - 4.0),
         );
         self.list.menu_open = self.popup.is_some() || self.open_menu.is_some();
@@ -18816,7 +19291,7 @@ impl App {
         ctx: &egui::Context,
     ) {
         let direct = crate::debrid::browser_started(&context);
-        let request = self.request_parts(&new.url, new.login.as_ref(), &context, direct);
+        let request = self.request_parts(&new.url, new.login.as_ref(), &context, direct, None);
         let mut fi = FileInfo::new(
             new,
             context,
@@ -20161,115 +20636,268 @@ impl App {
         });
     }
 
-    /// The system dialogs opened from the main window, answered (winui::start_pick): their
-    /// work goes on.
-    /// Torrent settings' watched folder (#2738): each .torrent new there opens Add torrent, or,
-    /// with "Add them without asking", is looked up off the window's thread and added as RSS
-    /// rules add theirs (`watch_add`).
+    /// Torrent settings' watched folder (#2738): each .torrent its thread found
+    /// (torrentwatch.rs), one after the other, opens Add torrent, or, with "Add them without
+    /// asking" (and in a run without a window), is looked up off the window's thread and added
+    /// (`watch_add`). At every tick, so also hidden in the notification area or minimized.
     fn watch_tick(&mut self, ctx: &egui::Context) {
         let events = std::mem::take(&mut *self.watch_events.lock().unwrap());
-        for (path, res) in events {
-            self.watch_add(&path, res);
+        for (found, res) in events {
+            self.watch_looking = false;
+            self.watch_add(found, res);
         }
         let dir = self.settings.torrent_watch_dir.trim();
         if dir.is_empty() {
-            return;
-        }
-        let state = crate::torrents::state_dir();
-        let found = self.torrent_watch.due(
-            std::path::Path::new(dir),
-            state.as_deref(),
-            std::time::Instant::now(),
-        );
-        for path in found {
-            tracing::info!("watched folder: a .torrent to add");
-            if !self.settings.torrent_watch_quiet {
-                self.open_torrent_dialog(Some(path.display().to_string()), ctx);
-                continue;
-            }
-            let (host, known, out) = (
-                self.torrent_host.clone(),
-                self.session_hashes(),
-                self.watch_events.clone(),
+            self.torrent_watch.stop();
+            self.watch_asked = None;
+        } else {
+            let wake = ctx.clone();
+            self.torrent_watch.follow(
+                std::path::Path::new(dir),
+                crate::torrents::state_dir(),
+                move || wake.request_repaint_of(egui::ViewportId::ROOT),
             );
-            self.rt.spawn(async move {
-                let res = async {
-                    let bytes = mdm_torrent::read_file(&path).map_err(|e| e.to_string())?;
-                    let t = host.session(known).await?;
-                    let src = mdm_torrent::Source::File(bytes);
-                    t.metadata(&src, std::time::Duration::from_secs(60), None)
-                        .await
-                        .map_err(|e| crate::errors::torrent(&e))
-                }
-                .await;
-                out.lock().unwrap().push((path, res));
-            });
         }
-    }
-
-    /// A watched folder's .torrent, looked up, added without asking: every file, to the
-    /// Torrents category's folder, started. Not when the list has it, or files of its names are
-    /// already in the folder (#40: nothing is written into them unasked); what stops it is said.
-    fn watch_add(&mut self, path: &std::path::Path, res: Result<mdm_torrent::Meta, String>) {
-        let file = crate::i18n::isolate(&path.file_name().unwrap_or_default().to_string_lossy());
-        let why = match res {
-            Err(e) => e,
-            Ok(meta) if self.torrent_hashes().contains(&meta.info_hash) => {
-                tracing::info!("watched folder: already in the list");
-                return;
-            }
-            Ok(meta) => {
-                let dir = self.settings.save_dir(Category::Torrents, &self.downloads);
-                if meta.existing_in(&dir).is_empty() {
-                    let hash = meta.info_hash.clone();
-                    self.add_torrent(crate::torrentdlg::TorrentAdd {
-                        existing: Vec::new(),
-                        meta,
-                        dir,
-                        files: None,
-                        category: Category::Torrents,
-                        start_now: true,
-                        from_magnet: false,
-                        create_subfolder: true,
-                        in_order: false,
-                        priorities: Vec::new(),
-                        queue: None,
-                        quiet: false,
-                    });
-                    if let Some(item) = self
-                        .items
-                        .iter_mut()
-                        .find(|i| i.torrent.as_ref().is_some_and(|t| t.hash == hash))
-                    {
-                        item.note(crate::i18n::fmt(
-                            // i18n: event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
-                            crate::i18n::t("Added from the watched folder ({file})"),
-                            &[("file", &file)],
-                        ));
-                    }
-                    return;
-                }
-                crate::i18n::fmt(
-                    // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
-                    crate::i18n::t("files of its names are already in {folder}"),
-                    &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
-                )
-            }
-        };
-        tracing::warn!("watched folder: a .torrent was not added: {why}");
-        if self.notice.is_none() {
-            self.notice = Some((
-                // i18n: the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
-                crate::i18n::mark("Watched folder"),
-                crate::i18n::fmt(
-                    // i18n: a .torrent from the watched folder wasn't added; {file} its name, {error} why
-                    crate::i18n::t("{file} was not added: {error}"),
-                    &[("file", &file), ("error", &why)],
-                ),
+        for (name, why) in self.torrent_watch.stayed() {
+            self.watch_problems.push(crate::i18n::fmt(
+                // i18n: Torrent settings' watched folder: the torrent was added, but its .torrent file couldn't be renamed or sent to the bin; {file} its name, {error} why
+                crate::i18n::t("{file} was added, but the file stays as it is: {error}"),
+                &[("file", &crate::i18n::isolate(&name)), ("error", &why)],
             ));
         }
+        // Its Add torrent closed without adding it: not asked about again. (Added, it was dealt
+        // with then: `watch_answered`.)
+        if let Some(asked) = &self.watch_asked {
+            let source = asked.path.display().to_string();
+            let waits = self.torrent_waiting.iter().any(|(s, _)| *s == source);
+            let open = waits
+                || self
+                    .torrent_dlg
+                    .as_ref()
+                    .is_some_and(|d| d.source() == source);
+            // Hidden or minimized, the pass that opens it runs only when asked for.
+            if waits && self.torrent_dlg.is_none() {
+                ctx.request_ui_pass(egui::ViewportId::ROOT);
+            }
+            if !open && let Some(asked) = self.watch_asked.take() {
+                self.torrent_watch
+                    .done(asked, crate::torrentwatch::After::Keep);
+            }
+        }
+        // The first start's questions come first.
+        if !self.commands_wait {
+            self.watch_next(ctx);
+        }
+        self.tell_watch_problems();
     }
 
+    /// The watched folder's next files, until one is being looked up or asked about.
+    fn watch_next(&mut self, ctx: &egui::Context) {
+        let quiet = self.settings.torrent_watch_quiet || self.headless;
+        let mut listed = None;
+        while !self.watch_looking && self.watch_asked.is_none() {
+            // Add torrent is open for another torrent, or others wait for it.
+            if !quiet && (self.torrent_dlg.is_some() || !self.torrent_waiting.is_empty()) {
+                return;
+            }
+            let Some(found) = self.torrent_watch.take() else {
+                return;
+            };
+            let hash = match &found.what {
+                Ok(hash) => hash,
+                Err(why) => {
+                    let (name, why) = (found.name.clone(), why.clone());
+                    self.watch_problem(&name, &why);
+                    continue;
+                }
+            };
+            if listed
+                .get_or_insert_with(|| self.torrent_hashes())
+                .contains(hash)
+            {
+                tracing::info!("watched folder: already in the list");
+                self.torrent_watch
+                    .done(found, self.settings.torrent_watch_after);
+                continue;
+            }
+            tracing::info!("watched folder: a .torrent to add");
+            if quiet {
+                self.watch_look_up(found);
+            } else {
+                // Opened by the window's own pass, a frame after another Add torrent closed.
+                self.torrent_waiting
+                    .push_back((found.path.display().to_string(), None));
+                self.watch_asked = Some(found);
+                ctx.request_ui_pass(egui::ViewportId::ROOT);
+            }
+        }
+    }
+
+    /// Where the watched folder's torrents go: its own Save to, else the Torrents category's.
+    fn watch_save_dir(&self) -> PathBuf {
+        match self.settings.torrent_watch_save.trim() {
+            "" => self.settings.save_dir(Category::Torrents, &self.downloads),
+            dir => PathBuf::from(dir),
+        }
+    }
+
+    /// What a watched folder's .torrent holds, and what is in its folder already, read off the
+    /// window's thread.
+    fn watch_look_up(&mut self, found: crate::torrentwatch::Found) {
+        self.watch_looking = true;
+        let (host, known, out, dir, wake) = (
+            self.torrent_host.clone(),
+            self.session_hashes(),
+            self.watch_events.clone(),
+            self.watch_save_dir(),
+            self.ui_ctx.clone(),
+        );
+        self.rt.spawn(async move {
+            let res = async {
+                let path = found.path.clone();
+                let bytes = tokio::task::spawn_blocking(move || mdm_torrent::read_file(&path))
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .map_err(|e| e.to_string())?;
+                let t = host.session(known).await?;
+                let src = mdm_torrent::Source::File(bytes);
+                let meta = t
+                    .metadata(&src, std::time::Duration::from_secs(60), None)
+                    .await
+                    .map_err(|e| crate::errors::torrent(&e))?;
+                tokio::task::spawn_blocking(move || {
+                    let there = meta.existing_in(&dir);
+                    (meta, there)
+                })
+                .await
+                .map_err(|e| e.to_string())
+            }
+            .await;
+            out.lock().unwrap().push((found, res));
+            wake.request_repaint_of(egui::ViewportId::ROOT);
+        });
+    }
+
+    /// A watched folder's .torrent, looked up, added without asking, as its settings say: every
+    /// file but the excluded names', started or waiting in the main queue. Not when the list
+    /// has it, or files of its names are already in the folder (#40: nothing is written into
+    /// them unasked); what stops it is said.
+    fn watch_add(
+        &mut self,
+        found: crate::torrentwatch::Found,
+        res: Result<(mdm_torrent::Meta, Vec<PathBuf>), String>,
+    ) {
+        use crate::torrentwatch::After;
+        let after = self.settings.torrent_watch_after;
+        let (meta, there) = match res {
+            Ok(looked) => looked,
+            // Not dealt with: tried again at the next start.
+            Err(e) => return self.watch_problem(&found.name, &e),
+        };
+        if self.torrent_hashes().contains(&meta.info_hash) {
+            tracing::info!("watched folder: already in the list");
+            return self.torrent_watch.done(found, after);
+        }
+        let dir = self.watch_save_dir();
+        if !there.is_empty() {
+            let why = crate::i18n::fmt(
+                // i18n: why a .torrent from the watched folder wasn't added: files of its names are already in the folder (MDM never writes into them unasked)
+                crate::i18n::t("files of its names are already in {folder}"),
+                &[("folder", &crate::i18n::ltr(&dir.display().to_string()))],
+            );
+            self.watch_problem(&found.name, &why);
+            return self.torrent_watch.done(found, After::Keep);
+        }
+        // Excluded names (#2696), as RSS rules leave them out.
+        let Some((files, left_out)) =
+            crate::excludednames::Taken::of(&self.settings.torrent_excluded, &meta.files).files()
+        else {
+            self.watch_problem(&found.name, crate::excludednames::nothing_left());
+            return self.torrent_watch.done(found, After::Keep);
+        };
+        let later = self.settings.torrent_watch_later;
+        let (hash, before) = (meta.info_hash.clone(), self.items.len());
+        self.add_torrent(crate::torrentdlg::TorrentAdd {
+            existing: Vec::new(),
+            meta,
+            dir,
+            files,
+            category: Category::Torrents,
+            start_now: !later,
+            from_magnet: false,
+            create_subfolder: true,
+            in_order: false,
+            priorities: Vec::new(),
+            // The main queue, without the question Download Later may ask.
+            queue: later.then_some(0),
+            quiet: found.many,
+        });
+        // Not added (its files are another download's): `add_torrent` said why.
+        if self.items.len() == before {
+            return self.torrent_watch.done(found, After::Keep);
+        }
+        if let Some(item) = self
+            .items
+            .iter_mut()
+            .find(|i| i.torrent.as_ref().is_some_and(|t| t.hash == hash))
+        {
+            item.note(crate::i18n::fmt(
+                // i18n: event log entry: added from Torrent settings' watched folder; {file} is the .torrent's name
+                crate::i18n::t("Added from the watched folder ({file})"),
+                &[("file", &crate::i18n::file_name(&found.name))],
+            ));
+            if let Some(note) = crate::excludednames::note(left_out) {
+                item.note(note);
+            }
+        }
+        self.torrent_watch.done(found, after);
+    }
+
+    /// Add torrent added the torrent `hash`: when it was the watched folder's, its .torrent is
+    /// dealt with as chosen.
+    fn watch_answered(&mut self, hash: &str) {
+        let same = |f: &mut crate::torrentwatch::Found| f.what.as_deref() == Ok(hash);
+        if let Some(found) = self.watch_asked.take_if(same) {
+            self.torrent_watch
+                .done(found, self.settings.torrent_watch_after);
+        }
+    }
+
+    /// The watched folder's `name` wasn't added: said with the others of its kind.
+    fn watch_problem(&mut self, name: &str, why: &str) {
+        tracing::warn!("watched folder: a .torrent was not added: {why}");
+        self.watch_problems.push(crate::i18n::fmt(
+            // i18n: a .torrent from the watched folder wasn't added; {file} its name, {error} why
+            crate::i18n::t("{file} was not added: {error}"),
+            &[("file", &crate::i18n::file_name(name)), ("error", why)],
+        ));
+    }
+
+    /// What happened to the watched folder's files, in one message, when no other is open. A
+    /// run without a window has it in its log.
+    fn tell_watch_problems(&mut self) {
+        const SHOWN: usize = 8;
+        if self.headless {
+            self.watch_problems.clear();
+        }
+        if self.watch_problems.is_empty() || self.notice.is_some() {
+            return;
+        }
+        let mut lines = std::mem::take(&mut self.watch_problems);
+        let more = lines.len().saturating_sub(SHOWN);
+        lines.truncate(SHOWN);
+        if more > 0 {
+            lines.push(crate::i18n::tn(more as u64, "and {n} more", "and {n} more"));
+        }
+        self.notice = Some((
+            // i18n: the title of the message saying a .torrent from the watched folder (Torrent settings) wasn't added
+            crate::i18n::mark("Watched folder"),
+            lines.join("\n\n"),
+        ));
+    }
+
+    /// The system dialogs opened from the main window, answered (winui::start_pick): their
+    /// work goes on.
     fn poll_picks(&mut self, ctx: &egui::Context) {
         for f in winui::picked_many(ctx, "app-torrent-file") {
             self.open_torrent_dialog(Some(f.display().to_string()), ctx);
@@ -20434,7 +21062,7 @@ impl App {
                             "{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.",
                         ),
                         &[
-                            ("file", &crate::i18n::isolate(&file)),
+                            ("file", &crate::i18n::file_name(&file)),
                             ("size", &model::size(size)),
                             ("limit", &model::size(crate::transfer::IMPORT_LIMIT)),
                         ],
@@ -20596,8 +21224,13 @@ impl App {
     /// Add URL's address read as a web page for its files ("Add the page's files instead of the
     /// page"), off the window's thread; [`Self::poll_page_files`] takes the answer.
     fn read_page_files(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
-        let RequestParts { headers, opts } =
-            self.request_parts(&new.url, new.login.as_ref(), &Default::default(), false);
+        let RequestParts { headers, opts } = self.request_parts(
+            &new.url,
+            new.login.as_ref(),
+            &Default::default(),
+            false,
+            None,
+        );
         let slot: PageFilesSlot = Default::default();
         let (out, wake, url) = (slot.clone(), ctx.clone(), new.url.clone());
         self.rt.spawn(async move {
@@ -20727,13 +21360,7 @@ impl App {
                 // Numbered on as it starts if the name is taken then (#743): no disk here, for
                 // each of thousands of links.
                 let dest = mdm_engine::naming::guess(&dir, &name);
-                let context = ipc::Command {
-                    referer: d.referer,
-                    cookies: d.cookies,
-                    user_agent: d.user_agent,
-                    private: d.private,
-                    ..Default::default()
-                };
+                let context = d.request();
                 // A file on the site of the web page Add URL gave keeps the sign-in typed there
                 // (pagefiles.rs).
                 let login = self.grab_logins.remove(url.as_str());
@@ -20833,12 +21460,6 @@ impl App {
         self.grabber_reads(ctx);
         let Some(g) = &self.grabber else { return };
         for (i, url, d) in g.to_check() {
-            let context = ipc::Command {
-                referer: d.referer.clone(),
-                cookies: d.cookies.clone(),
-                user_agent: d.user_agent.clone(),
-                ..Default::default()
-            };
             // Batch download's login (#2676), or the sign-in typed in Add URL for a web page's
             // files (pagefiles.rs).
             let login = d
@@ -20846,7 +21467,7 @@ impl App {
                 .as_ref()
                 .map(crate::transfer::Login::pair)
                 .or_else(|| self.grab_logins.get(url.as_str()).cloned());
-            let parts = self.request_parts(&url, login.as_ref(), &context, false);
+            let parts = self.request_parts(&url, login.as_ref(), &d.request(), false, None);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
             self.rt.spawn(async move {
@@ -20874,13 +21495,7 @@ impl App {
         let depth = self.settings.grabber_depth;
         let types = self.settings.grabber_types.trim().to_owned();
         for (i, url, d) in g.to_read() {
-            let context = ipc::Command {
-                referer: d.referer.clone(),
-                cookies: d.cookies.clone(),
-                user_agent: d.user_agent.clone(),
-                ..Default::default()
-            };
-            let parts = self.request_parts(&url, None, &context, false);
+            let parts = self.request_parts(&url, None, &d.request(), false, None);
             let slot: crate::grabber::Read = Default::default();
             // A Hugging Face repository or a GitHub release (#1772): its site's API lists it.
             if let Some(source) = mdm_engine::hub::Source::of(&url) {
@@ -20897,6 +21512,9 @@ impl App {
                 continue;
             }
             let (out, ctx, types) = (slot.clone(), ctx.clone(), types.clone());
+            // The page its files came from: the one it was found on itself, else its own address,
+            // as asked (a redirect may have led elsewhere).
+            let page = d.page.clone().or_else(|| Some(url.to_string()));
             self.rt.spawn(async move {
                 let keep =
                     |name: &str| types.is_empty() || mdm_ipc::capture::type_listed(&types, name);
@@ -20909,6 +21527,7 @@ impl App {
                             .map(|u| crate::transfer::Imported {
                                 url: u.into(),
                                 referer: Some(at.to_string()),
+                                page: page.clone(),
                                 user_agent: d.user_agent.clone(),
                                 private: d.private,
                                 ..Default::default()
@@ -20944,6 +21563,7 @@ impl App {
                             .map(|file| crate::transfer::Imported {
                                 url: file.url.into(),
                                 referer: Some(file.listing.to_string()),
+                                page: page.clone(),
                                 user_agent: d.user_agent.clone(),
                                 private: d.private,
                                 folder: std::iter::once(name.clone()).chain(file.folders).collect(),
@@ -21322,8 +21942,10 @@ impl App {
             }
             let due = crate::setup::due(self.settings.language_asked, self.settings.helpers_asked);
             // Which helpers are there is looked for beside the window (helperstatus.rs): the
-            // setup waits for it, a moment at most, when it may offer them.
-            let helpers = if due && !self.settings.helpers_asked {
+            // setup waits for it, a moment at most, when it may offer them. The phone's Welcome
+            // offers none: it never waits for the app's own helpers to be unpacked (#2736).
+            let offers = due && !self.settings.helpers_asked && !phone::active(ctx);
+            let helpers = if offers {
                 match crate::helperstatus::latest() {
                     Some(status) => crate::helpers::worth_asking(&status),
                     None => {
@@ -21484,8 +22106,7 @@ impl App {
             if !matches!(d.show(ctx, &self.rt), Outcome::Open) {
                 self.programs = None;
             }
-            // Its Back (Escape) was its own: Options, under it, doesn't close with it.
-            ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            helpers_had_back(ctx, phone::active(ctx));
         }
         if let Some(q) = &mut self.shown_existing
             && !matches!(q.show(ctx), Outcome::Open)
@@ -21670,7 +22291,8 @@ impl App {
                 }
                 Outcome::Closed => {
                     self.queue_pick = None;
-                    self.queue_pick_stops.clear();
+                    let goes_on = std::mem::take(&mut self.queue_pick_stops);
+                    self.early_later.retain(|id| !goes_on.contains(id));
                 }
                 Outcome::Done((q, start)) => {
                     // Download later, now that a queue is picked: what started behind Download
@@ -21678,9 +22300,13 @@ impl App {
                     for id in std::mem::take(&mut self.queue_pick_stops) {
                         self.stop(id);
                     }
-                    if let Some((ids, _)) = self.queue_pick.take()
+                    if let Some((mut ids, _)) = self.queue_pick.take()
                         && q < self.queues.len()
                     {
+                        // One that finished while it was asked has nothing left to wait for.
+                        ids.retain(|id| {
+                            self.item(*id).is_none_or(|i| i.status != Status::Complete)
+                        });
                         self.queue_picked(ids, q, start);
                         if phone::active(ctx) {
                             self.phone_snack = Some(crate::phonekit::Snack::new(
@@ -21902,6 +22528,7 @@ impl App {
                         new.login.as_ref(),
                         &Default::default(),
                         false,
+                        None,
                     );
                     let remote = crate::torrents::Remote {
                         url: new.url.clone(),
@@ -21992,6 +22619,16 @@ impl App {
                 }
             }
         }
+        if let Some(d) = &mut self.toolbar_dialog {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.toolbar_dialog = None,
+                Outcome::Done(layout) => {
+                    self.toolbar_dialog = None;
+                    self.set_toolbar(layout);
+                }
+            }
+        }
         // The download limit's warning comes by itself: it waits during a full-screen app
         // (#1773). Not the Turn off countdown below: the computer turns off at its end, and its
         // Cancel must stay within reach.
@@ -22060,7 +22697,10 @@ impl App {
         for id in files_requested {
             if let Some(item) = self.items.iter().find(|i| i.id == id) {
                 self.torrent_files =
-                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host, &self.rt, ctx);
+                    crate::torrentfiles::TorrentFiles::new(item, &self.torrent_host, &self.rt, ctx)
+                        .map(|w| {
+                            w.with_excluded(self.excluded_names.of(&self.settings.torrent_excluded))
+                        });
             }
         }
         let mut hashes = Vec::new();
@@ -22417,7 +23057,12 @@ impl App {
                 Outcome::Open => false,
                 Outcome::Closed => true,
                 Outcome::Done(add) => {
-                    if self.settings.changes_folder(add.category)
+                    // The watched folder's own Save to isn't the category's new folder (#2738).
+                    let its_own = self.watch_asked.is_some()
+                        && !self.settings.torrent_watch_save.trim().is_empty()
+                        && add.dir == self.watch_save_dir();
+                    if !its_own
+                        && self.settings.changes_folder(add.category)
                         && self
                             .settings
                             .keep_save_dir(add.category, &add.dir, &self.downloads)
@@ -22434,7 +23079,11 @@ impl App {
                         self.dirty = true;
                     }
                     self.torrent_dlg = None;
+                    let (hash, before) = (add.meta.info_hash.clone(), self.items.len());
                     self.add_torrent(add);
+                    if self.items.len() > before {
+                        self.watch_answered(&hash);
+                    }
                     true
                 }
             };
@@ -22756,7 +23405,11 @@ impl App {
                     if let (Some(peer), Some(remote)) = (&send_to, &self.remote) {
                         let send = mdm_remote::client::Send {
                             url: fi.url.to_string(),
-                            referer: fi.context.referer.clone(),
+                            referer: named_by(
+                                &fi.url,
+                                fi.context.referer.as_deref(),
+                                fi.context.page_url.as_deref(),
+                            ),
                             cookies: fi.context.cookies.clone().filter(|c| !c.is_empty()),
                             user_agent: fi.context.user_agent.clone(),
                             name: fi
@@ -22912,6 +23565,7 @@ impl App {
             p.tray = tray;
             p.minimize_to_tray = self.settings.minimize_to_tray;
             p.main_shown = !self.hidden;
+            p.follow_complete(self.settings.show_complete);
             // Hidden: not shown (its window is gone) until the tray or the list brings it back.
             if p.hidden && tray {
                 continue;
@@ -22956,6 +23610,7 @@ impl App {
                         p.rename_guard = None;
                     }
                 }
+                p.set_excluded(self.excluded_names.of(&self.settings.torrent_excluded));
                 actions.push((p.id, p.show(ctx, item, item.snap.as_ref())));
                 details_toggled = p.take_details_toggled().or(details_toggled);
             }
@@ -23133,6 +23788,16 @@ fn files_change(live: bool, complete: bool, shared: bool, gains: bool) -> FilesC
         pause: !live && (gains || !shared),
         reopens: !live && complete && gains,
     }
+}
+
+/// The place Download File Info gave a download it had started early, other than the one it
+/// started at.
+struct EarlyPlace {
+    dest: PathBuf,
+    /// Start was pressed (else Later).
+    start: bool,
+    /// The file there was chosen to be replaced (#1088).
+    replace: bool,
 }
 
 /// The wall clock, in unix seconds (a snooze's end, #741).
@@ -23487,6 +24152,7 @@ impl App {
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
         self.poll_remote_torrents();
+        self.watch_tick(ctx);
         self.aria2_tick();
         self.poll_sends();
         // What failed in any window, told here (dialogs::tell).
@@ -23598,7 +24264,6 @@ impl App {
         // Incoming commands and the clock (downloads, queues, Scheduler, saving…): `logic`, just
         // before, which runs minimized too.
         self.poll_picks(&ctx);
-        self.watch_tick(&ctx);
         self.poll_cnl(&ctx);
         self.poll_imports();
         self.drop_target(&ctx);
@@ -23966,6 +24631,14 @@ impl App {
             let most = deadline.map_or(Duration::from_secs(3), |_| SESSION_END_LIST / 2);
             self.deleter.write_down(left(most));
             self.torrent_host.write_deletes_down(left(most));
+            // One the disk refused to write down: no start would go on with it, so an Exit gives
+            // it more time.
+            if deadline.is_none() && (self.deleter.refused() || self.torrent_host.refused_deletes())
+            {
+                let by = Instant::now() + EXIT_STOP_WAIT;
+                self.deleter.finish(EXIT_STOP_WAIT);
+                (self.torrent_host).finish_deletes(by.saturating_duration_since(Instant::now()));
+            }
         }
         // The feeds as last handed to their saver.
         if !self.rss_saver.flush_until(deadline) {
@@ -24010,7 +24683,7 @@ impl App {
             if let Some(it) = self.items.iter().find(|i| i.id == id && i.can_start()) {
                 // A server that can't resume: it starts from the beginning, and is said (M17).
                 if it.resumable == Some(false) && it.downloaded > 0 {
-                    over.push(crate::i18n::isolate(&it.file_name));
+                    over.push(crate::i18n::file_name(&it.file_name));
                 }
                 tracing::info!("download {id}: running when the app last ended, resumed");
                 // As it ran: a desktop's progress windows aren't opened again (a start nobody
@@ -24274,13 +24947,30 @@ fn file_origin(item: &Item) -> Option<String> {
     matches!(url.scheme(), "http" | "https" | "ftp" | "ftps").then(|| url.to_string())
 }
 
+/// The Referer to hand on with `url` where only one goes along (another MDM, an exported list):
+/// its own, except that a plain HTTP address from an HTTPS `page` says so, as what a site rule
+/// sends there depends on it. No server is ever sent that one ([`sent_referrer`]).
+pub(crate) fn named_by(
+    url: &url::Url,
+    referer: Option<&str>,
+    page: Option<&str>,
+) -> Option<String> {
+    let https = |a: Option<&str>| mdm_tools::ruleheaders::over_https([a]);
+    let page = page.filter(|p| url.scheme() == "http" && https(Some(p)) && !https(referer));
+    page.or(referer).map(str::to_owned)
+}
+
 /// A download as an address for another MDM (#2141): what its request needs goes with it, to
 /// that paired MDM only.
 fn send_of(item: &Item) -> mdm_remote::client::Send {
     let ctx = &item.context;
     mdm_remote::client::Send {
         url: item.url.to_string(),
-        referer: item.referer.clone().or_else(|| ctx.referer.clone()),
+        referer: named_by(
+            &item.url,
+            item.referer.as_deref().or(ctx.referer.as_deref()),
+            item.page.as_deref(),
+        ),
         cookies: ctx.cookies.clone().filter(|c| !c.is_empty()),
         user_agent: item
             .own
@@ -25811,6 +26501,84 @@ mod duplicate_tests {
         );
     }
 
+    /// #2731: a video paused while its streams come, removed with its files, leaves nothing: not
+    /// the pieces of a stream that comes in pieces, nor the part of a stream saved under another
+    /// extension than the video's (a sound to convert). Another download's stay, and so does a
+    /// file MDM didn't make, with its folder.
+    #[test]
+    fn a_paused_videos_pieces_go_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let put = |f: &str| {
+            let f = d.join(f);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, b"x").unwrap();
+        };
+        let state = |f: &str, url: &str| {
+            let state = serde_json::json!({
+                "version": 1, "url": url, "final_url": "https://cdn.example/1",
+                "dest": d.join(f), "size": 9, "segments": [],
+            });
+            std::fs::write(state_path(&d.join(f)), state.to_string()).unwrap();
+            put(&format!("{f}.mdm.part"));
+        };
+        for f in [
+            "Clip.f137.mp4.mdm.part",
+            "Clip.f137.mp4.mdm.pieces/list",
+            "Clip.f137.mp4.mdm.pieces/joined",
+            "Clip.f137.mp4.mdm.pieces/000007",
+            "Clip.f137.mp4.mdm.pieces/000009.mdm.part",
+            "Clip.fhls-English.mp4.mdm.part",
+            "Clip.webm.mdm.pieces/000001",
+            "Clip.f140.m4a.mdm.pieces/000001",
+            "Clip.f140.m4a.mdm.pieces/mine.txt",
+            // Not this video's.
+            "Clip.final.mp4.mdm.pieces/000001",
+            "Clip.v2.f137.mp4.mdm.pieces/000001",
+            "Clip (1).f137.mp4.mdm.pieces/000001",
+        ] {
+            put(f);
+        }
+        let list = d.join("Clip.fhls-English.mp4.mdm.pieces");
+        std::fs::create_dir_all(&list).unwrap();
+        std::fs::write(list.join("list"), "stream hls-English\na.ts").unwrap();
+        state("Clip.m4a", page().as_str());
+        state("Clip.opus", "https://example.com/another");
+
+        let items = [
+            video_row(1, d, "Clip.mp3", Status::Stopped),
+            // On the list too: its stream is named as one of the first's could be.
+            video_row(2, d, "Clip (1).mp4", Status::Stopped),
+        ];
+        let search = LeftoverSearch::of(&items, 1, false).unwrap();
+        let deleter = crate::deleter::Deleter::with(|p| std::fs::remove_file(p), |_| {});
+        deleter.delete(vec![crate::deleter::Doomed::new(
+            "Clip.mp3".into(),
+            d.join("Clip.mp3"),
+            false,
+            Some(Box::new(move |looks: &mut _| search.find(looks))),
+        )]);
+        assert!(deleter.finish(Duration::from_secs(60)));
+        let mut left: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "Clip (1).f137.mp4.mdm.pieces",
+                "Clip.f140.m4a.mdm.pieces",
+                "Clip.final.mp4.mdm.pieces",
+                "Clip.opus.mdm.json",
+                "Clip.opus.mdm.part",
+                "Clip.v2.f137.mp4.mdm.pieces",
+            ]
+        );
+        assert!(d.join("Clip.f140.m4a.mdm.pieces/mine.txt").exists());
+        assert!(!d.join("Clip.f140.m4a.mdm.pieces/000001").exists());
+    }
+
     /// A running download is left alone; #342's automatic replacement (its finished file gone)
     /// takes its row, state and part file only, never what yt-dlp left beside it.
     #[test]
@@ -26079,6 +26847,37 @@ mod add_batch_tests {
             app.queue_pick.is_none(),
             "the browser pick asks no queue panel"
         );
+    }
+
+    /// #2741: View → Layout direction lays the windows out at once and is what the settings save;
+    /// an import that changes it shows at once too. The language stays.
+    #[test]
+    fn the_layout_direction_applies_at_once() {
+        use crate::direction::{Layout, Testing, mirrored};
+        let _t = Testing::new(true, Layout::Automatic);
+        let mut app = app();
+        let ctx = egui::Context::default();
+        assert!(mirrored(), "as the language is written");
+        for layout in [Layout::LeftToRight, Layout::RightToLeft, Layout::Automatic] {
+            app.dirty = false;
+            app.run(Cmd::LayoutDirection(layout), None, &ctx);
+            assert_eq!(app.settings.layout_direction, layout);
+            assert!(app.dirty, "saved");
+            assert_eq!(mirrored(), layout != Layout::LeftToRight);
+            assert!(crate::i18n::rtl(), "the text still reads right to left");
+            let MenuEntry::Sub(_, true, items) = app.layout_direction_menu() else {
+                panic!("a submenu");
+            };
+            let ticked: Vec<bool> = items
+                .iter()
+                .map(|e| matches!(e, MenuEntry::Radio(_, _, true, true)))
+                .collect();
+            assert_eq!(ticked, Layout::ALL.map(|l| l == layout));
+        }
+        let before = app.settings.clone();
+        app.settings.layout_direction = Layout::LeftToRight;
+        app.follow_look(&before, &ctx);
+        assert!(!mirrored());
     }
 
     /// A run without a window (`--headless`), its videos in a folder of the test's own; a choice
@@ -26716,7 +27515,10 @@ mod mark_hook_tests {
             cookies: Some(format!("name={value}")),
             ..Default::default()
         };
-        let sent = |value: &str| app.request_parts(&url, None, &given(value), true).headers;
+        let sent = |value: &str| {
+            app.request_parts(&url, None, &given(value), true, None)
+                .headers
+        };
         let headers = sent("Jos\u{e9}");
         for (name, want) in [
             ("origin", "https://Jos\u{e9}.test"),
@@ -26732,6 +27534,129 @@ mod mark_hook_tests {
             token_headers(Some(&login))[AUTHORIZATION].as_bytes(),
             "Bearer cl\u{e9}".as_bytes()
         );
+    }
+
+    /// A site rule's sign-in and an http address: left out of the request where a secure page (the
+    /// browser's page, its Referer, a player's Origin) led there, for a download of the list after
+    /// a restart and for Link grabber's links too; sent to an address given by itself, or with
+    /// the rule's box ticked. What the server got decides.
+    #[test]
+    fn a_rules_sign_in_stays_behind_where_a_secure_page_led_to_http() {
+        const PAGE: &str = "https://site.test/files";
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let url: url::Url = lab.url("/gen/1K/f.bin").parse().unwrap();
+        let mut app = app();
+        app.settings.site_rules = vec![ipc::siterules::SiteRule {
+            site: "127.0.0.1".into(),
+            headers: vec![
+                ("Cookie".into(), "rule=1".into()),
+                ("Authorization".into(), "Bearer rule".into()),
+                ("X-Rule".into(), "1".into()),
+            ],
+            ..Default::default()
+        }];
+        let got = |parts: RequestParts| {
+            lab.clear_log();
+            rt.block_on(async {
+                mdm_engine::probe(url.clone(), parts.headers, &parts.opts)
+                    .await
+                    .unwrap();
+                lab.settled().await;
+            });
+            let log = lab.log();
+            assert!(!log.is_empty());
+            for e in &log {
+                assert!(e.x_headers.iter().any(|(n, _)| n == "x-rule"), "{e:?}");
+                assert_eq!(e.cookie.is_some(), e.authorization.is_some(), "{e:?}");
+            }
+            log.iter().any(|e| e.cookie.is_some())
+        };
+        let from = |page: Option<&str>, referer: Option<&str>, origin: Option<&str>| {
+            let own = |s: Option<&str>| s.map(str::to_owned);
+            ipc::Command {
+                page_url: own(page),
+                referer: own(referer),
+                origin: own(origin),
+                ..Default::default()
+            }
+        };
+        let plain = Some("http://site.test/files");
+        for (context, sent) in [
+            (from(None, None, None), true),
+            (from(plain, plain, None), true),
+            (from(Some(PAGE), None, None), false),
+            (from(None, Some(PAGE), None), false),
+            (from(plain, plain, Some("https://player.test")), false),
+        ] {
+            for ticked in [false, true] {
+                app.settings.site_rules[0].http_too = ticked;
+                let parts = app.request_parts(&url, None, &context, true, None);
+                assert_eq!(got(parts), sent || ticked, "{context:?} {ticked}");
+            }
+            app.settings.site_rules[0].http_too = false;
+
+            // In the list, then read back: the browser's request is gone.
+            let id = app.push_item(
+                url.clone(),
+                "f.bin".into(),
+                Category::General,
+                String::new(),
+                None,
+                None,
+                context.clone(),
+                "",
+            );
+            let saved = serde_json::to_string(app.listed(id).unwrap()).unwrap();
+            let item: Item = serde_json::from_str(&saved).unwrap();
+            assert!(item.context.page_url.is_none() && item.context.referer.is_none());
+            // An Origin is a playing video's, whose page came with it.
+            if context.origin.is_none() {
+                let parts = app.request_parts(&url, None, &item.context, true, Some(&item));
+                assert_eq!(got(parts), sent, "after a restart: {context:?}");
+            }
+
+            // Link grabber: a page's links sent by the browser.
+            app.grabber = None;
+            app.handle_command(
+                ipc::Command {
+                    links: vec![url.to_string(), format!("{url}?2")],
+                    ..context.clone()
+                },
+                &egui::Context::default(),
+            );
+            if context.origin.is_none() {
+                let request = app.grabber.as_ref().unwrap().links[0].found.request();
+                let parts = app.request_parts(&url, None, &request, false, None);
+                assert_eq!(got(parts), sent, "Link grabber: {context:?}");
+            }
+        }
+    }
+
+    /// Where only a Referer goes along (another MDM, an exported list), an http address from a
+    /// secure page still says so; any other keeps its own.
+    #[test]
+    fn a_secure_page_goes_along_as_the_referer_of_an_http_address() {
+        let (http, https) = ("http://site.test/p", "https://site.test/p");
+        for (url, referer, page, want) in [
+            ("http://f.test/a", None, Some(https), Some(https)),
+            ("http://f.test/a", Some(http), Some(https), Some(https)),
+            (
+                "http://f.test/a",
+                Some(https),
+                Some("https://other.test/"),
+                Some(https),
+            ),
+            ("http://f.test/a", Some(http), Some(http), Some(http)),
+            ("https://f.test/a", None, Some(https), None),
+        ] {
+            assert_eq!(
+                named_by(&url.parse().unwrap(), referer, page).as_deref(),
+                want
+            );
+        }
     }
 
     /// The engine's files are marked through the options every download's requests go with
@@ -26758,7 +27683,7 @@ mod mark_hook_tests {
         {
             let url: url::Url = url.parse().unwrap();
             let opts = app
-                .request_parts(&url, None, &Default::default(), true)
+                .request_parts(&url, None, &Default::default(), true, None)
                 .opts;
             let path = dir.path().join(format!("engine{k}.bin"));
             std::fs::write(&path, b"x").unwrap();
@@ -27212,6 +28137,7 @@ mod deferred_rename_guard_tests {
         let dir = tempfile::tempdir().unwrap();
         let mut item = test_item(1, dir.path().to_owned());
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -27274,6 +28200,7 @@ mod deferred_rename_guard_tests {
 
         let mut single_torrent = test_item(3, downloads.join("ubuntu.iso"));
         single_torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             folder: downloads.clone(),
@@ -27297,6 +28224,7 @@ mod deferred_rename_guard_tests {
         std::fs::create_dir_all(&pack_dir).unwrap();
         let mut folder_torrent = test_item(4, pack_dir.clone());
         folder_torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "fedcba9876543210fedcba9876543210fedcba98".into(),
             folder: pack_dir,
@@ -27486,6 +28414,8 @@ mod access_key_tests {
             Popup::QueueDrop(true),
             Popup::QueueDrop(false),
             Popup::TorrentDrop,
+            Popup::Toolbar,
+            Popup::ToolbarMore(0),
             Popup::DropTarget,
             Popup::Window,
             Popup::Item(None),
@@ -28107,6 +29037,7 @@ mod live_save_tests {
             );
             i.status = Status::Downloading;
             i.torrent = Some(crate::torrents::TorrentSpec {
+                from_magnet: false,
                 hash: hash.to_owned(),
                 ..serde_json::from_str(r#"{"hash":"","files":null,"folder":"set"}"#).unwrap()
             });
@@ -29122,6 +30053,36 @@ mod start_disk_tests {
         assert!(app.quota.held.contains(&id), "its start went on");
     }
 
+    /// A video that failed, started again: its name was taken on the disk since by another
+    /// program (the command line, a download no longer listed), which no row tells. It takes a
+    /// free one, for a whole video and for its subtitles alone; what it left itself, it goes on
+    /// from.
+    #[test]
+    fn a_failed_video_started_again_leaves_another_programs_file_alone() {
+        for (dest, theirs) in [
+            ("Talk.mp4", "Talk.mp4"),
+            ("Talk.mp4", "Talk.en.srt"),
+            ("Talk.srt", "Talk.en.srt"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut item = row(1, dir.path().join(dest), Status::Error);
+            item.video = Some(model::VideoSpec::default());
+            let place = |item: &Item| video_place(&item.place_copy(), &[item.place_copy()]);
+            assert_eq!(place(&item), None, "nothing is there");
+            // Its own, part-way: gone on from.
+            let part = dir.path().join("Talk.f137.mp4.mdm.part");
+            std::fs::write(&part, b"its own").unwrap();
+            assert_eq!(place(&item), None);
+            std::fs::remove_file(&part).unwrap();
+            std::fs::write(dir.path().join(theirs), b"another's").unwrap();
+            let free = dest.replace("Talk", "Talk (1)");
+            assert_eq!(place(&item), Some(dir.path().join(free)), "{theirs}");
+            // A Redownload of it, chosen: it replaces the file.
+            item.replace_file = Some(item.dest.clone());
+            assert_eq!(place(&item), None);
+        }
+    }
+
     /// Two videos of one name added together are looked at together: both may find the stem
     /// free, and the second answer taken finds the first row under it and asks again.
     #[test]
@@ -29194,7 +30155,12 @@ mod start_disk_tests {
         let (held, seen) = slow_deletes(&mut app, dir.path());
         let at = Instant::now();
         app.redownload(1);
-        app.after_stop.push((2, Some((b.clone(), true))));
+        let place = EarlyPlace {
+            dest: b.clone(),
+            start: true,
+            replace: false,
+        };
+        app.after_stop.push((2, Some(place)));
         app.finish_stopped();
         assert!(at.elapsed() < AT_ONCE, "the window doesn't wait");
         assert!(get(&app, 1).live.is_some() && get(&app, 2).live.is_some());
@@ -30213,6 +31179,694 @@ mod start_disk_tests {
         let begun = app.items.iter().find(|i| i.id == 2).unwrap();
         assert_eq!(begun.file_name, "Begun.pdf");
         assert_eq!(begun.rename_on_complete.as_deref(), Some("Later"));
+    }
+}
+
+/// A download started behind Download File Info (Options → Downloads → "Start downloading
+/// immediately while displaying Download File Info") against the lab server (#3695): what is
+/// heard of its end, and how often the server is asked for the file.
+#[cfg(test)]
+mod early_finish_tests {
+    use super::*;
+    use mdm_labserver::{Config, Faults, LabServer, content};
+    use std::path::Path;
+
+    const SIZE: u64 = 40_000;
+    const COMPLETE: usize = 0;
+    const FAILED: usize = 1;
+
+    fn server(rt: &tokio::runtime::Runtime, faults: &str) -> LabServer {
+        rt.block_on(LabServer::start(Config {
+            faults: Faults::parse(faults).unwrap(),
+            ..Config::default()
+        }))
+        .unwrap()
+    }
+
+    fn app_in(rt: &tokio::runtime::Runtime, dir: &Path) -> TestApp {
+        let loaded = store::Loaded {
+            next_id: 100,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings {
+                start_immediately: true,
+                show_progress: false,
+                show_complete: true,
+                one_folder: true,
+                retry_failed: 0,
+                sounds: std::array::from_fn(|i| (true, format!("{i}.wav"))),
+                ..Settings::default()
+            },
+            queues: vec![Queue::new("Main download queue", false)],
+        };
+        let mut app = TestApp::on(rt, loaded, crate::Start::Shown);
+        app.downloads = dir.to_path_buf();
+        app
+    }
+
+    /// Download File Info for the lab's file `seed`, handed over by the browser with its name
+    /// and size (no look-up: every request the server sees is the download's).
+    fn open(app: &mut App, s: &LabServer, name: &str, seed: u64) {
+        open_at(app, s, &format!("/gen/{SIZE}/{name}?seed={seed}"), name);
+    }
+
+    /// [`open`] for the lab's file at `path`.
+    fn open_at(app: &mut App, s: &LabServer, path: &str, name: &str) {
+        let new = dialogs::NewUrl {
+            url: s.url(path).parse().unwrap(),
+            login: None,
+        };
+        let context = ipc::Command {
+            name: Some(name.into()),
+            size: Some(SIZE),
+            ..Default::default()
+        };
+        app.open_file_info(new, context, &egui::Context::default());
+    }
+
+    /// One frame: what ended is told, then each window starts its download early, then the
+    /// stopped ones are finished off, in the window's order.
+    fn frame(app: &mut App) {
+        app.poll(&egui::Context::default());
+        for mut fi in std::mem::take(&mut app.file_infos) {
+            app.start_early(&mut fi);
+            app.file_infos.push(fi);
+        }
+        app.finish_stopped();
+        // sleep-ok: a poll interval
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+        let end = Instant::now() + Duration::from_secs(30);
+        while !done(app) {
+            let rows: Vec<_> = app
+                .items
+                .iter()
+                .map(|i| (i.id, i.status, i.dest.clone(), i.error.clone()))
+                .collect();
+            assert!(Instant::now() < end, "{what} never came: {rows:?}");
+            frame(app);
+        }
+    }
+
+    /// Frames enough for anything still to be told, started or moved, to be so: until nothing
+    /// runs or moves, then a few more.
+    fn settle(app: &mut App) {
+        until(app, "the end", |app| {
+            app.after_stop.is_empty()
+                && app.early_moves.is_empty()
+                && !app.mover.has_moves()
+                && app.extracts.busy_ids().next().is_none()
+                && app
+                    .items
+                    .iter()
+                    .all(|i| i.live.is_none() && !app.held_for_test(i.id))
+        });
+        for _ in 0..20 {
+            frame(app);
+        }
+    }
+
+    /// Every window's download is at `status`, its window still open.
+    fn all_at(app: &mut App, status: Status) {
+        until(app, "the early download's end", |app| {
+            !app.items.is_empty()
+                && app.items.len() == app.file_infos.len()
+                && app.items.iter().all(|i| i.status == status)
+        });
+        for _ in 0..5 {
+            frame(app);
+        }
+    }
+
+    /// The window's download has started and is whole, and no frame has seen its end yet.
+    fn whole_unseen(app: &mut App) {
+        until(app, "its start", |app| !app.items.is_empty());
+        let end = Instant::now() + Duration::from_secs(30);
+        while app.items[0].live.as_ref().unwrap().dl.snapshot().state
+            != mdm_engine::download::State::Done
+        {
+            assert!(Instant::now() < end, "never whole");
+            // sleep-ok: a poll interval
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// The window's answer, as the frame that draws it takes it (None: Cancel).
+    fn answer(app: &mut App, start: Option<Start>) {
+        let fi = app.file_infos.remove(0);
+        let id = fi.early.expect("started early");
+        match start {
+            Some(start) => app.adopt_early(&fi, id, start),
+            None => {
+                app.stop(id);
+                app.after_stop.push((id, None));
+            }
+        }
+    }
+
+    fn heard(app: &App) -> Vec<usize> {
+        app.sounds_asked.borrow().clone()
+    }
+
+    /// How often the file `seed` was asked for.
+    fn asked(s: &LabServer, seed: u64) -> usize {
+        let query = format!("seed={seed}");
+        s.log()
+            .iter()
+            .filter(|e| e.method == "GET" && e.query.as_deref() == Some(&query))
+            .count()
+    }
+
+    fn served(seed: u64) -> Vec<u8> {
+        let mut want = vec![0; SIZE as usize];
+        content::fill(seed, 0, &mut want);
+        want
+    }
+
+    /// The folder's files with whether each is the lab's file `seed`.
+    fn files(dir: &Path, seed: u64) -> Vec<(String, bool)> {
+        let mut n: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap())
+            .filter(|e| e.path().is_file())
+            .map(|e| {
+                (
+                    e.file_name().to_string_lossy().into_owned(),
+                    std::fs::read(e.path()).unwrap() == served(seed),
+                )
+            })
+            .collect();
+        n.sort();
+        n
+    }
+
+    fn file(name: &str) -> Vec<(String, bool)> {
+        vec![(name.to_owned(), true)]
+    }
+
+    /// The report: a small file is whole before Start. Nothing is heard while the window is open;
+    /// Start is heard once and opens Download complete once. The file is asked for once.
+    #[test]
+    fn finished_before_start_is_heard_once_at_start() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 1);
+        all_at(&mut app, Status::Complete);
+        let before = (heard(&app), app.complete.len());
+        answer(&mut app, Some(Start::Now));
+        settle(&mut app);
+        assert_eq!(
+            (before, (heard(&app), app.complete.len())),
+            ((vec![], 0), (vec![COMPLETE], 1)),
+            "(sounds, Download complete windows) before Start, and in all"
+        );
+        assert_eq!(asked(&s, 1), 1, "requests");
+        assert_eq!(files(dir.path(), 1), file("small.bin"));
+    }
+
+    /// Start pressed while it still downloads: heard once, as it ends.
+    #[test]
+    fn start_before_the_end_is_heard_once() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, &format!("stall_at={}", SIZE / 2));
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 2);
+        until(&mut app, "its first bytes", |app| {
+            app.items.first().is_some_and(|i| i.downloaded > 0)
+        });
+        answer(&mut app, Some(Start::Now));
+        for _ in 0..5 {
+            frame(&mut app);
+        }
+        assert_eq!(heard(&app), [0usize; 0], "still downloading");
+        s.set_faults(Faults::default());
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![COMPLETE], 1));
+    }
+
+    /// Start pressed as the last byte is in, before a frame has seen the end: heard once.
+    #[test]
+    fn start_as_it_ends_is_heard_once() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 3);
+        whole_unseen(&mut app);
+        answer(&mut app, Some(Start::Now));
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![COMPLETE], 1));
+        assert_eq!(files(dir.path(), 3), file("small.bin"));
+    }
+
+    /// Cancel, the file whole already or its end not seen yet: never heard, and nothing stays.
+    #[test]
+    fn cancel_is_never_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (seed, seen) in [(4, true), (5, false)] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            open(&mut app, &s, "small.bin", seed);
+            if seen {
+                all_at(&mut app, Status::Complete);
+            } else {
+                whole_unseen(&mut app);
+            }
+            answer(&mut app, None);
+            settle(&mut app);
+            assert_eq!(
+                (heard(&app), app.items.len(), app.complete.len()),
+                (vec![], 0, 0),
+                "its end seen: {seen}"
+            );
+            assert!(app.deleter.finish(Duration::from_secs(10)));
+            assert_eq!(files(dir.path(), seed), []);
+        }
+    }
+
+    /// Later on a file that is whole already: not heard, in no queue, and the file stays.
+    #[test]
+    fn later_is_not_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 6);
+        all_at(&mut app, Status::Complete);
+        answer(&mut app, Some(Start::Later));
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![], 0));
+        assert_eq!(app.queues[0].items, [0u64; 0], "the queue");
+        assert_eq!(files(dir.path(), 6), file("small.bin"));
+    }
+
+    /// The second sound: a file that was whole already, given another name or folder, was
+    /// downloaded a second time there. It moves instead, even when its address gives nothing any
+    /// more, and is heard once.
+    #[test]
+    fn another_name_or_folder_moves_the_whole_file() {
+        let rt = &TestRuntime::running(2);
+        for (seed, to, seen) in [
+            (7, "renamed.bin", true),
+            (8, "other/small.bin", true),
+            (10, "renamed.bin", false),
+            #[cfg(any(windows, target_os = "macos"))]
+            (14, "SMALL.bin", true),
+        ] {
+            let s = server(rt, "");
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join("other")).unwrap();
+            let mut app = app_in(rt, dir.path());
+            open(&mut app, &s, "small.bin", seed);
+            if seen {
+                all_at(&mut app, Status::Complete);
+            } else {
+                whole_unseen(&mut app);
+            }
+            s.set_faults(Faults::parse("refuse=404").unwrap());
+            let before = heard(&app);
+            let dest = dir.path().join(to);
+            app.file_infos[0].save_as = dest.display().to_string();
+            answer(&mut app, Some(Start::Now));
+            settle(&mut app);
+            assert_eq!(
+                (before, heard(&app), app.complete.len(), asked(&s, seed)),
+                (vec![], vec![COMPLETE], 1, 1),
+                "{to}: sounds before Start, sounds in all, Download complete windows, requests"
+            );
+            assert_eq!((&app.items[0].dest, &app.complete[0].path), (&dest, &dest));
+            let folder = dest.parent().unwrap();
+            let name = dest.file_name().unwrap().to_string_lossy();
+            assert_eq!(files(folder, seed), file(&name));
+            assert_eq!(
+                files(dir.path(), seed).len(),
+                usize::from(folder == dir.path())
+            );
+        }
+    }
+
+    /// Later with another name: moved there too, not heard, in no queue.
+    #[test]
+    fn later_with_another_name_moves_it_unheard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 15);
+        all_at(&mut app, Status::Complete);
+        app.file_infos[0].save_as = dir.path().join("renamed.bin").display().to_string();
+        answer(&mut app, Some(Start::Later));
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![], 0));
+        assert_eq!(app.queues[0].items, [0u64; 0], "the queue");
+        assert_eq!(files(dir.path(), 15), file("renamed.bin"));
+    }
+
+    /// A name someone's file has by then: kept, and the finished file is numbered beside it.
+    /// Chosen to be replaced (#1088): replaced, also when Start is pressed as the last byte is in,
+    /// before a frame has seen the end.
+    #[test]
+    fn a_whole_file_replaces_another_only_when_told_to() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (seed, replace, seen) in [
+            (16, false, true),
+            (17, true, true),
+            (20, false, false),
+            (21, true, false),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            open(&mut app, &s, "small.bin", seed);
+            if seen {
+                all_at(&mut app, Status::Complete);
+            } else {
+                whole_unseen(&mut app);
+            }
+            let taken = dir.path().join("taken.bin");
+            std::fs::write(&taken, b"someone's").unwrap();
+            app.file_infos[0].set_saved(&taken, replace);
+            answer(&mut app, Some(Start::Now));
+            settle(&mut app);
+            let want = if replace {
+                file("taken.bin")
+            } else {
+                vec![("taken (1).bin".into(), true), ("taken.bin".into(), false)]
+            };
+            assert_eq!(
+                files(dir.path(), seed),
+                want,
+                "replace: {replace}, its end seen: {seen}"
+            );
+            assert_eq!((heard(&app), asked(&s, seed)), (vec![COMPLETE], 1));
+        }
+    }
+
+    /// A move that fails: the finished file stays where it was, whole, its row names it there,
+    /// and the user is told why.
+    #[test]
+    fn a_move_that_fails_leaves_the_file_where_it_was() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("other")).unwrap();
+        let mut app = app_in(rt, dir.path());
+        app.mover = crate::mover::Mover::with(|_| {}, |_, _, _| Err("disk full".into()), || {});
+        open(&mut app, &s, "small.bin", 22);
+        all_at(&mut app, Status::Complete);
+        let to = dir.path().join("other").join("small.bin");
+        app.file_infos[0].save_as = to.display().to_string();
+        answer(&mut app, Some(Start::Now));
+        settle(&mut app);
+        let from = dir.path().join("small.bin");
+        assert_eq!((&app.items[0].dest, &app.complete[0].path), (&from, &from));
+        assert_eq!(files(dir.path(), 22), file("small.bin"));
+        assert!(!to.exists());
+        let said = app.notice.as_ref().map(|n| n.1.clone()).unwrap_or_default();
+        assert!(said.contains("disk full"), "said: {said:?}");
+        assert_eq!((heard(&app), asked(&s, 22)), (vec![COMPLETE], 1));
+    }
+
+    /// Later as the last byte is in, before a frame has seen the end: not heard, in no queue.
+    #[test]
+    fn later_as_it_ends_is_not_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 23);
+        whole_unseen(&mut app);
+        answer(&mut app, Some(Start::Later));
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![], 0));
+        assert_eq!(app.queues[0].items, [0u64; 0], "the queue");
+        assert_eq!(files(dir.path(), 23), file("small.bin"));
+    }
+
+    /// Later while it still downloads stops it; started again since, its end is heard as any
+    /// other's.
+    #[test]
+    fn later_then_started_is_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, &format!("stall_at={}", SIZE / 2));
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 24);
+        until(&mut app, "its first bytes", |app| {
+            app.items.first().is_some_and(|i| i.downloaded > 0)
+        });
+        // Without the queue panel, which leaves it running until a queue is picked (#2203).
+        app.settings.queue_panel_later = false;
+        // Without the queue panel, which leaves it running until a queue is picked (#2203).
+        app.settings.queue_panel_later = false;
+        answer(&mut app, Some(Start::Later));
+        settle(&mut app);
+        assert_eq!(app.items[0].status, Status::Stopped);
+        assert_eq!(heard(&app), [0usize; 0], "stopped");
+        s.set_faults(Faults::default());
+        let id = app.items[0].id;
+        app.start(id, false);
+        settle(&mut app);
+        assert_eq!((heard(&app), app.complete.len()), (vec![COMPLETE], 1));
+        assert_eq!(files(dir.path(), 24), file("small.bin"));
+    }
+
+    /// A real ZIP, its archive test under way as the window is answered: told once the test is
+    /// over, and only after Start; extracted then, at the place chosen; after Cancel nothing
+    /// stays.
+    #[test]
+    fn an_archive_waits_for_its_test_and_the_answer() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (start, to, want) in [
+            (Some(Start::Now), "photos.zip", (vec![COMPLETE], 1)),
+            (Some(Start::Now), "other/photos.zip", (vec![COMPLETE], 1)),
+            (Some(Start::Later), "photos.zip", (vec![], 0)),
+            (Some(Start::Later), "other/photos.zip", (vec![], 0)),
+            (None, "photos.zip", (vec![], 0)),
+        ] {
+            let what = format!(
+                "{to}, {}",
+                match start {
+                    Some(Start::Now) => "Start",
+                    Some(Start::Later) => "Later",
+                    None => "Cancel",
+                }
+            );
+            let kept = start.is_some();
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join("other")).unwrap();
+            let mut app = app_in(rt, dir.path());
+            app.settings.extract_auto = true;
+            open_at(
+                &mut app,
+                &s,
+                &format!("/zipgen/{SIZE}/photos.zip"),
+                "photos.zip",
+            );
+            until(&mut app, "its end", |app| {
+                app.items
+                    .first()
+                    .is_some_and(|i| i.status == Status::Complete)
+            });
+            assert!(app.held_for_test(app.items[0].id), "{what}: its test");
+            let dest = dir.path().join(to);
+            app.file_infos[0].save_as = dest.display().to_string();
+            answer(&mut app, start);
+            settle(&mut app);
+            assert!(app.deleter.finish(Duration::from_secs(10)));
+            assert_eq!((heard(&app), app.complete.len()), want, "{what}");
+            let count = |d: &Path| {
+                std::fs::read_dir(d)
+                    .unwrap()
+                    .filter(|e| e.as_ref().unwrap().path().is_file())
+                    .count()
+            };
+            let other = dir.path().join("other");
+            let (here, there) = (count(dir.path()), count(&other));
+            let both = if kept { 2 } else { 0 };
+            assert_eq!(
+                (here, there),
+                if dest.starts_with(&other) {
+                    (0, both)
+                } else {
+                    (both, 0)
+                },
+                "{what}: the ZIP and the file extracted from it"
+            );
+            assert_eq!(dest.exists(), kept, "{what}");
+            assert!(app.items.iter().all(|i| !i.damaged), "{what}");
+        }
+    }
+
+    /// Cancelled, or deleted from the list, as its archive's test ends: the row is gone before
+    /// that end is seen, and nothing is heard of it then.
+    #[test]
+    fn an_archive_gone_before_its_test_ends_is_not_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for cancel in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            let path = format!("/zipgen/{SIZE}/photos.zip");
+            open_at(&mut app, &s, &path, "photos.zip");
+            until(&mut app, "its test", |app| {
+                let first = app.items.first();
+                first.is_some_and(|i| i.test_progress.is_some())
+            });
+            let id = app.items[0].id;
+            let end = Instant::now() + Duration::from_secs(30);
+            while !app.tests.ended_unseen() {
+                assert!(Instant::now() < end, "its test never ended");
+                // sleep-ok: a poll interval
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            // No look at the test between the answer and the row's end.
+            if cancel {
+                answer(&mut app, None);
+                app.finish_stopped();
+            } else {
+                answer(&mut app, Some(Start::Now));
+                app.remove_downloads(&[id], true);
+            }
+            assert!(app.items.is_empty());
+            settle(&mut app);
+            assert_eq!((heard(&app), app.complete.len()), (vec![], 0), "{cancel}");
+        }
+    }
+
+    /// "Exit MDM when all downloads finish" waits for the window's answer: no countdown behind
+    /// it, whether its own file finished or another; one after Start, or once it is cancelled
+    /// when another download finished meanwhile. Its own cancelled is no reason to exit.
+    #[test]
+    fn exit_when_all_done_waits_for_the_answer() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (start, another, exits) in [
+            (Some(Start::Now), false, true),
+            (None, false, false),
+            (None, true, true),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            app.settings.exit_when_all_done = true;
+            open(&mut app, &s, "small.bin", 25);
+            all_at(&mut app, Status::Complete);
+            if another {
+                open(&mut app, &s, "another.bin", 26);
+                all_at(&mut app, Status::Complete);
+                let first = app.file_infos.remove(0);
+                answer(&mut app, Some(Start::Now));
+                app.file_infos.push(first);
+                settle(&mut app);
+            }
+            let behind = app.turn_off.is_some();
+            let kept = start.is_some();
+            answer(&mut app, start);
+            settle(&mut app);
+            assert_eq!(
+                (behind, app.turn_off.is_some()),
+                (false, exits),
+                "countdown before and after the answer; Start: {kept}, another finished: {another}"
+            );
+        }
+    }
+
+    /// Two windows whose files have one name: both show it in Save As, and the second to start
+    /// is numbered by the engine. Start on what the window shows asks for no other place.
+    #[test]
+    fn a_name_numbered_as_it_started_is_not_another_name() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_in(rt, dir.path());
+        open(&mut app, &s, "small.bin", 18);
+        open(&mut app, &s, "small.bin", 19);
+        // Both folders looked at before either starts.
+        let end = Instant::now() + Duration::from_secs(30);
+        while !app
+            .file_infos
+            .iter_mut()
+            .all(|f| f.folder_found() == Some(true))
+        {
+            assert!(Instant::now() < end, "the folder was never looked at");
+            // sleep-ok: a poll interval
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        all_at(&mut app, Status::Complete);
+        answer(&mut app, Some(Start::Now));
+        settle(&mut app);
+        answer(&mut app, Some(Start::Now));
+        settle(&mut app);
+        assert_eq!(
+            (heard(&app), asked(&s, 18), asked(&s, 19)),
+            (vec![COMPLETE, COMPLETE], 1, 1),
+            "sounds (one each), requests"
+        );
+        let names: Vec<_> = files(dir.path(), 18).into_iter().map(|f| f.0).collect();
+        assert_eq!(names, ["small (1).bin", "small.bin"]);
+    }
+
+    /// An archive finishes once its test lets it go (#1661): Start pressed before that is heard
+    /// then, once, with one Download complete; Later is never heard.
+    #[test]
+    fn an_answer_during_an_archives_test_is_told_after_it() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for (start, want) in [
+            (Start::Now, (vec![COMPLETE], 1)),
+            (Start::Later, (vec![], 0)),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            open(&mut app, &s, "small.bin", 9);
+            whole_unseen(&mut app);
+            assert!(app.items[0].poll(), "its end");
+            // Held: its damaged parts are being fetched again.
+            let (tx, rx) = std::sync::mpsc::channel();
+            let id = app.items[0].id;
+            app.refetching.push((id, rx));
+            answer(&mut app, Some(start));
+            for _ in 0..5 {
+                frame(&mut app);
+            }
+            let held = (heard(&app), app.complete.len());
+            tx.send(Err(std::io::Error::other("test"))).unwrap();
+            settle(&mut app);
+            assert_eq!(
+                (held, (heard(&app), app.complete.len())),
+                ((vec![], 0), want),
+                "(sounds, Download complete windows) during the test, and in all"
+            );
+        }
+    }
+
+    /// Failed before Start: not heard until Start tries it again and that try fails too;
+    /// Later and Cancel: never heard.
+    #[test]
+    fn failed_before_start_is_heard_once_after_start() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "refuse=404");
+        for (seed, start, want) in [
+            (11, Some(Start::Now), vec![FAILED]),
+            (12, Some(Start::Later), vec![]),
+            (13, None, vec![]),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            open(&mut app, &s, "small.bin", seed);
+            all_at(&mut app, Status::Error);
+            let before = heard(&app);
+            answer(&mut app, start);
+            settle(&mut app);
+            assert_eq!((before, heard(&app)), (vec![], want), "{seed}");
+        }
     }
 }
 
@@ -32328,6 +33982,7 @@ mod move_unfinished_tests {
         );
         let mut torrent = stopped(2, &dir.path().join("t"));
         torrent.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -33135,6 +34790,7 @@ mod duration_column_tests {
         item.status = Status::Complete;
         item.active_ms = Some(42_000);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             files: None,
             folder: dir.path().join("seed"),
@@ -33535,6 +35191,186 @@ mod torrent_save_file_tests {
         assert!(app.torrent_dlg.is_some());
         assert!(app.file_infos.is_empty());
         app.torrent_dlg = None;
+    }
+
+    /// A whole .torrent of one file named `name`.
+    fn small_torrent(name: &str) -> Vec<u8> {
+        let head = format!(
+            "d4:infod6:lengthi9e4:name{}:{name}12:piece lengthi16384e6:pieces20:",
+            name.len()
+        );
+        [head.as_bytes(), &[7; 20], b"ee"].concat()
+    }
+
+    /// The app's clock run, without a window's pass, until `there`.
+    fn tick_watch_until(app: &mut TestApp, there: impl Fn(&App) -> bool) {
+        let ctx = egui::Context::default();
+        let until = Instant::now() + Duration::from_secs(60);
+        while !there(app) {
+            assert!(
+                Instant::now() < until,
+                "the watched folder's file didn't come"
+            );
+            app.watch_tick(&ctx);
+            // sleep-ok: a pause between polls, bounded by the deadline above.
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// #2738: a watched folder's files are asked about one after the other, with no window of
+    /// MDM's drawn (hidden, minimized); one whose Add torrent is closed stays as it is, one that
+    /// is added is renamed as chosen.
+    #[test]
+    fn the_watched_folders_files_are_asked_about_one_by_one() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let watched = dir.path().join("watched");
+        std::fs::create_dir(&watched).unwrap();
+        for name in ["a", "b"] {
+            let file = watched.join(format!("{name}.torrent"));
+            std::fs::write(file, small_torrent(name)).unwrap();
+        }
+        let mut app = test_app(
+            rt,
+            Settings {
+                torrent_watch_dir: watched.display().to_string(),
+                torrent_watch_after: crate::torrentwatch::After::Rename,
+                ..Settings::default()
+            },
+            &dir,
+        );
+        // Its record in the test's own folder.
+        let state = dir.path().join("state");
+        app.torrent_watch.follow(&watched, Some(state), || {});
+        let asked = |app: &App| app.watch_asked.as_ref().map(|f| f.name.clone());
+        tick_watch_until(&mut app, |app| app.watch_asked.is_some());
+        assert_eq!(asked(&app).as_deref(), Some("a.torrent"));
+        assert_eq!(app.torrent_waiting.len(), 1, "one at a time");
+        // Its Add torrent closed without adding it.
+        app.torrent_waiting.clear();
+        tick_watch_until(&mut app, |app| asked(app).as_deref() == Some("b.torrent"));
+        // Added.
+        app.torrent_waiting.clear();
+        let hash = mdm_torrent::info_hash_of(&small_torrent("b")).unwrap();
+        app.watch_answered(&hash);
+        assert!(app.watch_asked.is_none());
+        let renamed = watched.join("b.torrent.added");
+        tick_watch_until(&mut app, |_| renamed.exists());
+        assert!(watched.join("a.torrent").exists());
+        assert!(!watched.join("b.torrent").exists());
+        assert!(app.notice.is_none());
+    }
+
+    /// #2738: the reasons why several files weren't added come in one message, once.
+    #[test]
+    fn what_the_watched_folder_couldnt_add_is_said_in_one_message() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        for n in 0..12 {
+            app.watch_problem(&format!("{n}.torrent"), "damaged");
+        }
+        app.tell_watch_problems();
+        let (title, text) = app.notice.take().unwrap();
+        assert_eq!(title, "Watched folder");
+        assert!(
+            text.contains("7.torrent") && !text.contains("8.torrent"),
+            "{text}"
+        );
+        assert!(text.ends_with("and 4 more"), "{text}");
+        app.tell_watch_problems();
+        assert!(app.notice.is_none(), "said once");
+    }
+
+    /// #2738: the watched folder's own Save to is where its torrents go; empty, the Torrents
+    /// category's folder, as before.
+    #[test]
+    fn the_watched_folders_save_to_is_its_own() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = test_app(rt, Settings::default(), &dir);
+        let category = app.settings.save_dir(Category::Torrents, &app.downloads);
+        assert_eq!(app.watch_save_dir(), category);
+        let own = dir.path().join("Shows");
+        app.settings.torrent_watch_save = format!(" {} ", own.display());
+        assert_eq!(app.watch_save_dir(), own);
+    }
+}
+
+/// #3713: "Show download complete dialog" in a download's progress window decides for that
+/// download; Options' setting is only where it starts.
+#[cfg(test)]
+mod complete_tick_tests {
+    use super::*;
+
+    /// Download 1 finishes with Options' setting `setting`, after the tick was set to `tick` in
+    /// its progress window (none: left as it opened) and Options' setting then changed to
+    /// `later`; `group`: it was added together with others. Whether Download complete opens.
+    fn opens(setting: bool, tick: Option<bool>, later: bool, group: bool) -> bool {
+        let rt = TestRuntime::running(1);
+        let dir = tempfile::tempdir().unwrap();
+        let mut item = Item::new(
+            1,
+            "http://127.0.0.1:9/file.bin".parse().unwrap(),
+            dir.path().join("file.bin"),
+            Category::General,
+        );
+        item.status = Status::Complete;
+        let loaded = store::Loaded {
+            next_id: 100,
+            items: vec![item],
+            columns: None,
+            settings: Settings {
+                show_complete: setting,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let mut app = TestApp::on(&rt, loaded, crate::Start::Shown);
+        app.progress.push(Progress::new(1, setting));
+        if let Some(on) = tick {
+            app.progress[0].pick_complete(on);
+        }
+        app.settings.show_complete = later;
+        if group {
+            app.group_finished.insert(1);
+        }
+        app.close_finished(1, &[]);
+        assert!(app.progress.is_empty(), "its progress window closes");
+        app.complete.iter().any(|c| c.id == 1)
+    }
+
+    #[test]
+    fn the_downloads_own_tick_decides() {
+        for setting in [true, false] {
+            for tick in [true, false] {
+                assert_eq!(
+                    opens(setting, Some(tick), setting, false),
+                    tick,
+                    "Options {setting}, ticked {tick}"
+                );
+            }
+            assert_eq!(opens(setting, None, setting, false), setting);
+        }
+    }
+
+    /// Options' setting changed while it downloads ("Don't show this dialog again" in another
+    /// one's window): a window left as it opened goes with it, a chosen tick stays.
+    #[test]
+    fn a_window_left_alone_follows_options() {
+        for (setting, later) in [(true, false), (false, true)] {
+            assert_eq!(opens(setting, None, later, false), later);
+            assert_eq!(opens(setting, Some(setting), later, false), setting);
+        }
+    }
+
+    /// One of several added together (#766): the summary speaks for it, and with Options'
+    /// setting off, when there is no summary, its own tick does.
+    #[test]
+    fn a_groups_download_ticked_without_a_summary_shows_its_own() {
+        assert!(!opens(true, Some(true), true, true), "the summary's");
+        assert!(opens(false, Some(true), false, true));
+        assert!(!opens(false, None, false, true));
     }
 }
 
@@ -34037,6 +35873,7 @@ mod finished_torrent_files_tests {
         );
         (item.status, item.size, item.downloaded) = (Status::Complete, Some(100), 100);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash,
             files: Some(vec![0]),
             folder: dir.join("set"),
@@ -34060,6 +35897,42 @@ mod finished_torrent_files_tests {
 
     fn one(app: &App) -> &Item {
         app.items.iter().find(|i| i.id == 1).unwrap()
+    }
+
+    /// The Source column (#3707) says Magnet for a torrent added from a magnet link, Torrent for
+    /// one from a .torrent file, though both rows' address is a magnet link; it sorts and
+    /// filters by those words, and a row kept from before says Torrent.
+    #[test]
+    fn the_source_column_tells_a_magnet_from_a_torrent_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = finished(dir.path());
+        let mut magnet = finished(dir.path());
+        magnet.id = 2;
+        magnet.torrent.as_mut().unwrap().from_magnet = true;
+        let mut web = finished(dir.path());
+        (web.id, web.torrent) = (3, None);
+        let app = app_with(vec![file, magnet, web]);
+        let says: Vec<String> = app
+            .items
+            .iter()
+            .map(|i| app.cell(i, list::SOURCE))
+            .collect();
+        assert_eq!(says, ["Torrent", "Magnet", "Web"]);
+        let mut by_key: Vec<&Item> = app.items.iter().collect();
+        by_key.sort_by(|a, b| {
+            let key = |i: &Item| sort_key(i, list::SOURCE, None, true).0;
+            key(a).total_cmp(&key(b))
+        });
+        assert_eq!(by_key.iter().map(|i| i.id).collect::<Vec<_>>(), [3, 1, 2]);
+        let offered = list::filter_values(list::SOURCE).unwrap();
+        assert!(says.iter().all(|s| offered.contains(&s.as_str())));
+
+        let kept = |i: &Item| serde_json::to_value(i.torrent.as_ref().unwrap()).unwrap();
+        let back = |v| serde_json::from_value::<crate::torrents::TorrentSpec>(v).unwrap();
+        let mut row = kept(&app.items[1]);
+        assert!(back(row.clone()).from_magnet, "kept with the list");
+        row.as_object_mut().unwrap().remove("from_magnet");
+        assert!(!back(row).from_magnet, "a row from before");
     }
 
     #[test]
@@ -34801,6 +36674,46 @@ mod list_rows_tests {
         assert_eq!(check(&mut app, "after a delete")[..2], category[1..3]);
     }
 
+    /// #2738: the Seeds column says each torrent's last count, blank for a web download and for a
+    /// stopped torrent nobody counted, and sorts by it as numbers, the blank ones last both ways.
+    #[test]
+    fn the_seeds_column_says_the_last_count_and_sorts_by_it() {
+        let counts = [Some(9), None, Some(0), Some(120), Some(10)];
+        let mut all = items();
+        all.truncate(counts.len());
+        for (it, seeds) in all.iter_mut().zip(counts) {
+            it.status = Status::Stopped;
+            it.torrent = seeds.map(|n: u32| {
+                serde_json::from_value(serde_json::json!({
+                    "hash": "h", "files": null, "folder": "f", "other_seeds": n,
+                }))
+                .unwrap()
+            });
+        }
+        let mut app = crate::app::start_disk_tests::app_with(all);
+        let shown = |app: &App| -> Vec<String> {
+            let order = app.list_order();
+            let rows = ListRows {
+                app,
+                order: &order,
+                queued: app.queued_ids(),
+                running: 0,
+            };
+            use list::Rows as _;
+            (0..rows.len()).map(|i| rows.cell(i, list::SEEDS)).collect()
+        };
+        assert_eq!(shown(&app), ["9", "", "", "120", "10"]);
+        app.list.sort = Some((list::SEEDS, true));
+        assert_eq!(shown(&app), ["9", "10", "120", "", ""]);
+        app.list.sort = Some((list::SEEDS, false));
+        assert_eq!(shown(&app), ["120", "10", "9", "", ""]);
+        // Running, none found yet is a count: 0.
+        for it in app.items.iter_mut().filter(|i| i.torrent.is_some()) {
+            it.status = Status::Downloading;
+        }
+        assert_eq!(shown(&app), ["120", "10", "9", "0", ""]);
+    }
+
     #[test]
     fn the_rows_made_for_the_list_are_their_downloads() {
         let app = crate::app::start_disk_tests::app_with(items());
@@ -34865,11 +36778,30 @@ mod tracker_remove_tests {
         t
     }
 
+    /// #2738: a copied info hash is offered, unless its torrent is in the list, copied links
+    /// aren't offered or magnet links are another program's.
+    #[test]
+    fn a_copied_info_hash_is_offered_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path());
+        let named = |hash: &str| crate::infohash::named(&format!("Info hash: {hash}")).unwrap();
+        let (listed, new) = (named(&HASH.to_uppercase()), named(&"5".repeat(40)));
+        app.settings.clipboard_autostart = true;
+        assert!(app.offers_hash(&new));
+        assert!(!app.offers_hash(&listed));
+        app.settings.torrent_no_magnets = true;
+        assert!(!app.offers_hash(&new));
+        app.settings.torrent_no_magnets = false;
+        app.settings.clipboard_autostart = false;
+        assert!(!app.offers_hash(&new));
+    }
+
     /// An App whose one download is that torrent, on a runtime that runs its actions.
     fn app(dir: &std::path::Path) -> TestApp {
         let url = url::Url::parse(&format!("magnet:?xt=urn:btih:{HASH}")).unwrap();
         let mut item = Item::new(1, url, dir.join("t"), Category::Torrents);
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             hash: HASH.into(),
             files: None,
             folder: dir.join("t"),
@@ -35341,6 +37273,7 @@ mod missing_file_menu_tests {
         let gone = dir.path().join("film.zip");
         let mut item = finished(1, gone.clone());
         item.torrent = Some(crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0".repeat(40),
             files: None,
@@ -35414,5 +37347,116 @@ mod missing_file_menu_tests {
         press(&mut app);
         assert_eq!(app.notice.take(), None);
         assert_eq!(app.move_rename_for, Some(1), "Move/Rename opens");
+    }
+}
+
+/// #2738: the excluded file names for a torrent nobody ticks the files of: its files stay out
+/// once the look-up gave them (a magnet link's too), its log says so, and one made only of them
+/// isn't added.
+#[cfg(test)]
+mod excluded_names_tests {
+    use super::*;
+
+    /// The tests' own data folder, never a real one's (an added torrent's .torrent goes there).
+    fn data_dir() {
+        static DIR: std::sync::Once = std::sync::Once::new();
+        DIR.call_once(|| {
+            let dir =
+                std::env::temp_dir().join(format!("mdm-excluded-tests-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            mdm_ipc::set_data_dir(dir);
+        });
+    }
+
+    fn meta(hash: char) -> mdm_torrent::Meta {
+        let file = |path: &str, size| mdm_torrent::FileEntry {
+            path: PathBuf::from(path),
+            size,
+            padding: false,
+        };
+        mdm_torrent::Meta {
+            name: "Show".into(),
+            info_hash: hash.to_string().repeat(40),
+            files: vec![
+                file("video.mkv", 700),
+                file("video.mkv.lnk", 1),
+                file("Sample/clip.mkv", 20),
+            ],
+            piece_length: 16384,
+            torrent: b"d4:infodee".to_vec(),
+            peers: Vec::new(),
+        }
+    }
+
+    /// An App with these excluded names, saving into `dir`.
+    fn app(names: &[&str], dir: &tempfile::TempDir) -> TestApp {
+        data_dir();
+        let loaded = store::Loaded {
+            next_id: 1,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings {
+                torrent_excluded: names.iter().map(|n| n.to_string()).collect(),
+                ..Default::default()
+            },
+            queues: vec![Queue::new("Main download queue", false)],
+        };
+        let mut app = TestApp::new(TestRuntime::running(1), loaded, crate::Start::Shown);
+        app.downloads = dir.path().to_path_buf();
+        app
+    }
+
+    /// Link grabber's magnet link, its files just looked up; it waits in the main queue.
+    fn looked_up(app: &mut App, dir: &tempfile::TempDir, meta: mdm_torrent::Meta) {
+        app.remote_torrents.push(crate::remote::Lookup {
+            slot: std::sync::Arc::new(std::sync::Mutex::new(Some(Ok(meta)))),
+            category: None,
+            queue: Some(0),
+            start: false,
+            from_magnet: true,
+            dir: Some(dir.path().to_path_buf()),
+            group: None,
+            tell: true,
+            aria2: None,
+        });
+        app.poll_remote_torrents();
+    }
+
+    #[test]
+    fn a_magnet_links_excluded_files_stay_out_once_they_are_known() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut some = app(&["*.lnk", "sample/*"], &dir);
+        looked_up(&mut some, &dir, meta('a'));
+        let item = &some.items[0];
+        assert_eq!(item.torrent.as_ref().unwrap().files, Some(vec![0]));
+        assert_eq!(item.size, Some(700), "the size of what is downloaded");
+        assert!(
+            item.log.iter().any(|(_, line)| line.contains("2 files")),
+            "the log says how many"
+        );
+        // No name of the list in it: every file, as before the list.
+        let mut all = app(&["*.exe"], &dir);
+        looked_up(&mut all, &dir, meta('b'));
+        assert_eq!(all.items[0].torrent.as_ref().unwrap().files, None);
+        assert_eq!(all.items[0].size, Some(721));
+    }
+
+    #[test]
+    fn a_torrent_of_excluded_files_only_is_not_added_and_says_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app(&["*.mkv", "*.lnk"], &dir);
+        looked_up(&mut app, &dir, meta('c'));
+        assert!(app.items.is_empty());
+        let (_, said) = app.notice.take().expect("said to who added it");
+        assert!(said.contains("Show"), "{said}");
+        // The watched folder's, added without asking, the same.
+        app.watch_add(
+            crate::torrentwatch::Found::named("show.torrent"),
+            Ok((meta('d'), Vec::new())),
+        );
+        assert!(app.items.is_empty());
+        app.tell_watch_problems();
+        let (_, said) = app.notice.take().expect("said");
+        assert!(said.contains("show.torrent"), "{said}");
     }
 }

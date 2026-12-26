@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::working::{Limit, Watch, done_by};
+
 /// Lines of stderr kept for error messages.
 const TAIL: usize = 20;
 /// How many `WARNING:` lines a run keeps (`Spawned::warnings`).
@@ -215,7 +217,7 @@ pub struct LookedUp {
 /// (it looks for Deno alone) every video is dropped: "Requested format is not available". The
 /// same page without the cookies lists its qualities, so a look-up that fails this way and had
 /// cookies is made once more without them, as is a YouTube look-up refused for its signed-in
-/// viewer (#686: the bot check, a 403, a PO token; [`refused_with_cookies`]). An unreadable
+/// viewer (#686: the bot check, a page to reload, a 403, a PO token; [`refused_with_cookies`]). An unreadable
 /// configured browser store also gets one try without cookies (#2254). If the try fails,
 /// the first error is the one told.
 /// A look-up whose secure connection failed for a certificate yt-dlp doesn't trust is made once
@@ -224,17 +226,22 @@ pub struct LookedUp {
 /// so ([`impersonating`], #3370).
 ///
 /// Each try waits [`QUICK_SOCKET`] on a server first, then yt-dlp's own time ([`quick_first`]).
+///
+/// Each run ends after `timeout`; one that still works then (a slow phone running YouTube's
+/// JavaScript, a slow connection: #2736) goes on, up to [`crate::resolve::LOOK_UP_MOST`]
+/// (`crate::working`).
 pub fn look_up(
     exe: &Path,
     ours: &[String],
     url: &str,
     timeout: Duration,
 ) -> Result<LookedUp, ProcError> {
+    let limit = Limit::while_working(timeout, crate::resolve::LOOK_UP_MOST);
     // A plain file a server's program sends gets its real type (#695).
     let once = |args: &[String]| {
         quick_first(args, |args| {
-            output_warned(ytdlp(exe, &[], args, url)?, "yt-dlp", timeout)
-                .map(|(json, warnings)| (crate::resolve::typed_scripts(json), warnings))
+            to_the_end(ytdlp(exe, &[], args, url)?, "yt-dlp", limit)
+                .map(|(json, s)| (crate::resolve::typed_scripts(json), s.warnings()))
         })
     };
     // A page cut short on its way (Instagram's `IncompleteRead`, #2205) is read once more.
@@ -1801,6 +1808,8 @@ pub struct Spawned {
     /// Every `WARNING:` line (a few dozen at most): a subtitle yt-dlp couldn't get is said early,
     /// and the tail has moved past it by the end (#68).
     warnings: Arc<Mutex<Vec<String>>>,
+    /// The last `Retry-After` libcurl wrote on stderr, in a run asked for its traffic.
+    retry_after: Arc<Mutex<Option<Duration>>>,
     /// The stderr reader has read to the end (the helper and all it started closed it).
     stderr_done: Arc<std::sync::atomic::AtomicBool>,
     name: String,
@@ -1848,6 +1857,13 @@ impl Spawned {
     /// The tool's `WARNING:` lines so far, oldest first, without the word.
     pub fn warnings(&self) -> Vec<String> {
         self.warnings.lock().unwrap().clone()
+    }
+
+    /// Once it has ended: the `Retry-After` a site gave, when yt-dlp was asked for its traffic and
+    /// libcurl wrote it on stderr ([`crate::subs::retry_after`]).
+    pub fn retry_after(&self) -> Option<Duration> {
+        self.settle();
+        *self.retry_after.lock().unwrap()
     }
 
     /// Once it has ended: its last `WARNING:` line, without the word (its last lines waited for,
@@ -2105,6 +2121,9 @@ pub fn spawn(mut cmd: Command, name: &str) -> Result<Spawned, ProcError> {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
+    // libcurl then writes the requests on stderr, cookies included: only yt-dlp's own lines are
+    // kept.
+    let traffic = cmd.get_args().any(|a| a == crate::video::TRAFFIC);
     // The helpers it runs, held before it starts (#1544).
     let hold = crate::autoupdate::Hold::of_command(&cmd);
     // Under the lock: `end_all` either came first (nothing starts) or finds it to end.
@@ -2124,11 +2143,22 @@ pub fn spawn(mut cmd: Command, name: &str) -> Result<Spawned, ProcError> {
     });
     let tail = Arc::new(Mutex::new(VecDeque::new()));
     let warnings = Arc::new(Mutex::new(Vec::new()));
+    let retry_after = Arc::new(Mutex::new(None));
     let stderr_done = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(err) = child.stderr.take() {
         let (tail, warnings, done) = (tail.clone(), warnings.clone(), stderr_done.clone());
+        let after = retry_after.clone();
         std::thread::spawn(move || {
-            for line in BufReader::new(err).lines().map_while(Result::ok) {
+            // Read as bytes: a header that isn't UTF-8 must not end the reading.
+            for line in BufReader::new(err).split(b'\n').map_while(Result::ok) {
+                let line = String::from_utf8_lossy(&line);
+                let line = line.strip_suffix('\r').unwrap_or(&line).to_owned();
+                if traffic && !crate::subs::said_by_ytdlp(&line) {
+                    if let Some(wait) = crate::subs::retry_after(&line) {
+                        *after.lock().unwrap() = Some(wait);
+                    }
+                    continue;
+                }
                 if let Some(w) = line.strip_prefix("WARNING:") {
                     let mut ws = warnings.lock().unwrap();
                     if ws.len() < WARNINGS_KEPT {
@@ -2153,6 +2183,7 @@ pub fn spawn(mut cmd: Command, name: &str) -> Result<Spawned, ProcError> {
         child,
         tail,
         warnings,
+        retry_after,
         stderr_done,
         name: name.to_owned(),
         #[cfg(windows)]
@@ -2172,7 +2203,7 @@ pub fn output_warned(
     name: &str,
     timeout: Duration,
 ) -> Result<(Vec<u8>, Vec<String>), ProcError> {
-    to_the_end(cmd, name, timeout).map(|(out, s)| (out, s.warnings()))
+    to_the_end(cmd, name, Limit::fixed(timeout)).map(|(out, s)| (out, s.warnings()))
 }
 
 /// [`output`], with its last lines on stderr ([`Spawned::tail`]): what a tool says of its answer
@@ -2182,7 +2213,7 @@ pub fn output_said(
     name: &str,
     timeout: Duration,
 ) -> Result<(Vec<u8>, String), ProcError> {
-    to_the_end(cmd, name, timeout).map(|(out, s)| (out, s.tail()))
+    to_the_end(cmd, name, Limit::fixed(timeout)).map(|(out, s)| (out, s.tail()))
 }
 
 /// How long a helper's output is still read once the helper itself has ended (#1521). What it
@@ -2305,31 +2336,29 @@ enum Ended {
     Unknown(std::io::Error),
 }
 
-/// Whether `child` has ended, or run past `deadline`.
-fn ended_by(child: &mut Child, deadline: Instant) -> Option<Ended> {
+/// Whether `child` (`name`, a process group of its own) has ended, or its time is over.
+fn ended_by(child: &mut Child, name: &str, watch: &mut Watch) -> Option<Ended> {
     match child.try_wait() {
         Ok(Some(status)) => Some(Ended::Exited(status)),
-        Ok(None) if Instant::now() >= deadline => Some(Ended::Late),
+        Ok(None) if watch.over(name, || done_by(child.id())) => Some(Ended::Late),
         Ok(None) => None,
         Err(e) => Some(Ended::Unknown(e)),
     }
 }
 
-/// Run `cmd` to the end within `timeout` (killed on timeout): its stdout, and the helper, its
+/// Run `cmd` to the end within `limit` (killed past it): its stdout, and the helper, its
 /// stderr read to the end, when it ended well. Its stdout is read to its end, or for
 /// [`AFTER_END`] after the helper ended (#1521: what it started may hold it open).
-fn to_the_end(
-    cmd: Command,
-    name: &str,
-    timeout: Duration,
-) -> Result<(Vec<u8>, Spawned), ProcError> {
+fn to_the_end(cmd: Command, name: &str, limit: Limit) -> Result<(Vec<u8>, Spawned), ProcError> {
     let mut s = spawn(cmd, name)?;
     let mut output = Output::read(s.child.stdout.take().expect("piped"), 64 * 1024);
-    let deadline = Instant::now() + timeout;
+    let mut watch = Watch::new(limit);
     let mut stdout = Vec::new();
     let mut end = None;
     while let Some(chunk) = output.next_line(|| {
-        end = end.take().or_else(|| ended_by(&mut s.child, deadline));
+        end = end
+            .take()
+            .or_else(|| ended_by(&mut s.child, name, &mut watch));
         end.is_some()
     }) {
         stdout.extend(chunk);
@@ -2339,7 +2368,10 @@ fn to_the_end(
     }
     // Its output closed before it ended: waited for, within its time.
     let end = loop {
-        if let Some(end) = end.take().or_else(|| ended_by(&mut s.child, deadline)) {
+        if let Some(end) = end
+            .take()
+            .or_else(|| ended_by(&mut s.child, name, &mut watch))
+        {
             break end;
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -3832,6 +3864,35 @@ foreach ($d in $env:PATH.Split(';')) {
         slow.args(["/C", "ping -n 30 127.0.0.1 >nul"]);
         let err = output(slow, "cmd", Duration::from_millis(500)).unwrap_err();
         assert!(matches!(err, ProcError::Timeout(_)), "{err}");
+    }
+
+    /// #2736: a slow phone's look-up, here a stand-in that needs 3 s where 1 s is its usual time:
+    /// while it works (a little at a time, as yt-dlp reading over a slow connection) it isn't
+    /// stopped before the most it may take.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn a_helper_that_still_works_is_not_stopped() {
+        let shell = |script: &str| {
+            let mut c = Command::new("/bin/sh");
+            c.args(["-c", script]);
+            c
+        };
+        let limit = Limit::while_working(Duration::from_secs(1), Duration::from_secs(120));
+        // In a process it started, as yt-dlp's JavaScript runtime.
+        let slow = "(for i in 1 2 3 4 5 6; do sleep 0.5; done); echo found";
+        let done = to_the_end(shell(slow), "stand-in", limit);
+        let said = match &done {
+            Ok((out, _)) => String::from_utf8_lossy(out).into_owned(),
+            Err(e) => e.to_string(),
+        };
+        assert_eq!(said, "found\n");
+        // Without the longer limit, the same helper is stopped.
+        let fixed = output(shell(slow), "stand-in", Duration::from_secs(1));
+        assert!(matches!(fixed, Err(ProcError::Timeout(_))), "{fixed:?}");
+        // Working for ever: stopped at the most it may take.
+        let most = Limit::while_working(Duration::from_secs(1), Duration::from_secs(2));
+        let busy = to_the_end(shell("while :; do :; done"), "stand-in", most).map(|(out, _)| out);
+        assert!(matches!(busy, Err(ProcError::Timeout(_))), "{busy:?}");
     }
 
     /// #834: a helper (here a stand-in that prints where it runs and its temporary folders)

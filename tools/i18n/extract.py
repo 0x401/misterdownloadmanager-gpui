@@ -132,6 +132,8 @@ PLACES = {
     "refreshdlg.rs": "the Refresh download address window",
     "scheduler.rs": "the Scheduler window",
     "settings.rs": "the settings",
+    "toolbar.rs": "the Customize toolbar window",
+    "toolbarmenu.rs": "the main window",
     "torrentdlg.rs": "the Add torrent window",
     "torrents.rs": "torrent downloads",
     "tray.rs": "the tray icon's menu",

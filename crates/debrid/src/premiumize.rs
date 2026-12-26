@@ -259,6 +259,7 @@ pub(crate) async fn transfer_status(
         name: t.name,
         files,
         partial,
+        some_left: false,
     })
 }
 

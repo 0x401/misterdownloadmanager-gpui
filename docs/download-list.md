@@ -20,7 +20,7 @@ branches and the category or queue you were looking at.
 | Column | What it shows |
 |---|---|
 | **No.** | The row's place in the list as it is shown now: 1, 2, 3 from the top. The numbers follow the sorting, the category and the filters, so they always count what you see. It can't be sorted or filtered by. Hidden by default; enable it from the column header menu or **Columns...**. |
-| **Source** | **Web** (a web server) or **Torrent**. |
+| **Source** | **Web** (a web server), **Torrent** (added from a `.torrent` file) or **Magnet** (a torrent added from a magnet link). |
 | **File Name** | The file's name, after its type's icon: your system's own (Windows Explorer's, macOS Finder's, your Linux desktop's icon theme), or MDM's where the system has none. |
 | **Q** | The icon of the queue the download is in, the same as under **Queues** in the Categories pane: yellow sheets with an arrow for the **Main download queue**, green ones with two arrows for the **Synchronization queue**, and a shape and colour of its own for each queue you make. Point at it for the queue's name; sort by it to see the list queue by queue. |
 | **Size** | The file's size, when the server told it. |
@@ -30,6 +30,7 @@ branches and the category or queue you were looking at.
 | **Average speed** | What came in over that active time (its size so far divided by its **Download duration**), so a download that was paused or waited isn't counted slower. Blank until it has active time. Hidden by default, like **Download duration**. |
 | **Transfer rate** | The current speed. |
 | **Upload speed** | A torrent: what it sends to peers, while it runs. |
+| **Seeds** | A torrent: how many others have the whole of it, as its trackers and its peers report them. That says whether it can be downloaded to the end. It is the number **Other seeds** on the torrent's **General** tab shows. A stopped torrent keeps its last count; blank when none was made yet. Hidden by default; enable it from the column header menu or **Columns...**. |
 | **Peers** | A torrent's connected peers while it runs, seeders and leechers alike. |
 | **Share ratio** | A torrent: what it has sent to peers against what it took. |
 | **Last Try Date** | When it last ran. |
@@ -52,7 +53,7 @@ branches and the category or queue you were looking at.
   **Alt+Up** and **Alt+Down** move it, **Enter** is **OK**. **File Name** always shows.
 
 MDM remembers the columns, their widths and the sort order. A list from an earlier version gets
-**Save To** at its end (shown), and **Download duration** after **Time left** and **Average speed** after it (both hidden by default), and **No.** first (hidden too);
+**Save To** at its end (shown), and **Download duration** after **Time left** and **Average speed** after it (both hidden by default), and **No.** first and **Seeds** before **Peers** (hidden too);
 right-click any column title or open **Columns...** to show or hide them.
 
 ## Filters
@@ -96,7 +97,7 @@ the whole window.
 ## The preview pane
 
 **View → Show preview pane**, the **Preview** button at the toolbar's end, or **Alt+P** opens a
-pane beside the list (on its left in right-to-left languages) with the selected download:
+pane beside the list (on its left in a right-to-left layout) with the selected download:
 
 - its picture: the one your file manager shows (Windows' thumbnail of a photo, a video, a PDF or
   a document, a program's own icon; on Linux your desktop's thumbnail, or one MDM makes of a
@@ -375,8 +376,8 @@ computer has the faster connection.
 
 Request headers and cookies hold your sign-ins on the site, so they stay out of the file unless
 you tick **Include request headers and cookies** in the export window (a sign-in written in an
-address, `user:password@host`, stays out too unless you tick it). A "Use authorization" password
-never goes in the file. Without the cookies, a site that needs you signed in may refuse the
+address, `user:password@host`, stays out too unless you tick it). A "Use authorization" password and the
+key of an itch.io purchase never go in the file. Without the cookies, a site that needs you signed in may refuse the
 download on the other computer: download it once from the browser there, or tick the box.
 
 If the file changed on the server since you exported it (a new version under the same address),

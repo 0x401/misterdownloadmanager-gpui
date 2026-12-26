@@ -339,11 +339,47 @@ pub enum Target {
     Files(Vec<PathBuf>),
 }
 
+/// What the name of a pieces' folder ends with ([`folder`]).
+pub(crate) const FOLDER: &str = ".mdm.pieces";
+
 /// Where a stream's pieces wait until they are joined: `<file>.mdm.pieces`.
 pub fn folder(path: &Path) -> PathBuf {
     let mut s = path.as_os_str().to_owned();
-    s.push(".mdm.pieces");
+    s.push(FOLDER);
     PathBuf::from(s)
+}
+
+/// The pieces' folder the file at `path` is in, by its name; None: it is in no such folder.
+pub fn folder_of(path: &Path) -> Option<&Path> {
+    let name = path.parent()?.file_name()?.to_string_lossy().to_lowercase();
+    path.parent().filter(|_| name.ends_with(FOLDER))
+}
+
+/// Whether the pieces in `dir` are those of the stream yt-dlp calls `id` (letter case aside), as
+/// the run that downloaded them listed them.
+pub(crate) fn lists(dir: &Path, id: &str) -> bool {
+    let list = std::fs::read_to_string(dir.join(LIST)).unwrap_or_default();
+    (list.lines().next())
+        .and_then(|l| l.strip_prefix("stream "))
+        .is_some_and(|s| s.to_lowercase() == id.to_lowercase())
+}
+
+/// The files MDM made in the pieces' folder `dir`: its list, its journal, pieces, whole or not,
+/// and the copy of a part file a player held. Never another file somebody put there.
+pub(crate) fn files_in(dir: &Path) -> Vec<PathBuf> {
+    let ours = |name: &str| {
+        let piece = name.strip_suffix(".mdm.part").unwrap_or(name);
+        [LIST, JOINED, COPY].contains(&name)
+            || piece.len() >= 6 && piece.bytes().all(|b| b.is_ascii_digit())
+    };
+    let mut files: Vec<PathBuf> = (std::fs::read_dir(dir).into_iter().flatten())
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|e| e.file_name().to_str().is_some_and(ours))
+        .map(|e| e.path())
+        .collect();
+    files.sort();
+    files
 }
 
 /// A piece's file in the folder: `<index>` once whole.
@@ -469,6 +505,9 @@ pub struct Growing {
 /// the part file, one a line; a piece gone for good (#3285) is joined as no bytes, its line
 /// the end before it and [`MISSING`].
 const JOINED: &str = "joined";
+
+/// The part file copied in the pieces' folder, when a player holds it ([`Joiner::finish`]).
+const COPY: &str = "copy";
 
 /// What a journal's line says after the end of a piece joined as missing (#3285).
 const MISSING: &str = " missing";
@@ -721,7 +760,7 @@ impl Joiner {
         match renamed {
             Ok(()) => Ok((size, None)),
             Err(e) if self.part.exists() && !path.exists() => {
-                let copy = self.dir.join("copy");
+                let copy = self.dir.join(COPY);
                 let copied =
                     std::fs::copy(&self.part, &copy).and_then(|_| std::fs::rename(&copy, path));
                 if copied.is_err() {
@@ -892,7 +931,14 @@ pub enum Ended {
 }
 
 /// Asks yt-dlp again for the stream's pieces (a refused piece: their addresses expired).
-pub type Relist = Arc<dyn Fn() -> Result<Vec<Piece>, String> + Send + Sync>;
+pub type Relist = Arc<dyn Fn() -> Result<NewList, String> + Send + Sync>;
+
+/// A stream's pieces asked for again.
+pub struct NewList {
+    pub pieces: Vec<Piece>,
+    /// What named them came over HTTPS (as [`download`]'s `secure`).
+    pub secure: bool,
+}
 
 /// A refused piece: its address is dead (401, 403), as against one to try again.
 enum PieceError {
@@ -937,6 +983,9 @@ struct Run {
     /// The engine's options, the browser-like connection's (its proxy, DNS, adapter).
     opts: mdm_engine::Options,
     headers: HeaderMap,
+    /// The page or a playlist that named the pieces came over HTTPS ([`site_rules`]): from the
+    /// first list that did, for good.
+    secure: AtomicBool,
     pieces: Mutex<Vec<Piece>>,
     /// Bumped when the list is asked again: a piece of an older list asks again with the new.
     generation: AtomicU64,
@@ -977,7 +1026,10 @@ struct Run {
     max_retries: u32,
     retry_delay: Duration,
     relist: Relist,
-    relisted: tokio::sync::Mutex<(u32, Option<Instant>)>,
+    /// How many lists each piece was refused in, and when the last new list didn't help.
+    relisted: tokio::sync::Mutex<(HashMap<usize, u32>, Option<Instant>)>,
+    /// The lists in which skipped pieces were first gone. With five, a gone piece asks for no more.
+    in_vain: Mutex<BTreeSet<u64>>,
     /// A part was answered with the whole file (the log says so once).
     whole_for_parts: AtomicBool,
 }
@@ -986,12 +1038,14 @@ struct Run {
 /// under `limiter` (the download's own limit) and the engine's `opts` (its client, the limit for
 /// all downloads, retries); then join them in order into the `target` file, or leave each in its
 /// own (a gallery's: a file already there isn't counted as downloaded now). With `browser`, the
-/// browser-like connection the playlist needed, every piece goes on it from the start.
+/// browser-like connection the playlist needed, every piece goes on it from the start. `secure`:
+/// what named the pieces (their playlist, their page) came over HTTPS.
 #[allow(clippy::too_many_arguments)]
 pub async fn download(
     pieces: Vec<Piece>,
     target: Target,
     headers: HeaderMap,
+    secure: bool,
     opts: mdm_engine::Options,
     limiter: Arc<Limiter>,
     cancel: CancellationToken,
@@ -1108,6 +1162,7 @@ pub async fn download(
         browser: Mutex::new(browser),
         opts: opts.clone(),
         headers,
+        secure: AtomicBool::new(secure),
         pieces: Mutex::new(pieces),
         generation: AtomicU64::new(0),
         next: AtomicUsize::new(0),
@@ -1133,6 +1188,7 @@ pub async fn download(
         retry_delay: opts.retry_delay,
         relist,
         relisted: Default::default(),
+        in_vain: Default::default(),
         whole_for_parts: AtomicBool::new(false),
     });
     let mut set = tokio::task::JoinSet::new();
@@ -1442,7 +1498,7 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 }
                 Err(PieceError::Dead(e)) => {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
-                    if !relist(&run, generation).await {
+                    if !relist(&run, i, generation).await {
                         return Err(PieceError::Dead(e));
                     }
                 }
@@ -1452,6 +1508,11 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                 // browser connects.
                 Err(PieceError::Forbidden(e)) => {
                     run.shared.note(format!("Piece {}: {e}", i + 1));
+                    // Asked on MDM's own connection before another piece's refusal moved them all
+                    // to the browser-like one: on that one now, whatever came meanwhile.
+                    if !on_browser && run.browser().is_some() {
+                        continue;
+                    }
                     let listed_again = forbidden_in.is_some_and(|g| generation > g);
                     forbidden_in.get_or_insert(generation);
                     // Refused before any piece came, not on the browser-like connection: a bot
@@ -1465,7 +1526,7 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                         }
                         return Err(PieceError::Refused(format!("piece {}: {e}", i + 1)));
                     }
-                    if relist(&run, generation).await {
+                    if relist(&run, i, generation).await {
                         continue;
                     }
                     if first {
@@ -1484,10 +1545,18 @@ async fn connection(run: Arc<Run>, c: usize) -> Result<(), PieceError> {
                     if !listed_again {
                         gone_in.get_or_insert(generation);
                         run.shared.note(format!("Piece {}: {e}", i + 1));
-                        if relist(&run, generation).await {
+                        // Pieces missing here and there don't cost a look-up each: five in vain
+                        // in a run.
+                        let in_vain = run.in_vain.lock().unwrap().len();
+                        if in_vain < 5 && relist(&run, i, generation).await {
                             continue;
                         }
                     }
+                    // Stopped while the list was asked for: not missing, the next run asks for it.
+                    if run.cancel.is_cancelled() {
+                        return Err(PieceError::Stopped);
+                    }
+                    run.in_vain.lock().unwrap().extend(gone_in);
                     let why = match listed_again {
                         true => "in the new list too",
                         false => "and no new list came",
@@ -1564,30 +1633,36 @@ fn numbers(pieces: &[usize]) -> String {
     n.join(", ")
 }
 
-/// The list asked of yt-dlp again after a refused piece of list `generation` (once for all
-/// connections; at most 5 times, and not within 10 s of one that didn't help). True when there
-/// is a newer list to try.
-async fn relist(run: &Run, generation: u64) -> bool {
+/// The list asked of yt-dlp again after piece `i` of list `generation` was refused (once for all
+/// connections; not once 5 new ones refused that piece too, and not within 10 s of one that
+/// didn't help). True when there is a newer list to try.
+async fn relist(run: &Run, i: usize, generation: u64) -> bool {
     let mut asked = run.relisted.lock().await;
+    // Whoever asked for the list: connections all refused end it after 5 lists, not 5 each.
+    let refused = asked.0.entry(i).or_default();
+    *refused += 1;
+    if *refused > 5 {
+        return false;
+    }
     if run.generation.load(Ordering::SeqCst) != generation {
         return true;
     }
-    if asked.0 >= 5
-        || asked
-            .1
-            .is_some_and(|t| t.elapsed() < Duration::from_secs(10))
+    if asked
+        .1
+        .is_some_and(|t| t.elapsed() < Duration::from_secs(10))
     {
         return false;
     }
-    asked.0 += 1;
     run.shared
         .note("Asking yt-dlp for the pieces' new addresses".into());
     let relist = run.relist.clone();
     let got = tokio::task::spawn_blocking(move || relist()).await;
     let n = run.pieces.lock().unwrap().len();
     match got {
-        Ok(Ok(new)) if new.len() == n => {
-            *run.pieces.lock().unwrap() = new;
+        Ok(Ok(new)) if new.pieces.len() == n => {
+            // Before its pieces can be asked for.
+            run.secure.fetch_or(new.secure, Ordering::SeqCst);
+            *run.pieces.lock().unwrap() = new.pieces;
             run.generation.fetch_add(1, Ordering::SeqCst);
             asked.1 = None;
             true
@@ -1596,7 +1671,7 @@ async fn relist(run: &Run, generation: u64) -> bool {
             asked.1 = Some(Instant::now());
             run.shared.note(format!(
                 "The new list has {} pieces instead of {n}",
-                new.len()
+                new.pieces.len()
             ));
             false
         }
@@ -1782,8 +1857,27 @@ impl Run {
 /// (#1778), a rule's header replaces the one of its name, a rule's User-Agent is the request's,
 /// and the headers MDM sets itself (a Range) are never a rule's. Asked for each address a
 /// request goes to, its redirects' too: a rule's headers are for the sites it names.
-pub(crate) fn site_headers(url: &Url) -> HeaderMap {
+fn site_headers(url: &Url) -> mdm_engine::ruleheaders::Ruled {
     crate::ruleheaders::headers_of(&crate::proc::site_settings(url))
+}
+
+/// [`site_headers`] for the requests of one stream. `secure`: its page or its playlist came over
+/// HTTPS (`RuleHeaders::new`).
+pub(crate) fn site_rules(secure: bool) -> mdm_engine::ruleheaders::RuleHeaders {
+    mdm_engine::ruleheaders::RuleHeaders::new(site_headers, secure)
+}
+
+/// Why `status` refused a request that went without a site rule's sign-in (`kept_back`): the
+/// rule has a box for it. Not when the answer (`headers`) says it is a bot check's. Told only
+/// once every other way is tried: the refusal may be an address that expired.
+pub(crate) fn refused_without(
+    kept_back: bool,
+    status: reqwest::StatusCode,
+    headers: &HeaderMap,
+) -> Option<String> {
+    let sign_in =
+        matches!(status.as_u16(), 401 | 403) && !mdm_engine::is_bot_check(status, headers);
+    (kept_back && sign_in).then(|| mdm_engine::Error::RuleKeptBack(status).to_string())
 }
 
 /// Most redirects a request follows, as the engine's do.
@@ -1818,24 +1912,22 @@ impl Direct {
 
     /// `GET url` with `headers` (the stream's own; its credentials stay on their site), and at
     /// each address the site rules' for it in place of those of their names, as they go on that
-    /// kind of connection (`mdm_engine::ruleheaders::for_connection`).
+    /// kind of connection (`mdm_engine::ruleheaders::for_connection`; `secure`: `url` was named
+    /// over HTTPS). Also whether the request that got the answer went without some of them.
     pub(crate) async fn get(
         &self,
         url: &Url,
         headers: &HeaderMap,
-    ) -> Result<reqwest::Response, String> {
+        mut secure: bool,
+    ) -> Result<(reqwest::Response, bool), String> {
         let (mut url, mut headers) = (url.clone(), headers.clone());
-        // An address on the way was HTTPS.
-        let mut secure = false;
         for _ in 0..=REDIRECTS {
             secure |= url.scheme() == "https";
+            let (ruled, kept_back) =
+                mdm_engine::ruleheaders::for_connection(site_headers(&url), &url, secure);
             let mut sent = headers.clone();
             // Each replaces the one of its name.
-            sent.extend(mdm_engine::ruleheaders::for_connection(
-                site_headers(&url),
-                &url,
-                secure,
-            ));
+            sent.extend(ruled);
             let resp = self
                 .client(&url)?
                 .get(url.clone())
@@ -1851,7 +1943,7 @@ impl Direct {
                 .filter(|to| matches!(to.scheme(), "http" | "https"));
             // An answer that leads nowhere is the answer.
             let Some(next) = next else {
-                return Ok(resp);
+                return Ok((resp, kept_back));
             };
             headers = mdm_engine::scoped_headers(&headers, &url, &next);
             url = next;
@@ -1863,7 +1955,9 @@ impl Direct {
 /// `url` (its part `range`) asked on the connection the pieces go on: MDM's own, or the
 /// browser-like one once a piece needed it. A refusal as a program's (`refuses_programs`) is
 /// asked again the way a browser connects (#1289). The answer as it came, whatever its status;
-/// a refusal of the browser-like connection too is `PieceError::Refused`.
+/// a refusal of the browser-like connection too is `PieceError::Refused`. A 401 or 403 to a
+/// request that went without a site rule's sign-in is the same refusal, its text naming the
+/// rule's box ([`refused_without`]).
 async fn ask(
     run: &Run,
     url: &Url,
@@ -1881,36 +1975,46 @@ async fn ask(
         None => {
             let sent = tokio::select! {
                 _ = run.cancel.cancelled() => return Err(PieceError::Stopped),
-                r = run.direct.get(url, &headers) => r,
+                r = run.direct.get(url, &headers, run.secure.load(Ordering::SeqCst)) => r,
             };
-            let resp = sent.map_err(PieceError::Again)?;
-            if !browserlike::refuses_programs(resp.status(), resp.headers()) {
-                return Ok(Answer::Http(resp));
-            }
-            match run.browser_for(url, what, resp.status().as_u16()) {
-                Some(b) => b,
-                None => return Ok(Answer::Http(resp)),
+            let (resp, kept_back) = sent.map_err(PieceError::Again)?;
+            let status = resp.status();
+            let browser = browserlike::refuses_programs(status, resp.headers())
+                .then(|| run.browser_for(url, what, status.as_u16()))
+                .flatten();
+            match (browser, refused_without(kept_back, status, resp.headers())) {
+                (Some(b), _) => b,
+                (None, Some(why)) => return Err(PieceError::Forbidden(format!("{what}: {why}"))),
+                (None, None) => return Ok(Answer::Http(resp)),
             }
         }
     };
+    let rules = site_rules(run.secure.load(Ordering::SeqCst));
     let answer = match browser
-        .get(url.clone(), headers, site_headers, &run.cancel)
+        .get(url.clone(), headers, rules.clone(), &run.cancel)
         .await
     {
         Ok(a) => a,
         Err(mdm_engine::Error::Cancelled) => return Err(PieceError::Stopped),
         Err(e) => return Err(PieceError::Again(format!("{what}: {e}"))),
     };
+    let kept_back = refused_without(rules.kept_back(), answer.status, &answer.headers);
     // Before any piece came, a 401 or 403 there too is the site refusing (#3370), not an
     // address that expired.
     let first = !run.came.load(Ordering::SeqCst) && matches!(answer.status.as_u16(), 401 | 403);
     if first || browserlike::refuses_programs(answer.status, &answer.headers) {
-        return Err(PieceError::Refused(format!(
-            "{what}: the site refused it ({}), the way a browser connects too",
-            answer.status.as_u16()
-        )));
+        return Err(PieceError::Refused(match kept_back {
+            Some(why) => format!("{what}: {why}"),
+            None => format!(
+                "{what}: the site refused it ({}), the way a browser connects too",
+                answer.status.as_u16()
+            ),
+        }));
     }
-    Ok(Answer::Browser(answer))
+    match kept_back {
+        Some(why) => Err(PieceError::Forbidden(format!("{what}: {why}"))),
+        None => Ok(Answer::Browser(answer)),
+    }
 }
 
 /// A PNG's signature, and its end: the IEND chunk, whose CRC is a fixed constant.
@@ -2451,6 +2555,7 @@ mod tests {
             pieces,
             Target::Files(paths.clone()),
             HeaderMap::new(),
+            false,
             opts,
             Arc::new(Limiter::new(None)),
             CancellationToken::new(),
@@ -2497,6 +2602,7 @@ mod tests {
             list,
             Target::Join(dir.path().join("v.ts"), "test".into()),
             HeaderMap::new(),
+            false,
             opts,
             Arc::new(Limiter::new(None)),
             CancellationToken::new(),
@@ -2716,7 +2822,13 @@ mod tests {
         connections: u32,
         relisted: Option<Vec<Piece>>,
     ) -> (Ended, Vec<String>, usize) {
-        pieces_with(list, dir, connections, relisted, HeaderMap::new())
+        pieces_with(
+            list,
+            dir,
+            connections,
+            relisted.map(|l| (l, false)),
+            HeaderMap::new(),
+        )
     }
 
     /// [`pieces_of`], each piece asked with `headers` (the stream's, as yt-dlp gave them).
@@ -2724,17 +2836,30 @@ mod tests {
         list: Vec<Piece>,
         dir: &Path,
         connections: u32,
-        relisted: Option<Vec<Piece>>,
+        relisted: Option<(Vec<Piece>, bool)>,
         headers: HeaderMap,
+    ) -> (Ended, Vec<String>, usize) {
+        let stop = CancellationToken::new();
+        pieces_listed(list, dir, connections, headers, stop, move |_| {
+            let (pieces, secure) = relisted.clone().ok_or_else(|| "listed once".to_owned())?;
+            Ok(NewList { pieces, secure })
+        })
+    }
+
+    /// [`pieces_with`], the `k`-th new list (from 1) being `relist(k)`.
+    fn pieces_listed(
+        list: Vec<Piece>,
+        dir: &Path,
+        connections: u32,
+        headers: HeaderMap,
+        stop: CancellationToken,
+        relist: impl Fn(usize) -> Result<NewList, String> + Send + Sync + 'static,
     ) -> (Ended, Vec<String>, usize) {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let asked = Arc::new(AtomicUsize::new(0));
         let relist: Relist = {
             let asked = asked.clone();
-            Arc::new(move || {
-                asked.fetch_add(1, Ordering::SeqCst);
-                relisted.clone().ok_or_else(|| "listed once".to_owned())
-            })
+            Arc::new(move || relist(asked.fetch_add(1, Ordering::SeqCst) + 1))
         };
         let shared = Arc::new(Shared::default());
         let opts = mdm_engine::Options {
@@ -2746,9 +2871,10 @@ mod tests {
             list,
             Target::Join(dir.join("v.ts"), "test".into()),
             headers,
+            false,
             opts,
             Arc::new(Limiter::new(None)),
-            CancellationToken::new(),
+            stop,
             shared.clone(),
             relist,
             None,
@@ -2794,6 +2920,45 @@ mod tests {
         assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
         let got = std::fs::read(dir.path().join("v.ts")).unwrap();
         assert!(got == whole, "{} bytes {notes:?}", got.len());
+    }
+
+    /// A list asked for again that came over HTTPS, where the first one didn't: its pieces are asked
+    /// for without the rule's sign-in, which the first list's got.
+    #[test]
+    fn a_new_list_over_https_keeps_a_rules_sign_in_from_its_http_pieces() {
+        use mdm_ipc::siterules::SiteRule;
+        let _rules = crate::proc::GLOBAL_PROXY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (expired, _) = lab_playlist(&lab, 4, "refuse=403");
+        let (fresh, whole) = lab_playlist(&lab, 4, "rate=4M");
+        let port = fresh[0].url.port().expect("the lab's port");
+        crate::proc::set_site_rules(&[SiteRule {
+            site: format!("127.0.0.1:{port}"),
+            headers: vec![("Cookie".into(), "rule=1".into())],
+            ..SiteRule::default()
+        }]);
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, _) = pieces_with(
+            expired,
+            dir.path(),
+            2,
+            Some((fresh, true)),
+            HeaderMap::new(),
+        );
+        crate::proc::set_site_rules(&[]);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(std::fs::read(dir.path().join("v.ts")).unwrap() == whole);
+        rt.block_on(lab.settled());
+        let log = lab.log();
+        let (old, new): (Vec<_>, Vec<_>) =
+            log.iter().partition(|e| e.outcome.starts_with("fault:"));
+        assert!(!old.is_empty() && old.iter().all(|e| e.cookie.is_some()));
+        assert!(new.len() >= 4 && new.iter().all(|e| e.cookie.is_none()));
     }
 
     /// #3285: a rule's User-Agent (its own, above a `User-Agent:` line among its headers) is
@@ -3546,6 +3711,7 @@ mod tests {
             list,
             Target::Join(path.clone(), "test".into()),
             HeaderMap::new(),
+            false,
             opts,
             Arc::new(Limiter::new(None)),
             CancellationToken::new(),
@@ -3613,6 +3779,132 @@ mod tests {
         assert!(lab.log().iter().all(|e| e.sec_fetch_mode.is_none()));
     }
 
+    /// `n` pieces, `connections` at a time: piece `i` of new list `k` (0: the first list) has the
+    /// lab's `fault(i, k)`. How it ended, its notes, whether the file has all the pieces that come
+    /// from some list, and how many new lists were asked for.
+    fn expiring_pieces(
+        n: u64,
+        connections: u32,
+        fault: impl Fn(usize, usize) -> Option<(&'static str, &'static str)> + Send + Sync + 'static,
+    ) -> (Ended, Vec<String>, bool, usize) {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (served, whole) = lab_playlist(&lab, n, "");
+        let never: Vec<usize> = (0..served.len())
+            .filter(|i| fault(*i, 30).is_some())
+            .collect();
+        let list = move |k| -> Vec<Piece> {
+            let mut list = served.clone();
+            for (i, piece) in list.iter_mut().enumerate() {
+                piece.url.query_pairs_mut().extend_pairs(fault(i, k));
+            }
+            list
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, relisted) = pieces_listed(
+            list(0),
+            dir.path(),
+            connections,
+            HeaderMap::new(),
+            CancellationToken::new(),
+            move |k| match k {
+                ..30 => Ok(NewList {
+                    pieces: list(k),
+                    secure: false,
+                }),
+                _ => Err("asked without end".into()),
+            },
+        );
+        let whole =
+            std::fs::read(dir.path().join("v.ts")).is_ok_and(|got| got == without(&whole, &never));
+        (ended, notes, whole, relisted)
+    }
+
+    /// #2731: a long video on a slow line, whose addresses expire more than five times: each new
+    /// list brings a piece, so the next one is asked for too.
+    #[test]
+    fn addresses_that_expire_again_and_again_are_listed_again() {
+        for status in ["403", "404"] {
+            let (ended, notes, whole, relisted) =
+                expiring_pieces(16, 1, move |i, k| (i > k).then_some(("refuse", status)));
+            assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+            assert!(whole, "{notes:?}");
+            assert_eq!(relisted, 15, "{notes:?}");
+        }
+    }
+
+    /// A piece refused in every list fails the stream after five new ones, however many brought
+    /// other pieces before; pieces missing here and there don't cost a look-up each.
+    #[test]
+    fn a_piece_that_never_comes_is_listed_again_five_times() {
+        // Piece 8, after six lists that brought a piece each.
+        let (ended, notes, _, relisted) =
+            expiring_pieces(16, 1, |i, k| (i > k || i == 7).then_some(("refuse", "403")));
+        assert!(
+            matches!(&ended, Ended::Failed(e) if e.contains("403")),
+            "{ended:?} {notes:?}"
+        );
+        assert_eq!(relisted, 6 + 5, "{notes:?}");
+
+        // Every second piece is gone for good.
+        let (ended, notes, whole, relisted) =
+            expiring_pieces(16, 1, |i, _| (i % 2 == 1).then_some(("refuse", "404")));
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(whole, "{notes:?}");
+        assert_eq!(relisted, 5, "{notes:?}");
+
+        // Five that hold no media asked for no list: the addresses that expire then get theirs.
+        let (ended, notes, whole, relisted) = expiring_pieces(16, 1, |i, k| match i {
+            2 | 4 | 6 | 8 | 10 => Some(("picture", "1")),
+            12.. if k == 0 => Some(("refuse", "404")),
+            _ => None,
+        });
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(whole, "{notes:?}");
+        assert_eq!(relisted, 1, "{notes:?}");
+
+        // Five gone for good, met at once in one list, are one list in vain, not five: the
+        // addresses that expire later still get theirs.
+        let (ended, notes, whole, _) = expiring_pieces(40, 16, |i, k| {
+            (matches!(i, 1 | 3 | 5 | 7 | 9) || (i >= 32 && k <= 1)).then_some(("refuse", "404"))
+        });
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(whole, "{notes:?}");
+    }
+
+    /// Stopped while a new list is asked for: the piece that expired isn't missing, and the
+    /// video that goes on later has it.
+    #[test]
+    fn a_stop_during_a_look_up_loses_no_piece() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let (list, whole) = lab_playlist(&lab, 4, "");
+        let mut expired = list.clone();
+        expired[2]
+            .url
+            .query_pairs_mut()
+            .append_pair("refuse", "404");
+        let dir = tempfile::tempdir().unwrap();
+        let stop = CancellationToken::new();
+        let stopped = stop.clone();
+        let (ended, notes, _) =
+            pieces_listed(expired, dir.path(), 1, HeaderMap::new(), stop, move |_| {
+                stopped.cancel();
+                Err("stopped".into())
+            });
+        assert!(matches!(ended, Ended::Stopped), "{ended:?} {notes:?}");
+        let (ended, notes, _) = pieces_of(list, dir.path(), 1, None);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(
+            std::fs::read(dir.path().join("v.ts")).unwrap() == whole,
+            "{notes:?}"
+        );
+    }
+
     /// #3370: the first pieces refused to MDM's own connection with a plain 403 (no Cloudflare
     /// header to tell a bot check by: the lab's `refuse_programs=403`), in a new list too or with
     /// no new list to be had, come the way a browser connects; refused that way too (`refuse`),
@@ -3673,6 +3965,74 @@ mod tests {
             other => panic!("{other:?} {notes:?}"),
         }
         assert_eq!(left(dir.path()), Vec::<String>::new(), "{notes:?}");
+    }
+
+    /// A piece refused to MDM's own connection whose answer comes only once another connection
+    /// went the way a browser connects and got pieces: it goes that way too, not taken for an
+    /// address that expired. The server answers it when piece 3 is asked for, so after piece 1
+    /// was saved.
+    #[test]
+    fn a_refusal_that_comes_late_goes_the_way_a_browser_connects_too() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        if !browserlike::AVAILABLE {
+            return;
+        }
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let listener = rt
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let piece = [0x47u8; 188 * 10];
+        let (second_asked, third_asked) = (CancellationToken::new(), CancellationToken::new());
+        rt.spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let (second_asked, third_asked) = (second_asked.clone(), third_asked.clone());
+                tokio::spawn(async move {
+                    let mut req = Vec::new();
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read_buf(&mut req).await {
+                            Ok(n) if n > 0 => {}
+                            _ => return,
+                        }
+                    }
+                    let req = String::from_utf8_lossy(&req).to_ascii_lowercase();
+                    let browser = req.contains("sec-fetch-mode:");
+                    if req.starts_with("get /s2.ts") {
+                        third_asked.cancel();
+                    }
+                    match (browser, req.starts_with("get /s1.ts")) {
+                        (false, true) => {
+                            second_asked.cancel();
+                            third_asked.cancelled().await;
+                        }
+                        (false, false) => second_asked.cancelled().await,
+                        _ => {}
+                    }
+                    let (status, body) = match browser {
+                        true => ("200 OK", &piece[..]),
+                        false => ("403 Forbidden", &[][..]),
+                    };
+                    let head = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: video/mp2t\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = s.write_all(head.as_bytes()).await;
+                    let _ = s.write_all(body).await;
+                    let _ = s.shutdown().await;
+                });
+            }
+        });
+        let list = (0..3)
+            .map(|i| Piece {
+                url: Url::parse(&format!("http://{addr}/s{i}.ts")).unwrap(),
+                range: None,
+                key: None,
+            })
+            .collect();
+        let dir = tempfile::tempdir().unwrap();
+        let (ended, notes, _) = pieces_of(list, dir.path(), 2, None);
+        assert!(matches!(ended, Ended::Done(_)), "{ended:?} {notes:?}");
+        assert!(std::fs::read(dir.path().join("v.ts")).unwrap() == piece.repeat(3));
     }
 
     /// `list`'s piece `i` (of [`lab_playlist`]) gone for good: the lab answers it with `status`.

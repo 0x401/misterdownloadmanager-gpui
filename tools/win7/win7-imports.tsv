@@ -129,6 +129,8 @@ kernel32.dll	EncodePointer	5.1	docs: learn.microsoft.com/previous-versions/bb432
 kernel32.dll	EnterCriticalSection	5.1	docs: sdk-api-src/content/synchapi/nf-synchapi-entercriticalsection.md (Windows XP [desktop apps | UWP apps])
 kernel32.dll	ExitProcess	5.1	docs: sdk-api-src/content/processthreadsapi/nf-processthreadsapi-exitprocess.md (Windows XP [desktop apps only])
 kernel32.dll	FindClose	5.1	docs: sdk-api-src/content/fileapi/nf-fileapi-findclose.md (Windows XP [desktop apps | UWP apps])
+kernel32.dll	FindCloseChangeNotification	5.1	docs: sdk-api-src/content/fileapi/nf-fileapi-findclosechangenotification.md (Windows XP [desktop apps only])
+kernel32.dll	FindFirstChangeNotificationW	5.1	docs: sdk-api-src/content/fileapi/nf-fileapi-findfirstchangenotificationw.md (Windows XP [desktop apps only])
 kernel32.dll	FindFirstFileExW	5.1	docs: sdk-api-src/content/fileapi/nf-fileapi-findfirstfileexa.md (Windows XP [desktop apps | UWP apps])
 kernel32.dll	FindNextFileW	5.1	docs: sdk-api-src/content/fileapi/nf-fileapi-findnextfilea.md (Windows XP [desktop apps | UWP apps])
 kernel32.dll	FlsAlloc	6.0	docs: sdk-api-src/content/fibersapi/nf-fibersapi-flsalloc.md (Windows Vista [desktop apps | UWP apps])

@@ -24,11 +24,13 @@ mod deferred_rename;
 mod deleter;
 mod derive;
 mod dialogs;
+mod direction;
 mod diskwatch;
 mod dropread;
 mod droptarget;
 mod edition;
 mod errors;
+mod excludednames;
 mod extension;
 mod extractq;
 mod fileclip;
@@ -49,6 +51,7 @@ mod hold;
 mod hotkey;
 mod i18n;
 mod icons;
+mod infohash;
 mod interrupted;
 mod langpick;
 mod launch;
@@ -115,12 +118,14 @@ mod startcheck;
 mod stats;
 mod statswin;
 mod store;
+mod swarm;
 mod sysprogress;
 // Off-screen test copies: pointer steps played into the main window (#2692's checks).
 mod testpointer;
 mod theme;
 mod themefile;
 mod themeicons;
+mod toolbar;
 mod torrent_ownership;
 mod torrent_rename;
 mod torrentdlg;
@@ -158,6 +163,7 @@ mod videodlg;
 mod videolookup;
 mod videoplace;
 mod wake;
+mod watchdlg;
 mod webmark;
 mod whereis;
 #[cfg(windows)]
@@ -792,6 +798,7 @@ fn app() -> eframe::Result {
     // Its language and Options' subtitles: the menu's answers about found videos are given
     // from now on (before, they are `pending`, and the browser asks again).
     i18n::set_lang(loaded.settings.language.as_deref());
+    direction::set(loaded.settings.layout_direction);
     menu.lock().set_sub_pref(&loaded.settings.video_subs);
     // View → Interface size (#262), or MDM_ZOOM=2 (everything drawn twice as large: sharp 2×
     // screenshots, the windows' sizing at high display scaling). The window is made before the

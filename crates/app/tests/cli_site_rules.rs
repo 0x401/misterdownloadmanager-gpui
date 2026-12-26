@@ -116,12 +116,16 @@ async fn a_link_that_leads_to_the_rules_site() {
     all_carried(&other, [false; 5]);
 }
 
-/// What the command line gives comes before the rule's.
+/// What the command line gives comes before the rule's. A page named with `-r` that is secure
+/// keeps the rule's Cookie and Authorization from the unprotected address it leads to, as in the
+/// app; one that isn't doesn't (#2740).
 #[tokio::test(flavor = "multi_thread")]
 async fn the_command_lines_own_come_first() {
-    let ruled = lab().await;
-    let data = data_with_rule(&ruled);
-    let own = ["--user-agent", "Mine/1", "-r", "https://mine.test/"];
-    ok(&get(ruled.url("/gen/1M/f.bin?seed=7"), data.path(), &own).await);
-    all_carried(&ruled, [false, true, false, true, true]);
+    for (page, sign_in) in [("http://mine.test/", true), ("https://mine.test/", false)] {
+        let ruled = lab().await;
+        let data = data_with_rule(&ruled);
+        let own = ["--user-agent", "Mine/1", "-r", page];
+        ok(&get(ruled.url("/gen/1M/f.bin?seed=7"), data.path(), &own).await);
+        all_carried(&ruled, [false, true, false, sign_in, sign_in]);
+    }
 }

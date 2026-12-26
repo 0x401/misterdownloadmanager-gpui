@@ -632,7 +632,7 @@ fn failed(name: &str, e: &Error) -> String {
         // i18n: in a download's log: {name} is the archive's file name, {why} the reason
         crate::i18n::t("Couldn't extract {name}: {why}"),
         &[
-            ("name", &crate::i18n::isolate(name)),
+            ("name", &crate::i18n::file_name(name)),
             ("why", &reason(name, e)),
         ],
     )
@@ -703,6 +703,9 @@ pub(crate) fn reason(name: &str, e: &Error) -> String {
         Error::Unsupported => crate::i18n::t("it is not an archive MDM extracts").to_owned(),
         // i18n: why an archive wasn't extracted (after "Couldn't extract {name}: ")
         Error::Cancelled => crate::i18n::t("it was stopped").to_owned(),
+        // 7-Zip couldn't open the archive, another program having it: the system's own words, no
+        // error of the disk (#3448).
+        Error::Io(e) if e.kind() == std::io::ErrorKind::Other => e.to_string(),
         Error::Io(e) => crate::errors::describe(&mdm_engine::Error::Io(Arc::new(
             std::io::Error::new(e.kind(), e.to_string()),
         ))),
@@ -811,7 +814,7 @@ impl ToolDialog {
                     crate::i18n::t(
                         "{name} is a 7z or RAR archive. MDM extracts those with 7-Zip, which isn't installed.",
                     ),
-                    &[("name", &crate::i18n::isolate(&self.name))],
+                    &[("name", &crate::i18n::file_name(&self.name))],
                 );
                 winui::paragraph(
                     &p,
@@ -935,7 +938,7 @@ impl PasswordDialog {
                         // i18n: in Archive password: {name} is the archive's file name
                         crate::i18n::t("{name} is protected by a password:")
                     },
-                    &[("name", &crate::i18n::isolate(&name))],
+                    &[("name", &crate::i18n::file_name(&name))],
                 );
                 winui::fit(
                     ui,
@@ -1038,7 +1041,7 @@ impl ToolDialog {
             crate::i18n::t(
                 "{name} is a 7z or RAR archive. MDM extracts those with 7-Zip, which isn't installed.",
             ),
-            &[("name", &crate::i18n::isolate(&self.name))],
+            &[("name", &crate::i18n::file_name(&self.name))],
         );
         // (cfg: a desktop's MDM_PHONE preview keeps Get 7-Zip, which opens its site.)
         let desktop = !cfg!(target_os = "android");
@@ -1095,7 +1098,7 @@ impl PasswordDialog {
             } else {
                 crate::i18n::t("{name} is protected by a password:")
             },
-            &[("name", &crate::i18n::isolate(&name))],
+            &[("name", &crate::i18n::file_name(&name))],
         );
         let ink = if self.wrong { t.error } else { t.on_surface };
         let has = !self.password.is_empty();

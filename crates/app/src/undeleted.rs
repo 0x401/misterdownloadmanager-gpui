@@ -84,6 +84,12 @@ pub struct Doom {
     pub there: bool,
 }
 
+/// Where `path` is among a download's files: itself, or for a piece of a video's stream the
+/// folder its pieces wait in.
+fn at(path: &Path) -> &Path {
+    mdm_tools::pieces::folder_of(path).unwrap_or(path)
+}
+
 /// What is at a recorded file's path at a later start.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Now {
@@ -118,7 +124,8 @@ impl Doom {
             Ok(now) if now.is_some() && now == self.seen => Now::Same,
             Ok(_) => Now::Other,
             Err(e) if e.kind() != io::ErrorKind::NotFound => Now::Away,
-            Err(_) if self.path.parent().is_some_and(docs::is_dir) => Now::Gone,
+            // A video's piece went with its folder.
+            Err(_) if at(&self.path).parent().is_some_and(docs::is_dir) => Now::Gone,
             Err(_) => Now::Away,
         }
     }
@@ -177,9 +184,9 @@ impl Entry {
         let (Some(dir), Some(stem)) = (self.place.parent(), self.place.file_stem()) else {
             return false;
         };
-        let (there, name) = (f.path.parent(), f.path.file_name());
+        let (there, name) = (at(&f.path).parent(), at(&f.path).file_name());
         there.is_some_and(|d| low(d.as_os_str()) == low(dir.as_os_str()))
-            && low(f.path.as_os_str()) != low(self.place.as_os_str())
+            && low(at(&f.path).as_os_str()) != low(self.place.as_os_str())
             && name
                 .and_then(|n| low(n).strip_prefix(&low(stem)).map(str::to_owned))
                 .is_some_and(|rest| rest.starts_with('.') || rest.starts_with(" - "))

@@ -93,8 +93,9 @@ remembers it, and the shield is struck out there). To turn blocking off everywhe
 browser's **Settings** and switch off **Block ads and trackers**.
 
 MDM blocks with the EasyList and EasyPrivacy lists (easylist.to), downloaded the first time the
-browser opens and brought up to date every four days; **Update block lists** in Settings does it
-now. The blocker is Brave's adblock-rust. It also hides the empty boxes ads leave in a page.
+browser opens and brought up to date every four days, while blocking is on; **Update block lists**
+in Settings does it now. The blocker is Brave's adblock-rust. It also hides the empty boxes ads
+leave in a page.
 
 ## If pages stay black
 

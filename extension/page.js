@@ -277,17 +277,19 @@
     });
   };
 
+  // The link a person's click (or press) is on, else null. Found on the event's path: for a link
+  // inside a web component (an open shadow root), `target` here is the component around it.
+  const anchorOf = (e) => (e.isTrusted && e.composedPath().find((n) => n instanceof Element && n.matches("a[href]"))) || null;
+
   // The web link a person's click (or press) is on, else null.
   const linkOf = (e) => {
-    if (!e.isTrusted || !(e.target instanceof Element)) return null;
-    const a = e.target.closest("a[href]");
+    const a = anchorOf(e);
     return a && /^https?:/i.test(a.href) ? a : null;
   };
 
   // A magnet link a person's click is on, else null.
   const magnetOf = (e) => {
-    if (!e.isTrusted || !(e.target instanceof Element)) return null;
-    const a = e.target.closest("a[href]");
+    const a = anchorOf(e);
     return a && /^magnet:\?/i.test(a.href) ? a : null;
   };
 

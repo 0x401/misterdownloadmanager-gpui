@@ -202,6 +202,19 @@ tap_view() {
   adb shell input tap $at
 }
 
+# Whether the display is `$1` now, as "1080x2400" (turned: "2400x1080"): the window manager's own
+# `cur=`, not the setting that asks for it.
+screen_is() { [[ "$(adb shell dumpsys window displays | tr -d '\r')" == *" cur=$1 "* ]]; }
+
+# Turns the display (`$1`: 0 upright, 1 on its side) and waits until it is `$2` (see `screen_is`).
+# Android turns it a moment after the setting. When the display's size changed in that moment, the
+# turn back was lost once and every later tap missed its button (CI run 51808355526, Android 14):
+# so nothing else of the display is changed before this says it turned.
+turn_screen() {
+  adb shell settings put system user_rotation "$1"
+  wait_for 20 screen_is "$2" || fail "the screen didn't turn: $2 was asked for ($(adb shell dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'))"
+}
+
 # The main button of a sheet of MDM's own (the last one across its foot): three quarters across
 # the screen, 76 dp above its end. That is inside the button (48 dp tall, 16 dp from the foot)
 # over the thin navigation bar (24 dp) and over the three buttons' (48 dp) alike.

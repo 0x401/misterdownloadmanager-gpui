@@ -27,6 +27,7 @@ use librqbit::{
 
 pub mod authorized_storage;
 pub mod blocklist;
+mod lookup_log;
 mod names;
 pub mod public_trackers;
 pub mod rename_plugin;
@@ -186,6 +187,14 @@ pub fn magnet_link(torrent: &[u8]) -> Option<String> {
         link.push_str(&format!("&tr={}", enc(&t)));
     }
     Some(link)
+}
+
+/// A .torrent's info hash (as [`Meta::info_hash`] has it) without starting a session, or why MDM
+/// can't add it: a file still being written is `NotATorrent` until it is whole.
+pub fn info_hash_of(torrent: &[u8]) -> Result<String, TorrentError> {
+    check_bytes(torrent)?;
+    let meta = librqbit::torrent_from_bytes(torrent).map_err(|_| TorrentError::NotATorrent)?;
+    Ok(meta.info_hash.as_string())
 }
 
 /// Read the safe file list from a saved torrent without starting a session.
@@ -579,6 +588,9 @@ pub struct Stats {
     /// Per file, bytes there (same order as `Meta::files`).
     pub file_done: Vec<u64>,
     pub peers_live: usize,
+    /// Those of them with the whole torrent (seeds), connected now; the rest are still
+    /// downloading it (#2738).
+    pub seeds_live: usize,
     pub peers_seen: usize,
     /// Other peers with the whole torrent (seeds) as far as MDM knows (#2746): the larger of
     /// the seeds its trackers count (the middle of their recent counts, less this computer
@@ -598,6 +610,8 @@ pub struct Peer {
     pub kind: Option<String>,
     /// The connection is encrypted (#2654).
     pub encrypted: bool,
+    /// It connected to this computer (#2738); not said of an address MDM connected to as well.
+    pub incoming: bool,
 }
 
 /// A torrent's web seed (#2155) and how it is doing.
@@ -871,12 +885,38 @@ pub struct LookupStatus {
     pub connected: usize,
     /// Peers given up on.
     pub failed: usize,
+    /// Trackers that answered at least once, and those that only failed so far: the others
+    /// haven't answered yet.
+    pub trackers_answered: usize,
+    pub trackers_failed: usize,
+    /// Peers whose turn to be asked came.
+    pub tried: usize,
+    /// Peers that failed, asked once more after the network changed.
+    pub asked_again: usize,
+    /// Peers tried and connected over each transport; through a proxy, only `proxy`.
+    pub tcp: Tries,
+    pub utp: Tries,
+    pub proxy: Tries,
+    /// `failed` by reason, as `librqbit::PeerFailure::ALL` lists them.
+    pub failures: [usize; librqbit::PeerFailure::ALL.len()],
+}
+
+/// Peers tried and connected over one transport ([`LookupStatus`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tries {
+    pub tried: usize,
+    pub connected: usize,
 }
 
 impl Lookup {
     pub fn status(&self) -> LookupStatus {
         let e = &self.engine;
         let n = |c: &AtomicUsize| c.load(Ordering::Relaxed);
+        let over = |c: &librqbit::TransportCounts| Tries {
+            tried: n(&c.tried),
+            connected: n(&c.connected),
+        };
+        let (trackers_answered, trackers_failed) = e.trackers();
         LookupStatus {
             trackers: n(&self.trackers),
             dht: self.dht_on.load(Ordering::Relaxed),
@@ -890,6 +930,14 @@ impl Lookup {
             peers: n(&e.peers),
             connected: n(&e.connected),
             failed: n(&e.failed),
+            trackers_answered,
+            trackers_failed,
+            tried: n(&e.tried),
+            asked_again: n(&e.asked_again),
+            tcp: over(&e.tcp),
+            utp: over(&e.utp),
+            proxy: over(&e.proxy),
+            failures: librqbit::PeerFailure::ALL.map(|why| e.failed_for(why)),
         }
     }
 }
@@ -965,6 +1013,7 @@ impl Before {
             down_speed: 0.0,
             up_speed: 0.0,
             peers_live: 0,
+            seeds_live: 0,
             ..self.stats.clone()
         }
     }
@@ -1535,13 +1584,16 @@ impl Torrents {
     }
 
     /// The file list, without downloading. A magnet asks the swarm, for at most `wait`; how
-    /// that goes counts in `lookup`, if given.
+    /// that goes counts in `lookup`, if given, and is written in the log (`lookup_log`).
     pub async fn metadata(
         &self,
         src: &Source,
         wait: Duration,
         lookup: Option<&Lookup>,
     ) -> Result<Meta, TorrentError> {
+        // Every magnet's lookup is counted, for the log, also when nobody shows the wait.
+        let uncounted = Lookup::default();
+        let lookup = lookup.or(matches!(src, Source::Magnet(_)).then_some(&uncounted));
         // The peers a magnet names (`x.pe`, #2738), held to the rule of the peers others name.
         let mut named: Vec<SocketAddr> = match src {
             Source::Magnet(m) => trackers::magnet_peers(m, |a| self.may_ask(a)),
@@ -1574,23 +1626,27 @@ impl Torrents {
                 let _ = l.dht.set(d.clone());
             }
         }
+        // After what may fail before anyone is asked: a lookup that starts has an end to tell.
+        let log = lookup
+            .filter(|_| matches!(src, Source::Magnet(_)))
+            .map(lookup_log::LookupLog::start);
         let opts = AddTorrentOptions {
             list_only: true,
             metadata_progress: lookup.map(|l| l.engine.clone()),
             initial_peers: (!named.is_empty()).then(|| named.clone()),
             ..Default::default()
         };
-        let res = tokio::time::timeout(wait, self.session.add_torrent(add, Some(opts)))
-            .await
-            .map_err(|_| TorrentError::MetadataTimeout)?
-            .map_err(|e| {
-                let text = format!("{e:#}");
-                if text.contains("decoding torrent") || text.contains("valid magnet") {
-                    TorrentError::NotATorrent
-                } else {
-                    engine(text)
-                }
-            })?;
+        let asked = self
+            .ask_swarm(add, opts, wait, log, lookup_log::EVERY)
+            .await;
+        let res = asked.ok_or(TorrentError::MetadataTimeout)?.map_err(|e| {
+            let text = format!("{e:#}");
+            if text.contains("decoding torrent") || text.contains("valid magnet") {
+                TorrentError::NotATorrent
+            } else {
+                engine(text)
+            }
+        })?;
         let AddTorrentResponse::ListOnly(r) = res else {
             return Err(engine("the torrent was started instead of listed"));
         };
@@ -1625,6 +1681,29 @@ impl Torrents {
             torrent: r.torrent_bytes.to_vec(),
             peers,
         })
+    }
+
+    /// librqbit's look at a torrent, for at most `wait` (None: it took longer); a magnet's
+    /// writes how it goes in `log`, a line `every` so often and one at its end.
+    async fn ask_swarm(
+        &self,
+        add: AddTorrent<'_>,
+        opts: AddTorrentOptions,
+        wait: Duration,
+        log: Option<lookup_log::LookupLog<'_>>,
+        every: Duration,
+    ) -> Option<anyhow::Result<AddTorrentResponse>> {
+        let asked = tokio::time::timeout(wait, self.session.add_torrent(add, Some(opts)));
+        let Some(log) = log else {
+            return asked.await.ok();
+        };
+        let asked = log.watch(asked, every).await.ok();
+        log.end(match &asked {
+            Some(Ok(_)) => lookup_log::End::Found,
+            Some(Err(_)) => lookup_log::End::Failed,
+            None => lookup_log::End::TimedOut,
+        });
+        asked
     }
 
     /// Start (or keep) a torrent: `files` are indexes into `Meta::files` (None: all), each saved
@@ -2486,6 +2565,7 @@ fn stats_of(h: &librqbit::ManagedTorrent, hash: &str, checks: &Checks) -> Stats 
         up_speed: live.map_or(0.0, |l| mib(l.upload_speed.mbps)),
         file_done: s.file_progress.clone(),
         peers_live: live.map_or(0, |l| l.snapshot.peer_stats.live as usize),
+        seeds_live: live.map_or(0, |l| l.snapshot.peer_stats.live_seeders as usize),
         peers_seen: live.map_or(0, |l| l.snapshot.peer_stats.seen as usize),
         other_seeds: other_seeds(
             h.tracker_swarm().and_then(|t| t.seeders),
@@ -2533,6 +2613,9 @@ fn peers_of(api: &Api, i: TorrentIdOrHash) -> Vec<Peer> {
             uploaded: p.counters.uploaded_bytes,
             kind: p.conn_kind.map(|k| format!("{k:?}").to_lowercase()),
             encrypted: p.encrypted,
+            // Its connections in this run, not only the one open now: an address both sides
+            // called could be either, so nothing is said of it.
+            incoming: p.counters.incoming_connections > 0 && p.counters.connections == 0,
         })
         .collect();
     out.sort_by(|a, b| b.fetched.cmp(&a.fetched).then(a.addr.cmp(&b.addr)));
@@ -7670,6 +7753,63 @@ mod tests {
             !kinds.is_empty() && kinds.iter().all(|k| k.as_deref() == Some("utp")),
             "{kinds:?}"
         );
+        leecher.stop().await;
+        seeder.stop().await;
+    }
+
+    /// #2738: the peers connected are told apart: to the one downloading, the other has the
+    /// whole torrent (a seed) and was called by it; to the one sharing, the other is no seed
+    /// and called in.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn connected_seeds_are_told_from_the_other_peers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("seed").join("apart");
+        std::fs::create_dir_all(&src).unwrap();
+        let data: Vec<u8> = (0..1_048_576u32).map(|i| (i % 239) as u8).collect();
+        std::fs::write(src.join("data.bin"), &data).unwrap();
+        let torrent = make_torrent(&src).await;
+        let seeder = Torrents::start(Config {
+            utp: false,
+            ..offline(&tmp.path().join("s1"))
+        })
+        .await
+        .unwrap();
+        let hash = seeder
+            .add(&torrent, &src, None, Vec::new(), false)
+            .await
+            .unwrap();
+        wait_for(&seeder, &hash, "checked", 20, |s| {
+            s.phase == Phase::Finished
+        })
+        .await;
+        // 1 MiB at 64 KiB/s: the download lasts while both sides are read.
+        seeder.set_upload_limit(Some(64 * 1024));
+        let addr = seeder.listen_addr().expect("seeder listens");
+        // It doesn't listen: only it can have called the other.
+        let leecher = Torrents::start(Config {
+            listen: false,
+            utp: false,
+            ..offline(&tmp.path().join("s2"))
+        })
+        .await
+        .unwrap();
+        let h = leecher
+            .add(&torrent, &tmp.path().join("got"), None, vec![addr], false)
+            .await
+            .unwrap();
+        wait_for(&leecher, &h, "connected to the seed", 30, |s| {
+            s.phase == Phase::Downloading && s.peers_live == 1 && s.seeds_live == 1
+        })
+        .await;
+        wait_for(&seeder, &hash, "connected to the other", 30, |s| {
+            s.peers_live == 1 && s.seeds_live == 0
+        })
+        .await;
+        let (of_leecher, of_seeder) = (leecher.peers(&h), seeder.peers(&hash));
+        assert_eq!(of_leecher.len(), 1, "{of_leecher:?}");
+        assert!(!of_leecher[0].incoming, "{of_leecher:?}");
+        assert_eq!(of_seeder.len(), 1, "{of_seeder:?}");
+        assert!(of_seeder[0].incoming, "{of_seeder:?}");
         leecher.stop().await;
         seeder.stop().await;
     }

@@ -188,7 +188,7 @@ pub fn move_unfinished(old: &Path, new: &Path, had_data: bool, disk: &Disk) -> R
             crate::i18n::t("{file} is already there"),
             &[(
                 "file",
-                &crate::i18n::isolate(&there.file_name().unwrap_or_default().to_string_lossy()),
+                &crate::i18n::file_name(&there.file_name().unwrap_or_default().to_string_lossy()),
             )],
         ));
     }

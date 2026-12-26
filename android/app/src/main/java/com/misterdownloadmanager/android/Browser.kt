@@ -173,7 +173,11 @@ object Browser {
 
     fun set(key: String, value: String) {
         when (key) {
-            "adblock" -> prefs.edit().putBoolean("adblock", value == "1" || value == "true").apply()
+            "adblock" -> {
+                prefs.edit().putBoolean("adblock", value == "1" || value == "true").apply()
+                // Turned on: its lists now, loaded or downloaded (never while it is off).
+                Lists.start()
+            }
             "search" -> if (engines.any { it.id == value }) prefs.edit().putString("search", value).apply()
             "home" -> {
                 val v = value.trim()
@@ -451,24 +455,23 @@ object Browser {
         private lateinit var dir: File
 
         /**
-         * Where the lists are, as Settings → Browser and the shield say it: `ready` (loaded),
-         * `updating`, `failed` (none ever loaded and the last try failed: retried by itself) or
-         * `none` (not downloaded yet).
+         * Where the lists are, as the settings say it ([BlockListsState]): `ready` (on the phone,
+         * loaded or not), `updating`, `failed` (none here and the last try failed: retried by
+         * itself) or `none` (not downloaded yet).
          */
         val status: String
-            get() = when {
-                ready -> "ready"
-                updating -> "updating"
-                failed -> "failed"
-                else -> "none"
-            }
+            get() = BlockListsState.of(ready, updating, failed, prefs.getLong("listsUpdated", 0))
 
-        /** The blocker loaded, and its lists brought up to date if due: when the browser opens. */
+        /**
+         * The blocker loaded, and its lists brought up to date if due: when the browser opens, or
+         * blocking is turned on. Nothing while it is off.
+         */
         fun start() = run(force = false)
 
         fun update(force: Boolean) = run(force)
 
         private fun run(force: Boolean) {
+            if (!BlockListsState.wanted(adBlock, force)) return
             if (!::dir.isInitialized) dir = File(app.filesDir, "adblock").apply { mkdirs() }
             if (!busy.compareAndSet(false, true)) return
             Thread({

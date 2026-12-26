@@ -54,7 +54,7 @@ themed! {
 /// downloading time) and "Average speed" (#2433: what came in over that time) are the last slots:
 /// a saved layout is indexed by slot, so a new column must not take a slot an older build already
 /// meant something else by.
-pub const COLS: usize = 17;
+pub const COLS: usize = 18;
 pub const TITLES: [&str; COLS] = [
     "File Name",
     // i18n: column title: one letter for Queue (the column is narrow)
@@ -86,6 +86,8 @@ pub const TITLES: [&str; COLS] = [
     "Average speed",
     // i18n: column title: the short form of the word Number (never the negative No): it counts the rows shown, 1, 2, 3...; use your language's usual short form (German: Nr., Russian: №)
     "No.",
+    // i18n: column title: how many other computers have the whole torrent and share it (seeds)
+    "Seeds",
 ];
 /// The "Status" column's data slot.
 pub const STATUS: usize = 3;
@@ -132,7 +134,8 @@ pub fn finishing_texts(code: &str, full: &str) -> Vec<String> {
 }
 /// The "Added" column's data slot.
 pub const ADDED: usize = 8;
-/// The "Source" column's data slot: its cell is "Web" or "Torrent", painted as a chip.
+/// The "Source" column's data slot: its cell is "Web", "Torrent" or "Magnet" (a torrent
+/// added from a magnet link), painted as a chip.
 pub const SOURCE: usize = 9;
 /// The "Peers" column's data slot (a torrent's connected peers; blank for anything else).
 pub const PEERS: usize = 10;
@@ -154,6 +157,9 @@ pub const AVG_SPEED: usize = 15;
 /// belongs to the place, not to the download, so it can't be sorted or filtered by. Hidden by
 /// default, before every other column.
 pub const NUMBER: usize = 16;
+/// The "Seeds" column's data slot (#2738): how many others have the whole torrent, as its window's
+/// General tab says ([`crate::swarm::seeds_text`]). Hidden by default, before Peers.
+pub const SEEDS: usize = 17;
 
 /// IDM's default column widths (and ours for Added, room for a 12-hour clock's
 /// `Oct 28 9:05:01 AM 2026`, Source, Peers, Share ratio and Upload speed). Status is wider than
@@ -166,20 +172,20 @@ pub const NUMBER: usize = 16;
 /// to "Average spe…" on Linux).
 pub const DEFAULT_WIDTHS: [f32; COLS] = [
     150.0, 20.0, 75.0, 148.0, 75.0, 95.0, 65.0, 200.0, 145.0, 62.0, 64.0, 92.0, 100.0, 220.0,
-    150.0, 125.0, 52.0,
+    150.0, 125.0, 52.0, 64.0,
 ];
 /// Default display order: No. and Source first, then IDM's (Download duration and Average speed after
 /// Time left), a
-/// torrent's three columns after its rate, and Added after Last Try Date.
+/// torrent's four columns after its rate, and Added after Last Try Date.
 const DEFAULT_ORDER: [usize; COLS] = [
-    NUMBER, SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6, ADDED, 7,
-    SAVE_TO,
+    NUMBER, SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, SEEDS, PEERS, RATIO, 6, ADDED,
+    7, SAVE_TO,
 ];
 /// Default visibility by data slot: every column shown except Download duration (#2116),
-/// Average speed (#2433) and No.
+/// Average speed (#2433), No. and Seeds.
 const DEFAULT_VISIBLE: [bool; COLS] = [
     true, true, true, true, true, true, true, true, true, true, true, true, true, true, false,
-    false, false,
+    false, false, false,
 ];
 
 use crate::columns::MIN_WIDTH;
@@ -209,8 +215,8 @@ pub enum Filter {
 /// The values a column filters by, for columns that have a few (None: a text search).
 pub fn filter_values(col: usize) -> Option<&'static [&'static str]> {
     match col {
-        // i18n: where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
-        SOURCE => Some(&["Web", "Torrent"]),
+        // i18n: where a download comes from: Web (web or FTP server), Torrent (BitTorrent) or Magnet (a torrent added from a magnet link)
+        SOURCE => Some(&["Web", "Torrent", "Magnet"]),
         1 => Some(&["In a queue", "Not in a queue"]),
         // i18n: a download's status (state it is in, not a command)
         3 => Some(&["Downloading", "Stopped", "Waiting", "Complete", "Error"]),
@@ -359,9 +365,12 @@ pub struct Layout {
     /// would go back to their first order there. `None` in a layout saved before it existed.
     #[serde(default)]
     pub number: Option<NumberColumn>,
+    /// Seeds', kept beside the lists for the same reason (#2738).
+    #[serde(default)]
+    pub seeds: Option<NumberColumn>,
 }
 
-/// No. in a saved [`Layout`].
+/// No. (or Seeds) in a saved [`Layout`].
 #[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NumberColumn {
     /// Its place among all the columns, hidden ones too.
@@ -411,24 +420,21 @@ impl ListState {
     }
 
     pub fn layout(&self) -> Layout {
-        // The last slot, so the lists without it are the slots before it.
-        const { assert!(NUMBER == COLS - 1) };
+        // The last two slots, so the lists without them are the slots before them.
+        const { assert!(NUMBER == COLS - 2 && SEEDS == COLS - 1) };
+        let beside = |col: usize| NumberColumn {
+            at: self.order.iter().position(|c| *c == col).unwrap_or(0),
+            width: self.widths[col],
+            visible: self.visible[col],
+        };
         Layout {
-            order: self
-                .order
-                .iter()
-                .copied()
-                .filter(|c| *c != NUMBER)
-                .collect(),
+            order: self.order.iter().copied().filter(|c| *c < NUMBER).collect(),
             widths: self.widths[..NUMBER].to_vec(),
             visible: self.visible[..NUMBER].to_vec(),
             sort: self.sort,
             status_fits: Some(self.status_fits),
-            number: Some(NumberColumn {
-                at: self.order.iter().position(|c| *c == NUMBER).unwrap_or(0),
-                width: self.widths[NUMBER],
-                visible: self.visible[NUMBER],
-            }),
+            number: Some(beside(NUMBER)),
+            seeds: Some(beside(SEEDS)),
         }
     }
 
@@ -504,8 +510,19 @@ impl ListState {
             width: DEFAULT_WIDTHS[NUMBER],
             visible: DEFAULT_VISIBLE[NUMBER],
         });
-        if !l.order.contains(&NUMBER) {
-            l.order.insert(number.at.min(l.order.len()), NUMBER);
+        // Seeds (#2738) where it was saved too; just before Peers and hidden before that. Each
+        // place counts all the columns, so the one further left goes in first.
+        let mut beside = vec![(number.at, NUMBER)];
+        beside.extend(l.seeds.map(|s| (s.at, SEEDS)));
+        beside.sort_unstable();
+        for (at, col) in beside {
+            if !l.order.contains(&col) {
+                l.order.insert(at.min(l.order.len()), col);
+            }
+        }
+        if !l.order.contains(&SEEDS) {
+            let at = l.order.iter().position(|c| *c == PEERS);
+            l.order.insert(at.unwrap_or(l.order.len()), SEEDS);
         }
         let mut seen = l.order.clone();
         seen.sort_unstable();
@@ -519,6 +536,10 @@ impl ListState {
         }
         self.widths[NUMBER] = number.width.max(MIN_WIDTH);
         self.visible[NUMBER] = number.visible;
+        if let Some(s) = l.seeds {
+            self.widths[SEEDS] = s.width.max(MIN_WIDTH);
+            self.visible[SEEDS] = s.visible;
+        }
         // Status at IDM's 65 px, as every list was saved before it widened (#736), was never
         // made wider or narrower: the new default, fitted to the font when the list is drawn. A
         // width someone chose stays.
@@ -1004,11 +1025,11 @@ pub fn show(
             // At the cell's right edge, vertically centred in the header.
             let cx = x1 - 9.0;
             let mid = ct + (header_h() / 2.0).floor() - 2.0;
-            for i in 0..4 {
-                let y = mid + if asc { i as f32 } else { 3.0 - i as f32 };
-                let half = i as f32;
-                fill(&p, cx - half, y, cx + half, y, SORT_ARROW());
-            }
+            let head = screen(Rect::from_min_size(
+                pos2(cx - 3.0, mid),
+                egui::vec2(7.0, 4.0),
+            ));
+            winui::arrow_head(&p, head.min, !asc, SORT_ARROW());
         } else if let Some(t) = tint {
             fill(&p, *x0, ct, x1 - 1.0, ct + header_h() - 1.0, t);
         }
@@ -1310,7 +1331,7 @@ pub fn show(
                         } else {
                             TEXT()
                         };
-                        crate::chrome::paint_image(
+                        winui::paint_icon(
                             ui,
                             &clip,
                             crate::icons::private_mark(ink),
@@ -1730,9 +1751,11 @@ fn widen_cjk_headers(
 
 fn cell_text(col: usize, s: &str) -> String {
     match col {
-        0 | 7 => crate::i18n::isolate(s),
+        // The name's extension after it as the window reads (#2685).
+        0 => crate::i18n::file_name(s),
+        7 => crate::i18n::isolate(s),
         // Dates, rates, peer counts, ratios and compact durations (02:35) read left to right.
-        6 | ADDED | UPLOAD | PEERS | RATIO | DURATION | AVG_SPEED => crate::i18n::ltr(s),
+        6 | ADDED | UPLOAD | SEEDS | PEERS | RATIO | DURATION | AVG_SPEED => crate::i18n::ltr(s),
         _ => s.to_owned(),
     }
 }
@@ -1753,8 +1776,8 @@ fn dotted(p: &egui::Painter, l: f32, t: f32, r: f32, b: f32, color: Color32) {
     }
 }
 
-/// A Source chip: a rounded pill, green "Web" or purple "Torrent", white text, at the cell's
-/// left of the cell `x0..x1`. A label too long for the cell (a translation in a narrow column)
+/// A Source chip: a rounded pill, green "Web" or purple "Torrent" and "Magnet", white text, at
+/// the cell's left of the cell `x0..x1`. A label too long for the cell (a translation in a narrow column)
 /// is cut with "..."; returns whether it was.
 fn chip(
     p: &egui::Painter,
@@ -1766,7 +1789,7 @@ fn chip(
     if label.is_empty() {
         return false;
     }
-    let fill = if label == "Torrent" {
+    let fill = if matches!(label, "Torrent" | "Magnet") {
         crate::theme::colors().chip_torrent
     } else {
         crate::theme::colors().chip_web
@@ -2118,9 +2141,11 @@ mod tests {
         const FSI: char = '\u{2068}';
         const LRI: char = '\u{2066}';
         const PDI: char = '\u{2069}';
-        // A file name and a description: first-strong isolates, whatever their script.
-        assert_eq!(cell_text(0, "تقرير.pdf"), format!("{FSI}تقرير.pdf{PDI}"));
-        assert_eq!(cell_text(0, "report.zip"), format!("{FSI}report.zip{PDI}"));
+        // A file name in a left-to-right window: its extension on its right, whatever its script
+        // (a first-strong isolate drew "pdf." ahead of an Arabic name, #2685).
+        assert_eq!(cell_text(0, "تقرير.pdf"), format!("{LRI}تقرير.pdf{PDI}"));
+        assert_eq!(cell_text(0, "report.zip"), format!("{LRI}report.zip{PDI}"));
+        // A description: a first-strong isolate.
         assert_eq!(cell_text(7, "ملاحظة"), format!("{FSI}ملاحظة{PDI}"));
         // Dates read left to right.
         assert_eq!(
@@ -2138,7 +2163,36 @@ mod tests {
         // A cut keeps the "..." inside the isolate: the closing mark goes, the dots follow the
         // name, not the paragraph.
         let cut: String = cell_text(0, "abcdef").chars().take(4).collect::<String>() + "...";
-        assert_eq!(cut, format!("{FSI}abc..."));
+        assert_eq!(cut, format!("{LRI}abc..."));
+    }
+
+    /// A download's or a file's name goes on the screen through `i18n::file_name`, in every
+    /// window: `i18n::isolate` puts an Arabic name's extension ahead of it, as `mp4.` (#2685).
+    #[test]
+    fn file_names_are_shown_through_file_name() {
+        // Split, so this test's own lines aren't ones.
+        let isolate = ["iso", "late("].concat();
+        let mut found = Vec::new();
+        let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                let Ok(src) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                for (n, line) in src.lines().enumerate() {
+                    let code = line.split("//").next().unwrap_or_default();
+                    if code.contains(&isolate) && code.contains("file_name") {
+                        found.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "shown through isolate: {found:#?}");
     }
 
     fn spans(st: &ListState) -> Vec<(usize, f32, f32)> {
@@ -2265,6 +2319,8 @@ mod tests {
         assert_eq!(TITLES[DURATION], "Download duration");
         assert_eq!(TITLES[PEERS], "Peers");
         assert_eq!(TITLES[RATIO], "Share ratio");
+        assert_eq!(TITLES[NUMBER], "No.");
+        assert_eq!(TITLES[SEEDS], "Seeds");
     }
 
     #[test]
@@ -2303,6 +2359,7 @@ mod tests {
             sort: None,
             status_fits: None,
             number: None,
+            seeds: None,
         });
         assert_eq!(st.order.last(), Some(&SAVE_TO));
         assert!(st.visible[SAVE_TO]);
@@ -2325,6 +2382,7 @@ mod tests {
             sort: Some((DURATION, true)),
             status_fits: None,
             number: None,
+            seeds: None,
         });
         assert_eq!(st.order, DEFAULT_ORDER.to_vec());
         assert!(
@@ -2356,12 +2414,13 @@ mod tests {
             sort: Some((2, false)),
             status_fits: Some(false),
             number: None,
+            seeds: None,
         });
         assert_eq!(
             st.order,
             [
-                NUMBER, 0, SOURCE, 2, 1, 3, 5, 4, DURATION, AVG_SPEED, UPLOAD, PEERS, RATIO, 6,
-                ADDED, 7, SAVE_TO
+                NUMBER, 0, SOURCE, 2, 1, 3, 5, 4, DURATION, AVG_SPEED, UPLOAD, SEEDS, PEERS, RATIO,
+                6, ADDED, 7, SAVE_TO
             ]
         );
         assert_eq!(st.widths[0], 240.0);
@@ -2394,6 +2453,7 @@ mod tests {
             sort: Some((2, false)),
             status_fits: None,
             number: None,
+            seeds: None,
         };
         let mut st = ListState::default();
         st.apply(old);
@@ -2402,8 +2462,8 @@ mod tests {
         assert_eq!(
             st.order,
             [
-                NUMBER, SOURCE, 0, 2, 1, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6,
-                ADDED, 7, SAVE_TO
+                NUMBER, SOURCE, 0, 2, 1, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, SEEDS, PEERS, RATIO,
+                6, ADDED, 7, SAVE_TO
             ]
         );
         assert_eq!(st.widths[0], 200.0, "the saved widths stay");
@@ -2432,6 +2492,7 @@ mod tests {
             sort: None,
             status_fits: None,
             number: None,
+            seeds: None,
         };
         let mut st = ListState::default();
         st.apply(saved(65.0));
@@ -2506,14 +2567,15 @@ mod tests {
             sort: None,
             status_fits: None,
             number: None,
+            seeds: None,
         };
         let mut st = ListState::default();
         st.apply(old);
         assert_eq!(
             st.order,
             [
-                NUMBER, SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6,
-                ADDED, 7, SAVE_TO
+                NUMBER, SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, SEEDS, PEERS, RATIO,
+                6, ADDED, 7, SAVE_TO
             ]
         );
         assert!(st.widths[UPLOAD] > 0.0 && st.widths[PEERS] > 0.0 && st.widths[RATIO] > 0.0);
@@ -2528,6 +2590,7 @@ mod tests {
             sort: None,
             status_fits: None,
             number: None,
+            seeds: None,
         };
         let mut st = ListState::default();
         st.apply(bad);
@@ -2548,14 +2611,15 @@ mod tests {
             sort: Some((PEERS, true)),
             status_fits: None,
             number: None,
+            seeds: None,
         };
         let mut st = ListState::default();
         st.apply(old);
         assert_eq!(
             st.order,
             [
-                NUMBER, SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, PEERS, RATIO, 6,
-                ADDED, 7, SAVE_TO
+                NUMBER, SOURCE, 0, 1, 2, 3, 4, DURATION, AVG_SPEED, 5, UPLOAD, SEEDS, PEERS, RATIO,
+                6, ADDED, 7, SAVE_TO
             ]
         );
         assert_eq!(
@@ -2840,6 +2904,7 @@ mod tests {
             sort: Some((2, false)),
             status_fits: Some(true),
             number: None,
+            seeds: None,
         }
     }
 
@@ -2850,7 +2915,13 @@ mod tests {
         let mut st = ListState::default();
         st.apply(old.clone());
         assert_eq!(st.order[0], NUMBER);
-        assert_eq!(st.order[1..], old.order);
+        // Seeds (#2738) just before Peers, hidden too.
+        let seeds = st.order.iter().position(|c| *c == SEEDS).unwrap();
+        assert_eq!(st.order[seeds + 1], PEERS);
+        assert!(!st.visible[SEEDS], "off until someone turns it on");
+        assert_eq!(st.widths[SEEDS], DEFAULT_WIDTHS[SEEDS]);
+        let known: Vec<usize> = st.order.iter().copied().filter(|c| *c < NUMBER).collect();
+        assert_eq!(known, old.order);
         assert_eq!(st.widths[..NUMBER], old.widths);
         assert_eq!(st.visible[..NUMBER], old.visible);
         assert!(!st.visible[NUMBER], "off until someone turns it on");
@@ -2895,6 +2966,47 @@ mod tests {
                 assert_eq!(back.widths, st.widths);
                 assert_eq!(back.visible, st.visible);
             }
+        }
+    }
+
+    /// #2738: Seeds too, wherever it and No. stand: 0.6.1 finds its own columns and nothing it
+    /// doesn't know, but a sort by Seeds, which it leaves out by itself; here all of it is back.
+    #[test]
+    fn seeds_saved_now_opens_in_061_and_comes_back_whole() {
+        for (number, seeds) in [
+            (0, 1),
+            (1, 0),
+            (5, 12),
+            (12, 5),
+            (COLS - 1, 0),
+            (0, COLS - 1),
+        ] {
+            let mut st = ListState::default();
+            st.apply(saved_by_061());
+            let known: Vec<usize> = st.order.iter().copied().filter(|c| *c < NUMBER).collect();
+            let mut order = known.clone();
+            let mut new = [(number, NUMBER), (seeds, SEEDS)];
+            new.sort_unstable();
+            for (at, col) in new {
+                order.insert(at, col);
+            }
+            let mut visible = st.visible;
+            visible[SEEDS] = true;
+            st.set_columns(order.clone(), visible);
+            st.widths[SEEDS] = 91.0;
+            st.sort = Some((SEEDS, false));
+            let json = serde_json::to_string(&st.layout()).unwrap();
+            let then: serde_json::Value = serde_json::from_str(&json).unwrap();
+            assert_eq!(then["order"], serde_json::json!(known), "{number} {seeds}");
+            assert_eq!(then["widths"].as_array().unwrap().len(), NUMBER);
+            assert_eq!(then["visible"].as_array().unwrap().len(), NUMBER);
+
+            let mut back = ListState::default();
+            back.apply(serde_json::from_str(&json).unwrap());
+            assert_eq!(back.order, order, "{number} {seeds}");
+            assert_eq!(back.widths, st.widths);
+            assert_eq!(back.visible, st.visible);
+            assert_eq!(back.sort, Some((SEEDS, false)));
         }
     }
 

@@ -152,6 +152,11 @@ impl GalleryHub {
         }
         let engine = mdm_tools::streams::Engine {
             handle: self.runtime.handle().clone(),
+            named_over_https: mdm_tools::ruleheaders::over_https([
+                context.page_url.as_deref(),
+                context.referer.as_deref(),
+                context.origin.as_deref(),
+            ]),
             opts,
         };
 

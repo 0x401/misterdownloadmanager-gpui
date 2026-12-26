@@ -563,7 +563,7 @@ pub fn pane<R>(
     if !need_v && !need_h {
         return body(ui, view.min);
     }
-    let rtl = crate::i18n::rtl();
+    let rtl = crate::direction::mirrored();
     let lead_bar = if need_v && rtl { THICK } else { 0.0 };
     let trail_bar = if need_v && !rtl { THICK } else { 0.0 };
     let port = Rect::from_min_max(

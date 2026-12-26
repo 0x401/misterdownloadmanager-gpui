@@ -22,7 +22,7 @@ Turn it on when MDM should catch your browser's downloads and run the Scheduler 
 
 **Offer to download links copied to the clipboard** opens **Download File Info** when you copy a link to a file whose type is on the [File types](options-file-types.md) page, ready to start. With **Show start download dialog** off ([Downloads](options-downloads.md#start-download-dialog)), the download starts at once. On by default.
 
-It keeps to archives, programs, music, videos, PDF and the types you added yourself, so copying the address of a picture, a font or a 3D model to use somewhere else never starts a download. A link already in the download list, finished or not, isn't offered again (a `#` part at its end doesn't make it another link); **Add URL** still takes it. Untick it if copying links for other reasons keeps opening windows.
+It keeps to archives, programs, music, videos, PDF and the types you added yourself, so copying the address of a picture, a font or a 3D model to use somewhere else never starts a download. A link already in the download list, finished or not, isn't offered again (a `#` part at its end doesn't make it another link); **Add URL** still takes it. A torrent's info hash copied with its name (`Info hash: ...`, `btih:...`) opens **Add torrent** ([more](adding-downloads.md#from-the-clipboard)). Untick it if copying links for other reasons keeps opening windows.
 
 ## Manifest 2 Chrome extensions (greyed) {#manifest-2}
 

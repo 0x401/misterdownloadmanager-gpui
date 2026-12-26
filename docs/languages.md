@@ -21,6 +21,14 @@ Open **View → Language...**. The same list as on the first start opens: every 
 
 In Arabic, Hebrew, Persian, Urdu and Uyghur the whole window is mirrored: the menus, toolbar and categories run from right to left, as Windows does for these languages. File names, addresses and folder paths keep their own direction inside translated sentences, so they stay readable.
 
+To read one of these languages in a window laid out as in English, or English in a mirrored one, open **View → Layout direction**:
+
+- **Automatic** (the default): as the language is written.
+- **Left to right**: the menus, toolbar, categories, columns and buttons start at the left, in every language.
+- **Right to left**: they start at the right, in every language.
+
+It applies at once in every MDM window. Only the layout changes: Arabic or Persian text still reads from right to left, in a label, a sentence or a wrapped note, and an English one from left to right. On a phone it is in **Settings → Look → Layout direction**. The title bars of windows and the system's own dialogs (choosing a folder, say) follow the system; the browser extension's window and the page that controls MDM from another device follow the browser's language.
+
 ![MDM in Arabic](images/arabic-main.webp)
 
 ## Numbers and dates

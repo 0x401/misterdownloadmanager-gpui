@@ -1102,14 +1102,33 @@ impl About {
                     // i18n: About on Android: the link to the website's list of the people who contributed to MDM, in "{author} and {contributors}"
                     let contributors = crate::i18n::mark("contributors");
                     let base = below + 6.0;
-                    let mut x = o.x + 80.0;
-                    for (part, tag) in template_parts(template, &["author", "contributors"]) {
+                    let parts = template_parts(template, &["author", "contributors"]);
+                    let width = |(part, tag): &(&str, bool)| {
+                        let shown = match (tag, *part) {
+                            (true, "author") => AUTHOR.0,
+                            (true, _) => crate::i18n::t(contributors),
+                            (false, text) => text,
+                        };
+                        winui::text_width(&p, shown)
+                    };
+                    let from = o.x + 80.0;
+                    let to = from + parts.iter().map(width).sum::<f32>();
+                    let turned = crate::direction::turned(template);
+                    let mut next = from;
+                    for piece in &parts {
+                        let w = width(piece);
+                        let x = if turned {
+                            crate::direction::turn(from, to, next, w)
+                        } else {
+                            next
+                        };
+                        next += w;
+                        let (part, tag) = *piece;
                         match (tag, part) {
                             (true, "author") => {
                                 if winui::link(ui, &p, x, base, AUTHOR.0, "android-author") {
                                     crate::launch::open(AUTHOR.1);
                                 }
-                                x += winui::text_width(&p, AUTHOR.0);
                             }
                             (true, _) => {
                                 if winui::link(ui, &p, x, base, contributors, "android-people")
@@ -1117,11 +1136,9 @@ impl About {
                                 {
                                     crate::launch::open(contributors_page(crate::i18n::code()));
                                 }
-                                x += winui::text_width(&p, crate::i18n::t(contributors));
                             }
                             (false, text) => {
                                 winui::text(&p, x, base, text, winui::MUTED());
-                                x += winui::text_width(&p, text);
                             }
                         }
                     }
@@ -1395,10 +1412,7 @@ impl Shortcuts {
                     None,
                 )
                 .clicked();
-                if ok
-                    || ui.input(|i| {
-                        i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter)
-                    })
+                if ok || winui::escape_pressed(ui) || ui.input(|i| i.key_pressed(egui::Key::Enter))
                 {
                     Outcome::Closed
                 } else {

@@ -843,7 +843,7 @@ pub fn load(
 }
 
 /// What `run` paints in a window at `ppp` pixels per point (its third frame: the scale holds from
-/// the second one on, pictures are loaded).
+/// the second one on, whose pictures are loaded by then: a PNG is read on a thread of its own).
 #[cfg(test)]
 pub(crate) fn shapes_at(
     ctx: &egui::Context,
@@ -852,7 +852,13 @@ pub(crate) fn shapes_at(
 ) -> Vec<egui::Shape> {
     ctx.set_pixels_per_point(ppp);
     let mut shapes = Vec::new();
-    for _ in 0..3 {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    for frame in 0..3 {
+        while frame == 2 && ctx.has_pending_images() {
+            assert!(std::time::Instant::now() < until, "a picture never loaded");
+            // sleep-ok: a poll interval
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
             ..Default::default()

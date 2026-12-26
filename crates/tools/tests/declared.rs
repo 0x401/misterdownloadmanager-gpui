@@ -52,6 +52,7 @@ fn look_up(
 ) -> (Looked, Option<Declared>) {
     let reader = mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: Default::default(),
     };
     let (looked, _, declared) =
@@ -116,6 +117,7 @@ fn the_declared_video_is_looked_up_and_downloaded() {
     let dir = tempfile::tempdir().unwrap();
     let engine = mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: Default::default(),
     };
     let job = VideoJob::start(
@@ -162,6 +164,7 @@ fn a_declared_video_that_is_gone_leaves_the_pages_own() {
     };
     let reader = mdm_tools::streams::Engine {
         handle: rt.handle().clone(),
+        named_over_https: false,
         opts: Default::default(),
     };
     for status in [404, 410] {

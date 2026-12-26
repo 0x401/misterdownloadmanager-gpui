@@ -134,8 +134,13 @@ The options an add takes, as aria2 writes them:
 | `checksum` | The checksum the finished file must have (`sha-256=…`, `sha-1`, `sha-512`, `md5`). |
 | `gid` | The GID it gets. |
 
-Every other option of aria2's own is accepted and left to MDM's settings; a name aria2 doesn't
-know is refused, as aria2 refuses it.
+Every other name is accepted and ignored: MDM's settings decide. As in aria2, `check-certificate`
+in an add (AList sends `false`) doesn't turn off the check of a site's certificate.
+
+**A program only says it failed?** MDM's log (`logs/mdm.log` in its data folder) says why it was
+refused: the method, the option and the reason, never the secret, an address or a header. A
+common one: a browser add-on's folder (`dir`) that isn't one of MDM's download folders or inside
+one. Leave the folder empty in the add-on, or choose one of those.
 
 ## How it differs from aria2
 

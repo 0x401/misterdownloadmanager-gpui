@@ -256,6 +256,10 @@ pub struct Options {
     /// asked there again for a fresh one when the address stops working. Not in the resume state
     /// (like the headers): whoever resumes gives it again.
     pub page: Option<Url>,
+    /// The page the Referer named before it was cut for where the browser's download ended
+    /// ([`headers_at_end`]): for the download's own use (`pages_of`), sent to nobody. Set by the
+    /// engine.
+    pub referer_page: Option<Url>,
     /// The most one request asks for (bytes): every request, the first one too, is a range of
     /// at most this many, the next one following on the same connection. For servers that slow
     /// a long answer down (YouTube's media servers serve 10 MB ranges at full speed and a whole
@@ -374,6 +378,7 @@ impl Default for Options {
             expected_type: None,
             expected_size: None,
             page_title: None,
+            referer_page: None,
             page: None,
             request_cap: None,
             slow_disk: None,
@@ -423,10 +428,30 @@ impl Options {
         }
     }
 
+    /// These options for one job, and its site rules, which remember that job's refusals only
+    /// ([`RuleHeaders::for_a_job`]).
+    fn for_a_job(mut self) -> (Options, Option<RuleHeaders>) {
+        self.rule_headers = self.rule_headers.map(|r| r.for_a_job());
+        let rules = self.rule_headers.clone();
+        (self, rules)
+    }
+
+    /// Whether a request of this download went over HTTPS, or what named its address did.
+    fn came_over_https(&self) -> bool {
+        self.rule_headers.as_ref().is_some_and(RuleHeaders::secure)
+            || self.cookie_jar.as_ref().is_some_and(|j| j.went_secure())
+    }
+
+    /// These options for a download whose way here was HTTPS (`secure`).
+    pub(crate) fn after_https(mut self, secure: bool) -> Options {
+        self.rule_headers = self.rule_headers.map(|r| r.after_https(secure));
+        self
+    }
+
     /// `own` headers as a request to `url` carries them, the site rules' for it among them: to
     /// look at. The requests put them on themselves ([`Ask`]).
     pub(crate) fn headers_at(&self, url: &Url, own: &HeaderMap) -> HeaderMap {
-        dress(self.rule_headers.as_ref(), url, own, None, false)
+        dress(self.rule_headers.as_ref(), url, own, None, false).0
     }
 
     /// `request_cap`, when it applies: some bytes, without a form's POST.
@@ -497,6 +522,12 @@ pub enum Error {
     Http(Arc<reqwest::Error>),
     #[error("server answered {0}")]
     Status(StatusCode),
+    /// 401 or 403 to a request that went without a site rule's sign-in, its address being plain
+    /// HTTP (`ruleheaders::for_connection`): the rule has a box for it.
+    #[error(
+        "the server answered {0}: a secure page or link led to this unprotected (http) address, which gets the site rule's Cookie and Authorization only when the rule's box \"Send Cookie and Authorization on to unprotected (http) addresses\" is ticked"
+    )]
+    RuleKeptBack(StatusCode),
     /// The site's bot check refused the request: it lets browsers through, not programs (#376).
     /// Cloudflare says so in its answer (`cf-mitigated: challenge`).
     #[error("the site's bot check refused the download")]
@@ -623,7 +654,7 @@ impl Error {
     /// host's, #701). A fresh address for the same file (Refresh download address, the browser's
     /// next download of it) is what helps; the interface waits for one.
     pub fn wants_new_address(&self) -> bool {
-        matches!(self, Error::Status(s) if matches!(s.as_u16(), 401 | 403 | 404 | 410))
+        matches!(self, Error::Status(s) | Error::RuleKeptBack(s) if matches!(s.as_u16(), 401 | 403 | 404 | 410))
             || matches!(
                 self,
                 Error::LinkExpired | Error::GotWebPage | Error::NotTheFile { .. }
@@ -1019,6 +1050,38 @@ pub fn scoped_headers(headers: &HeaderMap, from: &Url, to: &Url) -> HeaderMap {
     h
 }
 
+/// The headers of the browser's `link` as they go on to `end`, where the browser's own download of
+/// it ended (`Options::browser_final`): credentials as anywhere ([`scoped_headers`]), and the
+/// Referer the browser sent there.
+fn headers_at_end(headers: &HeaderMap, link: &Url, end: &Url) -> HeaderMap {
+    let mut h = scoped_headers(headers, link, end);
+    referer_as_browsers(&mut h, end);
+    h
+}
+
+/// The Referer cut for a request to `to` as browsers cut it (strict-origin-when-cross-origin,
+/// their default): the whole page to its own origin, only the page's origin to another, none from
+/// https to http. A file's server may let only its site's Referer through as browsers send it,
+/// and the page's address is no other site's business.
+fn referer_as_browsers(headers: &mut HeaderMap, to: &Url) {
+    let Some(page) = referer_of(headers) else {
+        return;
+    };
+    if page.origin() == to.origin() {
+        return;
+    }
+    headers.remove(header::REFERER);
+    let downgrade = page.scheme() == "https" && to.scheme() != "https";
+    let origin = format!("{}/", page.origin().ascii_serialization());
+    if matches!(page.scheme(), "http" | "https")
+        && !downgrade
+        // header-text-ok: an origin in its ASCII form
+        && let Ok(site) = HeaderValue::from_str(&origin)
+    {
+        headers.insert(header::REFERER, site);
+    }
+}
+
 /// Takes the credentials out of a request's headers: the one list of them, for a request's own
 /// headers ([`scoped_headers`]) and the site rules' (`ruleheaders::for_connection`).
 pub(crate) fn drop_credentials(headers: &mut HeaderMap) {
@@ -1181,7 +1244,7 @@ impl Ask<'_> {
         loop {
             secure |= self.url.scheme() == "https";
             let rules = self.client.rules.as_ref();
-            let mut headers = dress(rules, &self.url, &self.own, self.jar, secure);
+            let (mut headers, kept_back) = dress(rules, &self.url, &self.own, self.jar, secure);
             if let Some(site) = request_agent(self.site_agent, &self.url)
                 && !headers.contains_key(header::USER_AGENT)
             {
@@ -1207,6 +1270,9 @@ impl Ask<'_> {
             }
             let asked = req.url().clone();
             let resp = http.execute(req).await?;
+            if let Some(rules) = rules {
+                rules.answered(resp.status(), resp.headers(), kept_back);
+            }
             let Some(next) = self.client.left(&resp) else {
                 return Ok(resp);
             };
@@ -1518,6 +1584,8 @@ pub struct KeptAnswer {
     /// The look's host refused it over one IP family and answered over the other (#1660): the
     /// download goes on over that one, and says so in its log.
     family: Option<FamilySwitch>,
+    /// It came from where the browser's download ended (`Target::at_browser_final`).
+    at_browser_final: bool,
 }
 
 impl std::fmt::Debug for KeptAnswer {
@@ -1560,7 +1628,7 @@ pub async fn probe_kept(
     };
     // As the download asks it: the link's cookies and logins only if it is the same site; the
     // browser's cookies for its host from the jar (#1540).
-    let mut headers = scoped_headers(&headers, &url, &other);
+    let mut headers = headers_at_end(&headers, &url, &other);
     post_for(opts, true, &mut headers);
     let once = Options {
         browser_final: None,
@@ -1575,7 +1643,12 @@ pub async fn probe_kept(
             {
                 k.as_get.0.lock().unwrap().insert(info.final_url.clone());
             }
-            Ok((info, kept.map(|k| KeptAnswer { url, ..k })))
+            let kept = kept.map(|k| KeptAnswer {
+                url,
+                at_browser_final: true,
+                ..k
+            });
+            Ok((info, kept))
         }
         Err(other @ (Error::Cancelled | Error::Adapter(_))) => Err(other),
         Err(_) => Err(e),
@@ -2002,6 +2075,7 @@ async fn probe_kept_with(
         took,
         at: std::time::Instant::now(),
         unlocked,
+        at_browser_final: false,
     });
     Ok((info, kept, validators))
 }
@@ -2168,6 +2242,7 @@ impl Download {
     pub fn start_with(req: Request, opts: Options, kept: Option<KeptAnswer>) -> Download {
         Download::spawn(req.url.clone(), move |shared, cancel| {
             let sh = shared.clone();
+            let (opts, rules) = opts.for_a_job();
             let body = async move {
                 after_clearing(req.dest.folder(), &cancel).await?;
                 after_settling(&req.dest, &cancel).await?;
@@ -2177,7 +2252,7 @@ impl Download {
                     run_fresh(req, opts, sh, cancel, kept).await
                 }
             };
-            run(body, shared)
+            run(body, rules, shared)
         })
     }
 
@@ -2203,8 +2278,10 @@ impl Download {
             saved.url.clone(),
             on_disk,
             move |shared, cancel| {
+                let (opts, rules) = opts.for_a_job();
                 run(
                     run_resume(saved, state_file, headers, opts, shared.clone(), cancel),
+                    rules,
                     shared,
                 )
             },
@@ -2229,6 +2306,7 @@ impl Download {
     ) -> Download {
         Download::spawn_showing(req.url.clone(), shown, move |shared, cancel| {
             let sh = shared.clone();
+            let (opts, rules) = opts.for_a_job();
             let body = async move {
                 after_clearing(req.dest.folder(), &cancel).await?;
                 after_settling(&req.dest, &cancel).await?;
@@ -2260,7 +2338,7 @@ impl Download {
                     }
                 }
             };
-            run(body, shared)
+            run(body, rules, shared)
         })
     }
 
@@ -2283,6 +2361,7 @@ impl Download {
     ) -> Download {
         Download::spawn(req.url.clone(), move |shared, cancel| {
             let sh = shared.clone();
+            let (opts, rules) = opts.for_a_job();
             let body = async move {
                 after_clearing(req.dest.folder(), &cancel).await?;
                 after_settling(&req.dest, &cancel).await?;
@@ -2303,7 +2382,7 @@ impl Download {
                     _ => run_fresh(req, opts, sh, cancel, kept).await,
                 }
             };
-            run(body, shared)
+            run(body, rules, shared)
         })
     }
 
@@ -2695,10 +2774,37 @@ struct Target {
     generation: u64,
     /// A mirror's address (#1693): its index in `Shared::mirrors`. None: the download's own.
     mirror: Option<usize>,
+    /// Where the browser's own download of the link ended (`Options::browser_final`), not where
+    /// the link led MDM: its headers are the browser's there ([`headers_at_end`]).
+    at_browser_final: bool,
 }
 
 /// After asking the original address didn't help, how long until it may be asked again.
 const REFRESH_EVERY: Duration = Duration::from_secs(120);
+
+/// How long a connection a fresh address refused waits for the others' answers from it.
+const OTHERS_ANSWERS: Duration = Duration::from_secs(5);
+
+/// A range request on its way, from its sending until its answer is judged (`Ctx::asking`).
+struct Asking<'a>(&'a Ctx, u64);
+
+impl<'a> Asking<'a> {
+    fn new(ctx: &'a Ctx, target: &Target) -> Self {
+        ctx.asking.lock().unwrap().push(target.generation);
+        Asking(ctx, target.generation)
+    }
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        let mut asking = self.0.asking.lock().unwrap();
+        if let Some(i) = asking.iter().position(|g| *g == self.1) {
+            asking.swap_remove(i);
+        }
+        drop(asking);
+        self.0.asked.notify_waiters();
+    }
+}
 
 /// The refreshes of a download's target so far (`Ctx::refresh_target`).
 #[derive(Default)]
@@ -2727,6 +2833,10 @@ struct Ctx {
     /// a target a refresh gave that was refused before answering once isn't refreshed again
     /// at once (`refresh_target`).
     answered: std::sync::atomic::AtomicU64,
+    /// The range requests on their way: the generation of each one's target ([`Asking`]).
+    asking: Mutex<Vec<u64>>,
+    /// Signalled when one of them is over.
+    asked: tokio::sync::Notify,
     size: u64,
     file: Arc<File>,
     opts: Options,
@@ -2749,6 +2859,13 @@ struct Ctx {
     /// Signalled when a download without a digest learns its version's from a validated part
     /// (`digest_agrees`): an answer from another copy waits for it (`await_digest`, #1577).
     digest_learned: tokio::sync::Notify,
+    /// The address whose copy is known to be the download's file (`Ctx::vouched`).
+    vouched: Mutex<Vouched>,
+    /// The comparison of what is on disk with a new address's copy (`compare_kept`), one at a
+    /// time. None: none under way.
+    comparing: tokio::sync::Mutex<Option<Comparing>>,
+    /// The bytes it has compared: a connection that failed since they grew did get on.
+    compared: std::sync::atomic::AtomicU64,
     /// One comparison of another copy with the download's at a time (`vet_copy`,
     /// #2730): the connections that meet it meanwhile wait for its outcome.
     vetting: tokio::sync::Mutex<()>,
@@ -2772,6 +2889,56 @@ struct Ctx {
     /// shared storage), and what the server sent meanwhile is read in a burst: its pace counts
     /// from here (`receive`), over the time those bytes took to come (#2547).
     probe_answered: Option<std::time::Instant>,
+}
+
+/// How many comparisons with new addresses (`compare_kept`) are begun while nothing new gets on
+/// the disk. A site may give links that each end before the comparison does: without an end to it
+/// the download asked for link after link for ever.
+const COMPARISONS: u32 = 5;
+
+/// How far a comparison with a new address (`compare_kept`) got: a connection that takes it over
+/// after a failure goes on there, and so does the next address when it gives the same copy.
+struct Comparing {
+    /// The target's generation.
+    generation: u64,
+    /// The pieces left, the next one last.
+    left: Vec<(u64, u64)>,
+    /// The marks every answer compared so far carried: the copy they came from. Empty when they
+    /// had none, or not the same ones. None: no answer yet.
+    marks: Option<Validators>,
+    /// The bytes on disk when it began.
+    on_disk: u64,
+    /// The comparisons begun with this much on disk, this one included.
+    begun: u32,
+    /// It is another copy: the connections that waited for the outcome don't ask again.
+    differs: bool,
+}
+
+/// Which of the download's addresses is known to give the file its bytes on disk are of.
+struct Vouched {
+    /// The generation of the target it is known of, plus one (0: none yet).
+    generation: u64,
+    /// Where the bytes on disk came from, after redirects (`ResumeState::bytes_from`).
+    bytes_from: Option<Url>,
+    /// The download's marks were changed for a new address's answer (`other_server_copy`,
+    /// `per_node_etag`): they tell nothing of the bytes on disk until those were compared, and
+    /// aren't saved before.
+    doubtful: bool,
+    /// The marks of the copy a comparison last found the same (empty: it had none): the next
+    /// address that gives that copy isn't compared again.
+    marks: Validators,
+}
+
+impl Vouched {
+    /// `from`: where the bytes on disk came from; `known` when the first target is that address.
+    fn new(from: Option<Url>, known: bool) -> Vouched {
+        Vouched {
+            generation: u64::from(known),
+            bytes_from: from,
+            doubtful: false,
+            marks: Validators::default(),
+        }
+    }
 }
 
 /// An answer's body coming in: an HTTP response, or an FTP transfer.
@@ -2894,6 +3061,15 @@ impl Ctx {
         self.target.lock().unwrap().clone()
     }
 
+    /// The download's own address now, when `target` is one it had before.
+    fn newest(&self, target: &Target) -> Target {
+        let now = self.target.lock().unwrap();
+        match now.generation > target.generation {
+            true => now.clone(),
+            false => target.clone(),
+        }
+    }
+
     /// Where connection `id` fetches its next part (#1693): None for the download's own
     /// address, else a mirror in use (`mirrors::source_for`).
     fn source_for(&self, id: WorkerId) -> Option<usize> {
@@ -2915,6 +3091,7 @@ impl Ctx {
             post: None,
             generation: 0,
             mirror: Some(i),
+            at_browser_final: false,
         })
     }
 
@@ -2972,6 +3149,29 @@ impl Ctx {
         }
     }
 
+    /// Whether `generation`'s address answered a range request; when none did yet, once those on
+    /// their way to it are over. A link good for a few requests refuses one connection while its
+    /// answers to the others are still coming, and a refusal is often the quicker one.
+    async fn gave_a_part(&self, generation: u64) -> bool {
+        let answered = || self.answered.load(Ordering::SeqCst) > generation;
+        let wait = async {
+            loop {
+                let over = self.asked.notified();
+                tokio::pin!(over);
+                over.as_mut().enable();
+                if answered() || !self.asking.lock().unwrap().contains(&generation) {
+                    return;
+                }
+                over.await;
+            }
+        };
+        tokio::select! {
+            _ = tokio::time::timeout(OTHERS_ANSWERS, wait) => {}
+            _ = self.cancel.cancelled() => {}
+        }
+        answered()
+    }
+
     /// After `generation`'s address answered as a dead link: ask the original address for
     /// today's target (once for all connections, at most every `REFRESH_EVERY`) and switch to
     /// it if it is the same file. True when there is a newer target to retry with.
@@ -2998,10 +3198,10 @@ impl Ctx {
         // page again at once would only repeat that, connection after connection: an unhelpful
         // refresh, waited out as one.
         if generation > 0
-            && self.answered.load(Ordering::SeqCst) <= generation
             && refreshes
                 .switched_at
                 .is_some_and(|t| t.elapsed() < REFRESH_EVERY)
+            && !self.gave_a_part(generation).await
         {
             self.shared.event(
                 "The fresh address was refused before it gave any of the file; not asking again for now",
@@ -3057,6 +3257,7 @@ impl Ctx {
         t.headers = headers;
         t.post = post;
         t.url = url;
+        t.at_browser_final = false;
         t.generation += 1;
         true
     }
@@ -3078,7 +3279,9 @@ impl Ctx {
             // The original address's own page was asked already (origin).
             if page == *old
                 || !matches!(page.scheme(), "http" | "https")
-                || self.origin.as_ref().is_some_and(|(o, _)| *o == page)
+                || self.origin.as_ref().is_some_and(|(o, _)| {
+                    o[..url::Position::AfterQuery] == page[..url::Position::AfterQuery]
+                })
             {
                 continue;
             }
@@ -3114,6 +3317,84 @@ impl Ctx {
         None
     }
 
+    /// Whether the copy at `target`, one of the download's own addresses, is known to be the
+    /// file its bytes on disk are of. An address it goes on from isn't at first (a resume's, or
+    /// where a redirect or a page leads now): where its first answer comes from or the marks it
+    /// carries say so (`tells_same`), else a comparison does (`compare_kept`).
+    fn vouched(&self, target: &Target) -> bool {
+        self.opts.verify_overlap == 0 || self.vouched.lock().unwrap().generation > target.generation
+    }
+
+    /// The copy at `target` is the download's file; its answer came from `at` (after redirects).
+    /// `marks`: its marks, when a comparison said so.
+    fn vouch(&self, target: &Target, at: &Url, marks: Option<Validators>) {
+        let mut v = self.vouched.lock().unwrap();
+        if v.generation <= target.generation {
+            v.generation = target.generation + 1;
+            v.bytes_from = Some(at.clone());
+            v.doubtful = false;
+            if let Some(marks) = marks {
+                v.marks = marks;
+            }
+        }
+    }
+
+    /// Whether the first answer from `target` may tell its copy for the download's by itself:
+    /// the bytes on disk came from that very address, or the download has marks. When neither,
+    /// the parts wait for the comparison, and one connection asks.
+    fn may_tell(&self, target: &Target) -> bool {
+        {
+            let vouched = self.vouched.lock().unwrap();
+            if vouched.marks != Validators::default() {
+                return true;
+            }
+            if vouched.doubtful {
+                return false;
+            }
+            if vouched.bytes_from.as_ref() == Some(&target.url) {
+                return true;
+            }
+        }
+        let v = self.validators.lock().unwrap();
+        v.etag.is_some() || v.last_modified.is_some() || !v.digests.is_empty() || v.by_copies()
+    }
+
+    /// Whether an answer from a new address is of the download's file: it came from the address
+    /// the bytes on disk came from (an address that redirects may lead elsewhere now), or it
+    /// carries the file's marks (`same_marks`) or those of the copy a comparison found the same.
+    fn tells_same(&self, answer: &PartAnswer) -> bool {
+        answer.same
+            || self.holds_from(&answer.at)
+            || (self.vouched.lock().unwrap().marks).same_copy(&answer.marks)
+    }
+
+    /// Whether the bytes on disk came from `at`, where an answer came from.
+    fn holds_from(&self, at: &Url) -> bool {
+        let v = self.vouched.lock().unwrap();
+        !v.doubtful && v.bytes_from.as_ref() == Some(at)
+    }
+
+    /// Whether an answer carries the marks of the download's file: its digest, else its ETag, else
+    /// its date when one of the two has no ETag (two ETags that differ are two copies, whatever
+    /// their date). Asked before the answer teaches the download anything (`digest_agrees`). An
+    /// `If-Range` answered with a part says nothing by itself: some servers ignore it.
+    fn same_marks(&self, head: &Head) -> bool {
+        if self.vouched.lock().unwrap().doubtful {
+            return false;
+        }
+        let v = self.validators.lock().unwrap();
+        if let Some(same) = v.same_digest(&digests_of(&head.headers)) {
+            return same;
+        }
+        match header_str(&head.headers, header::ETAG).map(str::trim) {
+            Some(e) if !crate::state::is_strong_etag(e) => return false,
+            Some(e) if v.knows_etag(e) => return true,
+            Some(_) if v.etag.is_some() => return false,
+            _ => {}
+        }
+        header_str(&head.headers, header::LAST_MODIFIED).is_some_and(|d| v.knows_date(d))
+    }
+
     /// Whether ranges work, learned from the first answer that tells; true when this one did.
     fn learn_ranges(&self, yes: bool) -> bool {
         let v = if yes { RANGES_YES } else { RANGES_NO };
@@ -3142,14 +3423,16 @@ fn origin_of(
     pages: &[Url],
 ) -> Option<(Url, HeaderMap)> {
     if browser_like {
-        None
-    } else if given != target {
-        Some((given.clone(), headers.clone()))
-    } else {
-        sites::origin(target, pages).map(|page| {
+        return None;
+    }
+    // An address that expires is no origin itself once a fresh one took its place (#2730).
+    match sites::origin(given, pages) {
+        Some(page) => {
             let headers = scoped_headers(headers, given, &page);
-            (page, headers)
-        })
+            Some((page, headers))
+        }
+        None if given != target => Some((given.clone(), headers.clone())),
+        None => None,
     }
 }
 
@@ -3190,10 +3473,15 @@ async fn page_text(
     Some((String::from_utf8_lossy(&body).into_owned(), at))
 }
 
+/// The page the Referer among `headers` names.
+fn referer_of(headers: &HeaderMap) -> Option<Url> {
+    header_str(headers, header::REFERER).and_then(|r| Url::parse(r).ok())
+}
+
 /// The web pages a download's file may be given on again (`sites::origin`): the browser's tab
-/// it was started from (`Options::page`), then its Referer.
+/// it was started from (`Options::page`), then its Referer, whole though it is sent cut.
 fn pages_of(opts: &Options, headers: &HeaderMap) -> Vec<Url> {
-    let referer = header_str(headers, header::REFERER).and_then(|r| Url::parse(r).ok());
+    let referer = opts.referer_page.clone().or_else(|| referer_of(headers));
     let mut pages: Vec<Url> = opts.page.iter().cloned().collect();
     // The browser's tab is often the Referer too: one page is asked once.
     if let Some(r) = referer
@@ -3432,6 +3720,7 @@ fn client_with(
 /// Runs a download body and records its final state.
 async fn run(
     body: impl Future<Output = Result<Outcome, Error>>,
+    rules: Option<RuleHeaders>,
     shared: Arc<Shared>,
 ) -> Result<Outcome, Error> {
     let result = body.await.map_err(|e| {
@@ -3442,6 +3731,17 @@ async fn run(
     });
     // Said as it stopped (`Shared::stopping`) when it was downloading.
     let said = shared.view.lock().unwrap().state == State::Stopping;
+    // Refused, every way tried, without what a site rule kept back: told as that, with the rule's
+    // box. A bot check stays one (`RuleHeaders::answered`: the box needn't help there, and the app
+    // rests the site), unless the browser-like connection got past it and met the sign-in's.
+    let kept_back = rules.as_ref().is_some_and(RuleHeaders::kept_back);
+    let result = match result {
+        Err(Error::Status(s)) if kept_back && matches!(s.as_u16(), 401 | 403) => {
+            Err(Error::RuleKeptBack(s))
+        }
+        Err(Error::BotCheck) if kept_back => Err(Error::RuleKeptBack(StatusCode::FORBIDDEN)),
+        other => other,
+    };
     match &result {
         Ok(o) => shared.event(format!("Complete: {}", o.path.display())),
         Err(Error::Cancelled) if said => {}
@@ -3524,6 +3824,8 @@ async fn run_fresh(
     let mut asked_as_mdm = false;
     // It went under MDM's own name, the only one the site's bot check let through (#1422).
     let mut asked_own = false;
+    // The answer came from where the browser's download ended (`Target::at_browser_final`).
+    let mut at_browser_final = false;
     shared.limiter.set(opts.speed_limit);
     let (shared, cancel) = (&shared, &cancel);
     shared.conn(0, |_| {});
@@ -3559,6 +3861,7 @@ async fn run_fresh(
                 shared.event(switch.said());
             }
             browser = k.browser;
+            at_browser_final = k.at_browser_final;
             // The look got through under MDM's own name (#1422): so does the rest.
             if let Some(own) = k.own_agent {
                 opts = speaking_own(&opts, own);
@@ -3633,6 +3936,34 @@ async fn run_fresh(
                 asked_own = false;
                 as_given = opts.clone();
             }
+            // #2730: a site's address that expired before the download started (it waited in a
+            // queue): the page that gives a fresh one is asked at once.
+            if let Err(e) = &first
+                && link_refused(e)
+                && unlocked.is_none()
+                && opts.post.is_none()
+                && sites::expiring(&target)
+                && let pages = pages_of(&opts, &opts.headers_at(&target, &asked))
+                && let Some((page, headers)) = origin_of(&target, &asked, &target, false, &pages)
+            {
+                shared.event(format!(
+                    "{}: {e}; asking the page it came from for a fresh address ({})",
+                    target.host_str().unwrap_or("?"),
+                    page.host_str().unwrap_or("?"),
+                ));
+                let mut again = as_given.clone();
+                match ask.at(&mut again, &page, &headers).await {
+                    Ok((client1, Ok(answer), as_mdm)) => {
+                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                    }
+                    Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
+                        return Err(Error::Cancelled);
+                    }
+                    Ok((_, Err(e), _)) | Err(e) => {
+                        shared.event(format!("{}: {e}", page.host_str().unwrap_or("?")));
+                    }
+                }
+            }
             // #630: the link refused, where the browser's own download of it ended is asked
             // once, as the link was (the browser's User-Agent first). The link's refusal is
             // the one told if that fails too.
@@ -3653,7 +3984,7 @@ async fn run_fresh(
                 // Post/Redirect/Get), so it is asked so, without the form's body or its headers;
                 // the rest of the download asks that address with GET too (`as_get`).
                 let mut again = as_given.clone();
-                let mut headers = scoped_headers(&asked, &target, &other);
+                let mut headers = headers_at_end(&asked, &target, &other);
                 post_for(&again, true, &mut headers);
                 again.post = None;
                 match ask.at(&mut again, &other, &headers).await {
@@ -3662,6 +3993,7 @@ async fn run_fresh(
                             as_get.0.lock().unwrap().insert(answer.0.0.url().clone());
                             again.post = as_given.post.clone();
                         }
+                        at_browser_final = true;
                         (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
@@ -3800,11 +4132,19 @@ async fn run_fresh(
             }
         }
     };
+    if at_browser_final {
+        opts.referer_page = referer_of(&req.headers);
+    }
     // The probe's answer is here: its body's pace counts from now (`Ctx::probe_answered`).
     let probe_answered = std::time::Instant::now();
     // Whichever connection it came through, the browser-like one too (#954); the look's answer,
     // kept, was told as it came.
     shared.seen.get_or_init(Default::default).answered(&head);
+    if let Some(rules) = &opts.rule_headers
+        && head.status.is_success()
+    {
+        rules.let_through();
+    }
     // The browser-like connection (#668) downloads on as many connections as any download: the
     // first part asked of it tells whether the site takes ranges on it (`wait_for_ranges`,
     // `request`), else it goes on with this one connection, as a browser downloads.
@@ -3958,8 +4298,10 @@ async fn run_fresh(
         saved.asked_as_mdm = asked_as_mdm;
         saved.asked_as_own = asked_own;
         saved.browser_like = browser.is_some();
+        saved.at_browser_final = at_browser_final;
         saved.ipv4 = final_url.host_str().and_then(|h| opts.family_of(h));
         saved.request_cap = opts.cap();
+        saved.came_over_https = opts.came_over_https();
         let ctx = Arc::new(Ctx {
             client: client0.clone(),
             validators: Mutex::new(validators),
@@ -3969,6 +4311,7 @@ async fn run_fresh(
                 post: post.clone(),
                 generation: 0,
                 mirror: None,
+                at_browser_final,
             }),
             origin: origin_of(
                 &req.url,
@@ -3979,6 +4322,8 @@ async fn run_fresh(
             ),
             refreshed: Default::default(),
             answered: Default::default(),
+            asking: Default::default(),
+            asked: Default::default(),
             size,
             file: file.clone(),
             opts: opts.clone(),
@@ -3993,6 +4338,9 @@ async fn run_fresh(
             range_answered: Default::default(),
             digest_learned: Default::default(),
             vetting: Default::default(),
+            vouched: Mutex::new(Vouched::new(saved.bytes_from.clone(), true)),
+            comparing: Default::default(),
+            compared: Default::default(),
             as_get,
             web_page_ok: expects_web_page(&dest, content_type.as_deref()),
             never_page,
@@ -4273,10 +4621,13 @@ async fn run_fresh_ftp(
                 post: None,
                 generation: 0,
                 mirror: None,
+                at_browser_final: false,
             }),
             origin: None,
             refreshed: Default::default(),
             answered: Default::default(),
+            asking: Default::default(),
+            asked: Default::default(),
             size,
             file: file.clone(),
             opts: opts.clone(),
@@ -4290,6 +4641,9 @@ async fn run_fresh_ftp(
             range_answered: Default::default(),
             digest_learned: Default::default(),
             vetting: Default::default(),
+            vouched: Mutex::new(Vouched::new(saved.bytes_from.clone(), true)),
+            comparing: Default::default(),
+            compared: Default::default(),
             as_get: AsGet::default(),
             web_page_ok: true,
             never_page: false,
@@ -4362,6 +4716,8 @@ async fn run_resume(
         true => ResumeState::load(&state_file).map_err(Error::BadState)?,
         false => saved,
     };
+    // It may be asked at once where its way led, without the addresses before.
+    let mut opts = opts.after_https(saved.came_over_https);
     if state_file != state_path(&saved.dest) {
         return Err(bad("does not belong to the file it names"));
     }
@@ -4454,12 +4810,23 @@ async fn run_resume(
     );
     // Credentials stay with the host they were given for (the refresh's own way there scoped
     // them as it went).
-    headers = refreshed_headers.unwrap_or_else(|| scoped_headers(&headers, &saved.url, &url));
+    let at_browser_final = saved.at_browser_final && refreshed_headers.is_none();
+    if at_browser_final {
+        opts.referer_page = referer_of(&headers);
+    }
+    headers = refreshed_headers.unwrap_or_else(|| match at_browser_final {
+        // Where the browser's download ended: asked as the first time.
+        true => headers_at_end(&headers, &saved.url, &url),
+        false => scoped_headers(&headers, &saved.url, &url),
+    });
     let post = post_for(&opts, final_get, &mut headers);
     let file = crate::docs::open_rw(&part).map_err(|e| bad(&format!("part file: {e}")))?;
     if file.metadata()?.len() != saved.size {
         return Err(bad("part file has the wrong size"));
     }
+    // Whether FTP's server already tells the file for the one on disk; else the first answer
+    // tells it, or a comparison (`Ctx::vouched`).
+    let mut known = false;
     // FTP: the server's size and modification time must still be those of the data on disk.
     let ftp = if crate::ftp::is_ftp(&url) {
         let site = Arc::new(crate::ftp::Site::new(&url, &headers, &opts)?);
@@ -4473,6 +4840,9 @@ async fn run_resume(
                 if time_changed || facts.size.is_some_and(|n| n != saved.size) {
                     return Err(Error::FileChanged);
                 }
+                known = !opts.ignore_mtime
+                    && modified.is_some()
+                    && modified == saved.validators.last_modified;
             }
             // Not answering now: the connections retry, and each checks its overlap.
             Err(e) if e.transient() => {}
@@ -4533,10 +4903,13 @@ async fn run_resume(
             post,
             generation: 0,
             mirror: None,
+            at_browser_final,
         }),
         origin,
         refreshed: Default::default(),
         answered: Default::default(),
+        asking: Default::default(),
+        asked: Default::default(),
         size,
         file: file.clone(),
         opts,
@@ -4549,6 +4922,9 @@ async fn run_resume(
         range_answered: Default::default(),
         digest_learned: Default::default(),
         vetting: Default::default(),
+        vouched: Mutex::new(Vouched::new(saved.bytes_from.clone(), known)),
+        comparing: Default::default(),
+        compared: Default::default(),
         as_get,
         web_page_ok,
         never_page,
@@ -5333,12 +5709,22 @@ async fn save_state(
     force: bool,
 ) -> Result<(), Error> {
     let segments = ctx.shared.with_planner(|p| p.save());
-    let validators = ctx.validators.lock().unwrap().clone();
+    let (bytes_from, doubtful) = {
+        let v = ctx.vouched.lock().unwrap();
+        (v.bytes_from.clone(), v.doubtful)
+    };
+    // Marks changed for a new address aren't the saved bytes' until those were compared.
+    let validators = match doubtful {
+        true => saved.validators.clone(),
+        false => ctx.validators.lock().unwrap().clone(),
+    };
     let target = ctx.target();
     let (final_url, final_get) = (target.url, ctx.opts.post.is_some() && target.post.is_none());
     let meta_changed = validators != saved.validators
         || final_url != saved.final_url
-        || final_get != saved.final_get;
+        || final_get != saved.final_get
+        || bytes_from != saved.bytes_from
+        || target.at_browser_final != saved.at_browser_final;
     let bytes: u64 = segments.iter().map(|s| s.cursor - s.start).sum();
     // Room left in memory for what arrives while the flush holds the writes.
     let ceiling = hold_ceiling(crate::ram::available());
@@ -5353,7 +5739,10 @@ async fn save_state(
         if meta_changed {
             saved.validators = validators;
             saved.final_url = final_url;
+            saved.came_over_https |= ctx.opts.came_over_https();
             saved.final_get = final_get;
+            saved.bytes_from = bytes_from;
+            saved.at_browser_final = target.at_browser_final;
             let s = saved.clone();
             tokio::task::spawn_blocking(move || match slow {
                 Some(disk) => disk.sync(|| s.write(&path)),
@@ -5377,7 +5766,10 @@ async fn save_state(
     let mut s = saved.clone();
     s.validators = validators;
     s.final_url = final_url;
+    s.came_over_https |= ctx.opts.came_over_https();
     s.final_get = final_get;
+    s.bytes_from = bytes_from;
+    s.at_browser_final = target.at_browser_final;
     // A save that claims no byte the last one didn't has nothing to flush: the first state of a
     // new download, a resume's new address (a signed link asked again) or validators. A flush
     // waits for all the disk still has to write, and a resume waited for it (#1328).
@@ -6123,6 +6515,7 @@ async fn get(
     let (mut url, mut headers) = (url, headers);
     // #2591: a 401 is a refusal the other IP family may not get only when no login was sent.
     let with_login = dress(client.rules.as_ref(), &url, &headers, None, false)
+        .0
         .contains_key(header::AUTHORIZATION)
         || !url.username().is_empty()
         || url.password().is_some();
@@ -6140,6 +6533,12 @@ async fn get(
         if let Some(transfer) = sites::wetransfer::transfer(&url) {
             let next =
                 wetransfer_file(client, &url, &transfer, &headers, site_agent, jar, cancel).await?;
+            headers = scoped_headers(&headers, &url, &next);
+            url = next;
+        }
+        // A game's page on itch.io (#2730): its button gives the file's address.
+        if let Some(file) = sites::itch::file_of(&url) {
+            let next = itch_file(client, &url, file, &headers, site_agent, jar, cancel).await?;
             headers = scoped_headers(&headers, &url, &next);
             url = next;
         }
@@ -6417,6 +6816,46 @@ async fn wetransfer_post(
     let answer = read_up_to(resp, API_INFO_MAX, cancel).await?;
     Ok((status, wait, answer))
 }
+
+/// The address of the file number `file` of a game's `page` on itch.io (#2730, `sites::itch`):
+/// the page asked with the download's headers there, then what its Download button asks, with the
+/// cookies the page set.
+async fn itch_file(
+    client: &Client,
+    page: &Url,
+    file: &str,
+    headers: &HeaderMap,
+    site_agent: bool,
+    jar: Option<&crate::cookies::CookieJar>,
+    cancel: &CancellationToken,
+) -> Result<Url, Error> {
+    let mut with = headers.clone();
+    for name in [header::RANGE, header::IF_RANGE] {
+        with.remove(name);
+    }
+    let answered = |resp: Response| match resp.status() {
+        StatusCode::OK => Ok(resp),
+        s if is_bot_check(s, resp.headers()) => Err(Error::BotCheck),
+        s => Err(Error::Status(s)),
+    };
+    let ask = build(client, page.clone(), None, &with, site_agent, jar).timeout(SITE_API_WAIT);
+    let resp = answered(cancellable(cancel, async { Ok(ask.send().await?) }).await?)?;
+    let at = resp.url().clone();
+    let mut with = scoped_headers(&with, page, &at);
+    add_cookies(&mut with, &set_cookies(resp.headers()));
+    let html = read_up_to(resp, PAGE_PEEK, cancel).await?;
+    let (to, form) = sites::itch::request(&at, &String::from_utf8_lossy(&html), file)
+        .ok_or(Error::GotWebPage)?;
+    let ask = build(client, to, Some(&Bytes::from(form)), &with, site_agent, jar)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .timeout(SITE_API_WAIT);
+    let resp = answered(cancellable(cancel, async { Ok(ask.send().await?) }).await?)?;
+    let answer = read_up_to(resp, API_INFO_MAX, cancel).await?;
+    sites::itch::read_answer(&answer).map_err(Error::Refused)
+}
+
+/// How long a site's own page or API may take to give a file's address (`itch_file`).
+const SITE_API_WAIT: Duration = Duration::from_secs(30);
 
 /// How long WeTransfer's API may take to give a file's address (`wetransfer_file`).
 const WETRANSFER_API_WAIT: Duration = Duration::from_secs(30);
@@ -7442,7 +7881,10 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 // others fill the cap. Below it the server most likely still counts a connection
                 // of ours that just closed (a shed or a split reconnects at once): retry as usual
                 // (benchmark 2026-10-29: retiring here left 50 MiB on one connection for 12 s).
+                // An expired address's refusal says nothing about connections (#2730): below.
+                let expired = e.link_dead() && sites::expiring(&target.url);
                 if e.refused()
+                    && !expired
                     && others
                     && let Some(limits) = &ctx.opts.host_limits
                 {
@@ -7490,6 +7932,8 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 }
                 let mut received = 0;
                 ctx.shared.conn(id, |c| received = c.downloaded);
+                // What was compared with a new address arrived too (`compare_kept`).
+                received += ctx.compared.load(Ordering::Relaxed);
                 if received > at_last_failure {
                     failures = 0;
                     busy.reset();
@@ -7585,10 +8029,7 @@ async fn receive_all(
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);
                 }
-                let asked = std::time::Instant::now();
-                let b = request(ctx, target, from - overlap, to).await?;
-                ctx.answered_in(asked.elapsed());
-                b
+                request(ctx, target, from - overlap, to).await?
             }
         };
         // One of our connections to the server until its body ends: a busy server's refused
@@ -7619,15 +8060,294 @@ enum Received {
 }
 
 /// `GET` bytes `[from, to)`; checks the server returned exactly that range of the same file.
-/// FTP: `REST from` and `RETR`.
+/// From a new address, nothing is taken before its copy is told for the download's file: by its
+/// first answer, which costs nothing, else by comparing what is on disk with it.
 async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
+    if target.mirror.is_some() {
+        let asked = std::time::Instant::now();
+        let body = request_mirror(ctx, target, from, to).await?;
+        ctx.answered_in(asked.elapsed());
+        return Ok(body);
+    }
+    // Another connection may have found the address ended and gone on to the next one.
+    let target = ctx.newest(target);
+    if ctx.vouched(&target) {
+        return Ok(request_part(ctx, &target, from, to).await?.body);
+    }
+    if ctx.may_tell(&target) {
+        let answer = request_part(ctx, &target, from, to).await?;
+        if ctx.tells_same(&answer) {
+            ctx.vouch(&target, &answer.at, None);
+            return Ok(answer.body);
+        }
+    }
+    let target = compare_kept(ctx, target).await?;
+    Ok(request_part(ctx, &target, from, to).await?.body)
+}
+
+/// Compare what is on disk with the copy at `target`, a new address whose server gives nothing
+/// to tell it for the download's file by. The few bytes each part re-reads before it goes on
+/// (`Options::verify_overlap`) tell another file, not another copy that differs here and there:
+/// the parts of both then made one file.
+///
+/// What it catches: any difference in the bytes saved, up to `kept::WHOLE` of them; past that,
+/// one that falls in the places compared (`kept::pieces`), so a file changed in a few bytes may
+/// still pass. What isn't on disk yet can't be compared at all. Only a checksum tells for sure.
+///
+/// One request after another, on one connection: the others wait for its outcome, so a server
+/// that limits connections has no more of them than it had. A failure is the connection's, tried
+/// again as any; what was compared until then isn't asked again, and counts as progress
+/// (`Ctx::compared`), so a line that cuts every answer short still gets there.
+///
+/// An address may end before the comparison does (a file host's link good for a while). The next
+/// one goes on with it only when its answer carries the marks all the answers before carried: the
+/// same copy. Else it begins again, for what was compared says nothing of another copy, and so at
+/// most [`COMPARISONS`] times while nothing new gets on the disk; then the download stops, its
+/// link expired.
+///
+/// The target compared: the download's newest, when another connection went on from `target`.
+async fn compare_kept(ctx: &Ctx, target: Target) -> Result<Target, Error> {
+    let mut comparing = ctx.comparing.lock().await;
+    let target = ctx.newest(&target);
+    if ctx.vouched(&target) {
+        return Ok(target);
+    }
+    if ctx.cancel.is_cancelled() {
+        return Err(Error::Cancelled);
+    }
+    let generation = target.generation;
+    let before = comparing.take();
+    if before
+        .as_ref()
+        .is_some_and(|c| c.generation == generation && c.differs)
+    {
+        *comparing = before;
+        return Err(Error::FileChanged);
+    }
+    let mut c = match before {
+        Some(c) if c.generation == generation && !c.left.is_empty() => c,
+        before => {
+            let saved = ctx.shared.with_planner(|p| p.save());
+            let on_disk = saved.iter().map(|s| s.cursor - s.start).sum();
+            match before.filter(|c| on_disk <= c.on_disk) {
+                Some(c)
+                    if !c.left.is_empty()
+                        && c.marks
+                            .as_ref()
+                            .is_some_and(|m| *m != Validators::default()) =>
+                {
+                    c
+                }
+                c => begin_comparing(ctx, &target, &saved, on_disk, c.map_or(0, |c| c.begun)),
+            }
+        }
+    };
+    let mut at = target.url.clone();
+    let result = loop {
+        if c.begun > COMPARISONS && !c.left.is_empty() {
+            break Err(Error::LinkExpired);
+        }
+        let Some((from, to)) = c.left.last().copied() else {
+            break Ok(());
+        };
+        // Another address than the pieces before were compared with: the same copy?
+        let same_as = c.marks.as_ref().filter(|_| c.generation != generation);
+        match compare_piece(ctx, &target, from, to, same_as).await {
+            // Told by the answer itself.
+            Ok(Compared::Known(from_there)) => {
+                at = from_there;
+                c.marks = None;
+                break Ok(());
+            }
+            Ok(Compared::Another) => {
+                let saved = ctx.shared.with_planner(|p| p.save());
+                c = begin_comparing(ctx, &target, &saved, c.on_disk, c.begun);
+            }
+            Ok(Compared::Same {
+                upto,
+                from_there,
+                marks,
+                ended,
+            }) => {
+                at = from_there;
+                c.generation = generation;
+                c.marks = Some(match c.marks.take() {
+                    None => *marks,
+                    Some(m) if m.same_copy(&marks) => m,
+                    Some(_) => Validators::default(),
+                });
+                ctx.compared.fetch_add(upto - from, Ordering::Relaxed);
+                c.left.pop();
+                if upto < to {
+                    c.left.push((upto, to));
+                }
+                if let Err(e) = ended {
+                    break Err(e);
+                }
+            }
+            Err(e) => {
+                if matches!(e, Error::FileChanged) {
+                    ctx.shared.event(format!(
+                        "The copy at {} is another one: it differs from what is on disk",
+                        target.url.host_str().unwrap_or("?")
+                    ));
+                    c.generation = generation;
+                    c.differs = true;
+                }
+                break Err(e);
+            }
+        }
+    };
+    if result.is_ok() {
+        ctx.vouch(&target, &at, c.marks.clone());
+        // Nothing of this comparison stays but how many were begun: another copy met at this
+        // address later (`other_server_copy`) is compared from the start.
+        c.left.clear();
+    }
+    *comparing = Some(c);
+    result.map(|()| target)
+}
+
+/// The comparison of what is `saved` with the copy at `target`, from the start, after `begun`
+/// others with as much on the disk.
+fn begin_comparing(
+    ctx: &Ctx,
+    target: &Target,
+    saved: &[crate::planner::SavedSegment],
+    on_disk: u64,
+    begun: u32,
+) -> Comparing {
+    let host = target.url.host_str().unwrap_or("?");
+    let mut left = crate::kept::pieces(saved, ctx.opts.cap());
+    left.reverse();
+    if begun == COMPARISONS && !left.is_empty() {
+        ctx.shared.event(format!(
+            "The addresses of {host} end before what is on disk was compared with their copy ({begun} tries): a fresh one is needed"
+        ));
+    } else if begun < COMPARISONS && !left.is_empty() {
+        ctx.shared.event(format!(
+            "Nothing {host} says tells whether its copy is this file: comparing {} of the {} on disk with it",
+            disk::human(left.iter().map(|(from, to)| to - from).sum()),
+            disk::human(on_disk),
+        ));
+    }
+    Comparing {
+        generation: target.generation,
+        left,
+        marks: None,
+        on_disk,
+        begun: begun.saturating_add(1),
+        differs: false,
+    }
+}
+
+/// What [`compare_piece`] found.
+enum Compared {
+    /// The answer, from this address, tells by itself that it is the download's file.
+    Known(Url),
+    /// The answer comes from another copy than the pieces compared before; none of it was read.
+    Another,
+    /// The bytes up to `upto` are those on disk; `ended`: why the answer stopped there, if that
+    /// is before the piece's end.
+    Same {
+        upto: u64,
+        from_there: Url,
+        /// What the answer says its copy is.
+        marks: Box<Validators>,
+        ended: Result<(), Error>,
+    },
+}
+
+/// One piece `[from, to)` of [`compare_kept`]: what arrives of it is compared, all of it or not.
+/// `same_as`: the marks of the copy the pieces before were compared with, at another address.
+async fn compare_piece(
+    ctx: &Ctx,
+    target: &Target,
+    from: u64,
+    to: u64,
+    same_as: Option<&Validators>,
+) -> Result<Compared, Error> {
+    let mut answer = request_part(ctx, target, from, to).await?;
+    if ctx.tells_same(&answer) {
+        return Ok(Compared::Known(answer.at));
+    }
+    if same_as.is_some_and(|m| !m.same_copy(&answer.marks)) {
+        return Ok(Compared::Another);
+    }
+    let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
+    let want = (to - from) as usize;
+    let mut theirs = Vec::with_capacity(want);
+    let ended = loop {
+        if theirs.len() >= want {
+            theirs.truncate(want);
+            break Ok(());
+        }
+        match cancellable(&ctx.cancel, answer.body.chunk()).await {
+            Ok(Some(chunk)) => theirs.extend_from_slice(&chunk),
+            Ok(None) => break Err(Error::ShortBody),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(e) => break Err(e),
+        }
+    };
+    // The connection (an FTP session, its login) serves the next piece.
+    if ended.is_ok() {
+        tokio::select! {
+            _ = ctx.cancel.cancelled() => return Err(Error::Cancelled),
+            () = answer.body.done(false) => {}
+        }
+    }
+    let (file, got) = (ctx.file.clone(), theirs.len());
+    let ours = tokio::task::spawn_blocking(move || read_at(&file, from, got))
+        .await
+        .expect("reader panicked")?;
+    if ours != theirs {
+        return Err(Error::FileChanged);
+    }
+    // They came over the network like any: the speed limits count them.
+    cancellable(&ctx.cancel, async {
+        ctx.shared.limiter.acquire(got as u64).await;
+        if let Some(g) = &ctx.opts.global {
+            g.acquire(got as u64).await;
+        }
+        Ok(())
+    })
+    .await?;
+    Ok(Compared::Same {
+        upto: from + got as u64,
+        from_there: answer.at,
+        marks: Box::new(answer.marks),
+        ended,
+    })
+}
+
+/// An answer to one request of [`request`].
+struct PartAnswer {
+    body: Body,
+    /// It carries the marks of the download's file (`Ctx::same_marks`).
+    same: bool,
+    /// Its copy's own marks.
+    marks: Validators,
+    /// Where it came from, after redirects.
+    at: Url,
+}
+
+/// One request of [`request`]. FTP: `REST from` and `RETR`.
+async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<PartAnswer, Error> {
+    let asked = std::time::Instant::now();
+    let _asking = Asking::new(ctx, target);
     if let Some(site) = &ctx.ftp {
         return match cancellable(&ctx.cancel, site.open_at(from, Some(ctx.size))).await {
             Ok(t) => {
                 if from > 0 {
                     ctx.learn_ranges(true);
                 }
-                Ok(Body::Ftp(t))
+                ctx.answered_in(asked.elapsed());
+                Ok(PartAnswer {
+                    body: Body::Ftp(t),
+                    same: false,
+                    marks: Validators::default(),
+                    at: target.url.clone(),
+                })
             }
             // REST refused ("not implemented", "syntax error") where it wasn't known to work.
             Err(Error::FtpReply {
@@ -7639,9 +8359,6 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
             }
             Err(e) => Err(e),
         };
-    }
-    if target.mirror.is_some() {
-        return request_mirror(ctx, target, from, to).await;
     }
     let if_range = ctx
         .validators
@@ -7680,6 +8397,7 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
             (Head::of(&resp), Body::Http(resp))
         }
     };
+    let took = asked.elapsed();
     // A resumed download asks nothing before its connections: the first one's answer is the
     // first it gets (#954).
     if let Some(seen) = ctx.shared.seen.get() {
@@ -7728,9 +8446,14 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
         }
         None => {}
     }
+    let same = ctx.same_marks(&head);
+    // Only a part known to be the file's teaches its digest: a new address's may be another
+    // copy's, which would then pass for the file by it.
+    let validated =
+        if_range.is_some() && (same || ctx.vouched(target) || ctx.holds_from(&head.url));
     match head.status {
         // A part of another file: its whole file's digest isn't the download's (#1577).
-        StatusCode::PARTIAL_CONTENT if !digest_agrees(ctx, if_range.is_some(), &head) => {
+        StatusCode::PARTIAL_CONTENT if !digest_agrees(ctx, validated, &head) => {
             return Err(Error::FileChanged);
         }
         StatusCode::PARTIAL_CONTENT => {
@@ -7738,12 +8461,12 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
             ctx.range_answered.notify_one();
         }
         // The same file under another ETag (each CDN node has its own): go on with the date.
-        StatusCode::OK if per_node_etag(ctx, if_range.as_ref(), &head) => {
+        StatusCode::OK if per_node_etag(ctx, target, if_range.as_ref(), &head) => {
             return Err(Error::RangesUnavailable);
         }
         // Another server's copy, after the address moved there (a file host's fresh link):
-        // its own ETag and date, the same length. Its validators are taken; the overlap check
-        // still compares the bytes on disk as each connection goes on.
+        // its own ETag and date, the same length. Its validators are taken, and the bytes on
+        // disk compared with its copy before any of it is (`compare_kept`).
         StatusCode::OK if other_server_copy(ctx, &head) => {
             return Err(Error::RangesUnavailable);
         }
@@ -7796,7 +8519,14 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     }
     ctx.answered
         .fetch_max(target.generation + 1, Ordering::SeqCst);
-    Ok(body)
+    // The answer's own time: a comparison before it (`compare_kept`) isn't the server's.
+    ctx.answered_in(took);
+    Ok(PartAnswer {
+        body,
+        same,
+        marks: marks_of(&head),
+        at: head.url,
+    })
 }
 
 /// `GET` bytes `[from, to)` of a mirror (#1693, `Target::mirror`): only its part of the same file
@@ -7884,6 +8614,11 @@ async fn vet_mirrors(ctx: &Ctx) {
     ctx.shared.event(format!(
         "Comparing {n} mirror(s) with the download's own address"
     ));
+    // The own address, when it is a new one, is told for the download's file first: that may take
+    // longer than the mirrors may (a failure is met again below, and by the connections).
+    if !ctx.vouched(&own) {
+        drop(request(ctx, &own, 0, 1).await);
+    }
     let ranges = crate::mirrors::sample_ranges(ctx.size);
     let compared = tokio::time::timeout(VET_WAIT, async {
         let own_bytes = match sample(ctx, &own, &ranges).await {
@@ -8198,8 +8933,9 @@ fn same_file(ctx: &Ctx, resp: &Head) -> bool {
 
 /// A full answer to an ETag `If-Range` that still matches by length and Last-Modified: the
 /// ETag differs per node (CDNs, mirrors), not the file. The ETag is dropped for the rest of the
-/// download, so the next request validates with the date (and the overlap check).
-fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
+/// download, so the next request validates with the date (and the overlap check). At a new
+/// address, what is on disk is compared first: the date alone doesn't tell for two ETags.
+fn per_node_etag(ctx: &Ctx, target: &Target, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     let mut v = ctx.validators.lock().unwrap();
     // Sent with an ETag (dates never start with a quote) — possibly one another connection has
     // just dropped, so don't compare it with the current one.
@@ -8218,32 +8954,45 @@ fn per_node_etag(ctx: &Ctx, sent: Option<&HeaderValue>, resp: &Head) -> bool {
     if same {
         v.etag = None;
         v.etag_host = None;
+        if !ctx.vouched(target) {
+            ctx.vouched.lock().unwrap().doubtful = true;
+        }
     }
     same
 }
 
-/// A full answer from a server other than the one the download's validators came from (its
-/// address moved: Rapidgator's fresh link may be on another of its servers, whose copy of the
-/// file has its own ETag and date), with the file's length and validators of its own: that
-/// server's are taken for the rest of the download, so its ranges are asked with them.
-fn other_server_copy(ctx: &Ctx, resp: &Head) -> bool {
-    let mut v = ctx.validators.lock().unwrap();
-    let host = resp.url.host_str();
-    let theirs = Validators {
+/// The validators and digests an answer carries.
+fn marks_of(resp: &Head) -> Validators {
+    Validators {
         digests: digests_of(&resp.headers),
         ..Validators::from_response(
             header_str(&resp.headers, header::ETAG),
             header_str(&resp.headers, header::LAST_MODIFIED),
             header_str(&resp.headers, header::DATE),
-            host,
+            resp.url.host_str(),
         )
-    };
+    }
+}
+
+/// A full answer from a server other than the one the download's validators came from (its
+/// address moved: Rapidgator's fresh link may be on another of its servers, whose copy of the
+/// file has its own ETag and date), with the file's length and validators of its own: that
+/// server's are taken for the rest of the download, so its ranges are asked with them, once what
+/// is on disk was compared with its copy.
+fn other_server_copy(ctx: &Ctx, resp: &Head) -> bool {
+    let mut v = ctx.validators.lock().unwrap();
+    let host = resp.url.host_str();
+    let theirs = marks_of(resp);
     let same = is_other_server_copy(&v, &theirs, &resp.url, resp.len == Some(ctx.size));
     if same {
         ctx.shared.event(format!(
             "{} has its own copy of the file (same size): going on with its version",
             host.unwrap_or("?")
         ));
+        // Its marks say nothing of the bytes on disk: those are compared first (`compare_kept`).
+        let mut vouched = ctx.vouched.lock().unwrap();
+        vouched.generation = 0;
+        vouched.doubtful = true;
         *v = theirs;
     }
     same
@@ -8412,7 +9161,7 @@ fn header_str(h: &HeaderMap, name: header::HeaderName) -> Option<&str> {
 /// program's with its own 403 page ("Access Denied", served by `AkamaiGHost`, #771), where a
 /// browser gets the file. The site's own 403 behind Akamai comes from its servers, not the edge's
 /// page, and stays a plain refusal.
-pub(crate) fn is_bot_check(status: StatusCode, h: &HeaderMap) -> bool {
+pub fn is_bot_check(status: StatusCode, h: &HeaderMap) -> bool {
     status == StatusCode::FORBIDDEN
         && (h
             .get("cf-mitigated")
@@ -9974,6 +10723,16 @@ mod tests {
         headers.insert(header::REFERER, page.as_str().parse().unwrap());
         headers.insert(header::AUTHORIZATION, "Bearer x".parse().unwrap());
         assert_eq!(pages_of(&opts, &headers), vec![page.clone()]);
+        // A Referer sent cut (`headers_at_end`): its page is still the one asked.
+        let cut = Options {
+            referer_page: Some(page.clone()),
+            ..Default::default()
+        };
+        headers.insert(
+            header::REFERER,
+            HeaderValue::from_static("https://www.example.com/"),
+        );
+        assert_eq!(pages_of(&cut, &headers), vec![page.clone()]);
         let old = Url::parse("https://files.example.net/f/Film.mkv?token=old").unwrap();
         let link = Url::parse("https://files.example.net/f/Film.mkv?token=new").unwrap();
         assert!(!scoped_headers(&headers, &old, &page).contains_key(header::AUTHORIZATION));
@@ -10624,6 +11383,37 @@ mod tests {
         assert!(
             !port.contains_key(header::COOKIE),
             "another port is another origin"
+        );
+    }
+
+    /// To where the browser's download ended, the Referer goes as the browser sent it there.
+    #[test]
+    fn the_referer_goes_where_the_browser_ended_as_browsers_send_it() {
+        let page = "https://site.test/f/7?step=2";
+        let link: Url = "https://site.test/d/7".parse().unwrap();
+        let sent = |referer: &'static str, end: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::REFERER, HeaderValue::from_static(referer));
+            let h = headers_at_end(&h, &link, &end.parse().unwrap());
+            h.get(header::REFERER)
+                .map(|v| v.to_str().unwrap().to_owned())
+        };
+        assert_eq!(sent(page, "https://site.test/a.zip").as_deref(), Some(page));
+        for end in ["https://files.test/a.zip", "https://site.test:8443/a.zip"] {
+            assert_eq!(
+                sent(page, end).as_deref(),
+                Some("https://site.test/"),
+                "{end}"
+            );
+        }
+        assert_eq!(sent(page, "http://files.test/a.zip"), None);
+        assert_eq!(
+            sent("file:///home/a.html", "https://files.test/a.zip"),
+            None
+        );
+        assert_eq!(
+            sent("http://site.test:81/f", "http://files.test/a.zip").as_deref(),
+            Some("http://site.test:81/")
         );
     }
 

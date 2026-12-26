@@ -886,7 +886,7 @@ impl Properties {
         kit::info_row(
             ui,
             &file_type(&item.file_name, &ext),
-            &crate::i18n::isolate(&item.file_name),
+            &crate::i18n::file_name(&item.file_name),
             None,
         );
         if complete {
@@ -1307,14 +1307,11 @@ impl Properties {
         use crate::phonekit::{self as kit, DialogOut, FormOut};
         if let Some((f, d)) = &mut self.phone.dialog {
             let f = *f;
-            let mut out = kit::dialog(
+            let out = kit::dialog(
                 ctx,
-                kit::on_top(ctx, egui::Id::unique(("phone-properties-dialog", self.id))),
+                egui::Id::unique(("phone-properties-dialog", self.id)),
                 d,
             );
-            if out == DialogOut::Open && kit::back_pressed(ctx) {
-                out = DialogOut::Cancelled;
-            }
             match out {
                 DialogOut::Open | DialogOut::Confirmed => {}
                 DialogOut::Cancelled => self.phone.dialog = None,
@@ -1392,7 +1389,7 @@ impl Properties {
             let f = *f;
             let out = kit::form_sheet(
                 ctx,
-                kit::on_top(ctx, egui::Id::unique(("phone-properties-form", self.id))),
+                egui::Id::unique(("phone-properties-form", self.id)),
                 form,
             );
             match (f, out) {
@@ -1493,6 +1490,7 @@ mod tests {
 
     fn torrent_spec() -> crate::torrents::TorrentSpec {
         crate::torrents::TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "0123456789abcdef0123456789abcdef01234567".into(),
             files: None,

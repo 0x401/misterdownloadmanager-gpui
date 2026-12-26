@@ -283,6 +283,7 @@ pub(crate) async fn magnet_status(
         name: m.filename,
         files,
         partial: false,
+        some_left: false,
     })
 }
 

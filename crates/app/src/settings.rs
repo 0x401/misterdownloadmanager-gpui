@@ -267,6 +267,9 @@ pub struct Settings {
     /// Its frame's width, dragged with its splitter.
     pub preview_width: u32,
     pub view: Option<crate::app::View>,
+    /// View → Toolbar (#2741): its buttons, their order and their look (toolbar.rs).
+    #[serde(deserialize_with = "crate::toolbar::or_standard")]
+    pub toolbar: crate::toolbar::Layout,
     /// View → Dark Mode support (IDM 6.37): follow Windows' dark app mode; off = always light.
     pub dark_mode_support: bool,
     /// View → Always dark (#60): dark whatever the system says (a desktop that reports no
@@ -318,6 +321,9 @@ pub struct Settings {
     pub launch_on_startup: bool,
     /// View → Language: a catalog's code (`ar`, `pt-br`…); `None` follows Windows.
     pub language: Option<String>,
+    /// View → Layout direction (#2741): windows laid out as the language is written, or always
+    /// left to right or right to left.
+    pub layout_direction: crate::direction::Layout,
     /// The language has been chosen once (in the installer's wizard or the first start's
     /// picker); until then the first start asks (langpick.rs).
     pub language_asked: bool,
@@ -691,9 +697,15 @@ pub struct Settings {
     /// Torrent settings → "Watch this folder for .torrent files" (#2738): empty (the default):
     /// none. Each .torrent new there is added (`torrentwatch.rs`).
     pub torrent_watch_dir: String,
-    /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
+    /// … "Add them without asking": straight away, as Watched folder... says, instead of Add
     /// torrent for each (off by default).
     pub torrent_watch_quiet: bool,
+    /// Watched folder...: where its torrents are saved (empty: the Torrents category's folder).
+    pub torrent_watch_save: String,
+    /// … added without starting them (they wait in the main queue), when added without asking.
+    pub torrent_watch_later: bool,
+    /// … what becomes of the .torrent once added (left where it is by default).
+    pub torrent_watch_after: crate::torrentwatch::After,
     /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
     /// banned from a torrent's Peers tab lands here); empty by default.
     pub torrent_banned: Vec<String>,
@@ -940,6 +952,7 @@ impl Default for Settings {
             show_categories: true,
             branches: [true, false, false, false],
             preview_pane: false,
+            toolbar: Default::default(),
             preview_width: crate::preview::DEFAULT_WIDTH,
             view: None,
             dark_mode_support: true,
@@ -958,6 +971,7 @@ impl Default for Settings {
             limits_warn: true,
             launch_on_startup: false,
             language: None,
+            layout_direction: Default::default(),
             language_asked: false,
             helpers_asked: false,
             category_folders_initialized: false,
@@ -1081,6 +1095,9 @@ impl Default for Settings {
             torrent_extra_trackers: Vec::new(),
             torrent_watch_dir: String::new(),
             torrent_watch_quiet: false,
+            torrent_watch_save: String::new(),
+            torrent_watch_later: false,
+            torrent_watch_after: crate::torrentwatch::After::Keep,
             torrent_banned: Vec::new(),
             torrent_excluded: Vec::new(),
             torrent_create_folder: true,
@@ -2107,6 +2124,7 @@ pub fn share_video_settings(s: &Settings) {
     mdm_tools::video::set_chapters(s.video_chapters);
     mdm_tools::video::set_split_chapters(s.video_split_chapters);
     mdm_tools::video::set_cover(s.video_cover);
+    mdm_tools::video::set_interface_language(crate::i18n::code());
     // Shared at every frame: written only when it changed.
     if *SOUND_LANGUAGE.read().unwrap_or_else(|e| e.into_inner()) != s.video_sound_language {
         *SOUND_LANGUAGE.write().unwrap_or_else(|e| e.into_inner()) = s.video_sound_language.clone();

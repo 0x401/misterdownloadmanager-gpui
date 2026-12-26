@@ -127,6 +127,7 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
         }
     }
     crate::i18n::set_lang(settings.language.as_deref());
+    crate::direction::set(settings.layout_direction);
     // And its interface size (#262): the window is made before the zoom applies, so its size is
     // given zoomed (brought inside the screen at its first frame).
     let zoom = crate::scale::startup(settings.interface_size);
@@ -1222,7 +1223,9 @@ impl ReportWindow {
             if let Ok(exe) = std::env::current_exe() {
                 // An update may have replaced it meanwhile.
                 let exe = mdm_tools::update::program_place(exe);
-                let _ = std::process::Command::new(exe).spawn();
+                if let Err(e) = crate::launch::start(&mut std::process::Command::new(&exe)) {
+                    tracing::error!("MDM couldn't start again: {}: {e}", exe.display());
+                }
             }
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }

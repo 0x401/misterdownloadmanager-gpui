@@ -83,11 +83,13 @@ function hostProblem(error) {
 // ran; "Native host has exited.": it stopped before it answered). They name no address.
 const browserWords = (error) => String((error && error.message) || error || "").trim().slice(0, 300);
 
-// `message` as it goes to the host: with the browser and the extension's version.
+// `message` as it goes to the host: with the browser and the extension's version, and without the
+// half an emoji leaves where a text was cut inside it: the host refuses the whole message for one.
 async function stamped(message) {
   const app = await APP_NAME;
   const brands = app ? [...BRANDS, app] : BRANDS;
-  return { ...message, userAgent: navigator.userAgent, brands, v: VERSION };
+  const sent = { ...message, userAgent: navigator.userAgent, brands, v: VERSION };
+  return JSON.parse(JSON.stringify(sent, (_, v) => (typeof v === "string" ? v.replace(/\p{Surrogate}/gu, "") : v)));
 }
 
 // A message to this computer's MDM, through its host: only ever this computer's, whatever "Send
@@ -3880,6 +3882,9 @@ const OPENED = {
   WMV: ["video/x-ms-wmv"],
   AVI: ["video/x-msvideo", "video/avi"],
   MKV: ["video/x-matroska"],
+  WEBM: ["video/webm"],
+  FLAC: ["audio/flac", "audio/x-flac"],
+  OPUS: ["audio/opus"],
 };
 // Drive opens an inline PDF here for its Print command. Keep the response in the viewer
 // before Chromium can turn it into an attachment, and through the normal capture callbacks.

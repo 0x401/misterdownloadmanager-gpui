@@ -157,7 +157,7 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_BrowserNative_nati
 }
 
 /// `BrowserNative.nativeShowTab(name)`: the browser's bottom bar asked for another of MDM's
-/// pages (`downloads`, `queues`, `settings`): MDM's screen shows it when it comes to the front.
+/// pages (`downloads`, `home`, `queues`, `settings`): MDM's screen shows it when it comes to the front.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_misterdownloadmanager_android_BrowserNative_nativeShowTab<
     'local,

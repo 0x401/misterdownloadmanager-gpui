@@ -499,21 +499,23 @@ shot 04-back-in-front
 echo "== turned, and on a tablet's screen: the same app goes on (no restart, no crash)"
 pid=$(adb shell pidof "$PKG" | tr -d '\r')
 adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1
+upright=$(adb shell wm size | tr -d '\r' | sed -n 's/^Physical size: //p')
+turn_screen 1 "${upright#*x}x${upright%x*}"
 sleep 5
 shot 05-landscape
-adb shell settings put system user_rotation 0
+turn_screen 0 "$upright"
 # A 10-inch tablet's screen (800 x 1280 dp), as a large screen or an unfolded phone gives it.
 adb shell wm size 1600x2560
 adb shell wm density 320
 sleep 6
 shot 06-tablet
-adb shell settings put system user_rotation 1
+turn_screen 1 2560x1600
 sleep 5
 shot 07-tablet-landscape
-adb shell settings put system user_rotation 0
+turn_screen 0 1600x2560
 adb shell wm size reset
 adb shell wm density reset
+wait_for 20 screen_is "$upright" || fail "the screen isn't the phone's own again ($upright)"
 sleep 4
 now=$(adb shell pidof "$PKG" | tr -d '\r')
 [ -n "$now" ] || fail "the app ended when the screen turned or grew"

@@ -306,20 +306,21 @@ pub(crate) async fn add_magnet(http: &Http, token: &str, magnet: &str) -> Result
 
 /// `GET torrents/info/{id}`; a torrent waiting for its files to be chosen gets the ones ticked in
 /// Add torrent, `chosen` (`POST torrents/selectFiles/{id}`, `files` their ids comma-separated;
-/// None: `all`). A ticked file it doesn't list: nothing is selected.
+/// None: `all`, but for those `skip` leaves out). A ticked file it doesn't list, or every file
+/// left out: nothing is selected.
 pub(crate) async fn torrent_status(
     http: &Http,
     token: &str,
     id: &str,
     chosen: Option<&[String]>,
+    skip: Option<&crate::torrents::Skip>,
 ) -> Result<crate::torrents::Status, Fault> {
     let id = crate::plain_id(id)?;
     let rest = &http.services.rd.rest;
     let url = rest.join(&format!("torrents/info/{id}")).expect("relative");
     let info: crate::torrents::RdInfo = http.json(http.get(&url).bearer(token), fault).await?;
     if info.status == "waiting_files_selection" {
-        let files = crate::torrents::rd_selection(&info, chosen)
-            .map_err(|p| Fault::Service(mdm_engine::ServiceFault::ChosenFileMissing(p)))?;
+        let files = crate::torrents::rd_selection(&info, chosen, skip).map_err(Fault::Service)?;
         let url = rest
             .join(&format!("torrents/selectFiles/{id}"))
             .expect("relative");

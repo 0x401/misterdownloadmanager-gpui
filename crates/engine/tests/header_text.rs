@@ -142,11 +142,14 @@ async fn a_downloads_headers_go_as_they_came() {
         headers.insert("x-own", bytes("\u{645}\u{644}\u{641}"));
         let mut opts = Options {
             browser_first: *browser_first,
-            rule_headers: Some(RuleHeaders::new(|_| {
-                let mut h = HeaderMap::new();
-                h.insert("x-rule", bytes("\u{159}\u{ed}zen\u{ed}"));
-                h
-            })),
+            rule_headers: Some(RuleHeaders::new(
+                |_| {
+                    let mut h = HeaderMap::new();
+                    h.insert("x-rule", bytes("\u{159}\u{ed}zen\u{ed}"));
+                    h
+                },
+                false,
+            )),
             ..opts()
         };
         opts.speak_as("Agent/1 (Z\u{fc}rich)".into());

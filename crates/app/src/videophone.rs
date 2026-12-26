@@ -932,11 +932,6 @@ impl VideoDialog {
         };
         let what = *what;
         let out = kit::dialog(ctx, id.with(("d", what as u8)), d);
-        // Back cancels the dialog, not the page.
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            self.phone_ui.dialog = None;
-            return;
-        }
         match out {
             DialogOut::Open => {}
             DialogOut::Cancelled | DialogOut::Confirmed => self.phone_ui.dialog = None,
@@ -965,6 +960,7 @@ impl VideoDialog {
                         if let Some(l) = &mut self.list {
                             l.phone_pick(i, merge);
                         }
+                        self.follow_subtitles_only();
                     }
                 }
                 if what == Pick::Subtitles || what == Pick::Sound {
@@ -981,10 +977,6 @@ impl VideoDialog {
         let now = *now;
         let id = egui::Id::unique("video-phone-many");
         let out = kit::dialog(ctx, id, d);
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            self.phone_ui.many = None;
-            return None;
-        }
         match out {
             DialogOut::Confirmed => {
                 self.phone_ui.many = None;

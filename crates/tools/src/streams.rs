@@ -65,6 +65,19 @@ impl Helper {
             Helper::Refused(what) => format!("the site refused MDM's connection ({what})"),
         }
     }
+
+    /// The refusal, when what was refused went without a site rule's sign-in, kept back from its
+    /// http address (`pieces::refused_without`): it names the rule's box.
+    pub(crate) fn kept_back(&self) -> Option<&str> {
+        let Helper::Refused(what) = self else {
+            return None;
+        };
+        [401, 403]
+            .iter()
+            .filter_map(|s| reqwest::StatusCode::from_u16(*s).ok())
+            .any(|s| what.ends_with(&mdm_engine::Error::RuleKeptBack(s).to_string()))
+            .then_some(what)
+    }
 }
 
 /// One stream of a choice as the engine downloads it.
@@ -560,6 +573,16 @@ impl Unlocker for StreamLink {
 pub struct Engine {
     pub handle: tokio::runtime::Handle,
     pub opts: mdm_engine::Options,
+    /// What named the page's address (the page it was picked on, its Referer) came over HTTPS
+    /// (`ruleheaders::over_https`), as the page itself may not have.
+    pub named_over_https: bool,
+}
+
+impl Engine {
+    /// Whether the streams `page` names count as named over HTTPS.
+    pub(crate) fn over_https(&self, page: &str) -> bool {
+        self.named_over_https || crate::ruleheaders::over_https([Some(page)])
+    }
 }
 
 /// The engine's download under way and its speed limit, shared with [`crate::video::VideoJob`]:
@@ -762,7 +785,7 @@ pub fn fetch(
         let chunk = match &s.kind {
             Kind::File { chunk } => *chunk,
             Kind::Hls { .. } | Kind::Dash(_) => {
-                match fetch_pieces(plan, i, &mut known, engine, relink, current, report) {
+                match fetch_pieces(plan, i, &mut known, engine, page, relink, current, report) {
                     Fetched::Done => continue,
                     other => return other,
                 }
@@ -771,6 +794,11 @@ pub fn fetch(
         let mut opts = engine.opts.clone();
         opts.unlocker = Some(Arc::new(StreamLink::new(s, relink.clone())));
         opts.request_cap = chunk;
+        // The page named the stream's address (`RuleHeaders::after_https`).
+        opts.rule_headers = opts
+            .rule_headers
+            .take()
+            .map(|r| r.after_https(engine.over_https(page.as_str())));
         opts.speed_limit = current.limit();
         // yt-dlp's headers are the stream's: no other User-Agent, address, type or form.
         if let Some((_, ua)) = s
@@ -845,27 +873,49 @@ enum Unlisted {
 /// megabytes.
 const PLAYLIST_MOST: usize = 64 << 20;
 
+/// A stream's pieces ([`list_pieces`]).
+struct Listed {
+    pieces: Vec<crate::pieces::Piece>,
+    browser: Option<Connection>,
+    /// The page or the playlist came over HTTPS: a site rule's sign-in then doesn't go to a
+    /// piece or a key on plain HTTP, unless its box says so (`pieces::site_rules`).
+    secure: bool,
+}
+
 /// The pieces of stream `s` (an HLS playlist fetched and read, DASH's as yt-dlp listed them),
 /// and the browser-like connection when the playlist only came on it (#1289: its site's bot
-/// check refused MDM's own connection; its pieces then start on it).
+/// check refused MDM's own connection; its pieces then start on it). `secure`: the video's page
+/// came over HTTPS; [`Listed::secure`] says so of what named the pieces.
 async fn list_pieces(
     s: &Stream,
     opts: &mdm_engine::Options,
-) -> Result<(Vec<crate::pieces::Piece>, Option<Connection>), Unlisted> {
+    secure: bool,
+) -> Result<Listed, Unlisted> {
     use crate::pieces::Unlisted as U;
     let (extra, extra_key) = match &s.kind {
-        Kind::Dash(p) => return Ok((p.clone(), None)),
+        Kind::Dash(p) => {
+            return Ok(Listed {
+                pieces: p.clone(),
+                browser: None,
+                secure: secure || s.url.scheme() == "https",
+            });
+        }
         Kind::Hls { extra, extra_key } => (extra.as_deref(), extra_key.as_deref()),
         Kind::File { .. } => return Err(Unlisted::Failed("not a stream in pieces".into())),
     };
     let failed = |e: String| Unlisted::Failed(format!("the playlist: {e}"));
     let headers = header_map(&s.headers);
     // The playlist's host can have a site rule of its own, as its pieces' can (#3285).
-    let resp = crate::pieces::Direct::new(opts)
-        .get(&s.url, &headers)
+    let (resp, kept_back) = crate::pieces::Direct::new(opts)
+        .get(&s.url, &headers, secure)
         .await
         .map_err(failed)?;
     let status = resp.status();
+    let refused_with = resp.headers().clone();
+    let refusal = || {
+        crate::pieces::refused_without(kept_back, status, &refused_with)
+            .unwrap_or_else(|| format!("the server answered {status}"))
+    };
     // Ok: the playlist; Err: refused the way a site's bot check refuses a program's connection.
     let own = if status.is_success() {
         // Its pieces' addresses are taken from where it ended up, as hlsnative takes them.
@@ -882,24 +932,29 @@ async fn list_pieces(
             false => Ok((base, text)),
         }
     } else if refused_as_program(status, resp.headers()) {
-        Err(format!("the server answered {status}"))
+        Err(refusal())
     } else {
-        return Err(failed(format!("the server answered {status}")));
+        return Err(failed(refusal()));
     };
     let (base, text, browser) = match own {
         Ok((base, text)) => (base, text, None),
         Err(why) => {
-            let (base, text, b) = browser_playlist(s, opts, headers, &why).await?;
+            let (base, text, b) = browser_playlist(s, opts, headers, secure, &why).await?;
             (base, text, Some(b))
         }
     };
+    let secure = secure || s.url.scheme() == "https" || base.scheme() == "https";
     let pieces = crate::pieces::hls(&text, &base, extra, extra_key).map_err(|e| match e {
         U::Live => Unlisted::Helper(Helper::Live),
         U::Protected(_) => Unlisted::Helper(Helper::Protected),
         U::NoPieces => Unlisted::Failed("the playlist lists no pieces".into()),
         U::BadIv => Unlisted::Failed("the playlist gives a key a malformed IV".into()),
     })?;
-    Ok((pieces, browser))
+    Ok(Listed {
+        pieces,
+        browser,
+        secure,
+    })
 }
 
 /// Whether `status` is how a site's bot check may refuse a program's connection to a stream
@@ -928,25 +983,40 @@ fn is_playlist(text: &str) -> bool {
 /// connects, as a download's file is (#668, #3370): where it ended up, its text, and that
 /// connection, which its pieces then go on. Refused that way too, or no such connection in this
 /// build (Windows 7's): the stream is yt-dlp's to download, as every stream was before MDM's
-/// engine took them ([`Helper::Refused`]).
+/// engine took them ([`Helper::Refused`]). Refused for want of a site rule's sign-in, the
+/// refusal ends with the rule's box ([`Helper::kept_back`]).
 async fn browser_playlist(
     s: &Stream,
     opts: &mdm_engine::Options,
     headers: HeaderMap,
+    secure: bool,
     why: &str,
 ) -> Result<(Url, String, Connection), Unlisted> {
-    let refused =
-        |more: &str| Unlisted::Helper(Helper::Refused(format!("the playlist: {why}{more}")));
+    let refused_as = |what: String| Unlisted::Helper(Helper::Refused(what));
+    let refused = |more: &str| refused_as(format!("the playlist: {why}{more}"));
     if !browserlike::AVAILABLE {
         return Err(refused(""));
     }
-    let as_browser = |e: mdm_engine::Error| refused(&format!("; the way a browser connects: {e}"));
+    let as_browser = |e: mdm_engine::Error| {
+        // No answer that way: MDM's own connection's refusal is the last one.
+        let own = refused("");
+        match &own {
+            Unlisted::Helper(h) if h.kept_back().is_some() => own,
+            _ => refused(&format!("; the way a browser connects: {e}")),
+        }
+    };
     let b = Connection::new(opts, &s.url, &headers).map_err(as_browser)?;
     let cancel = CancellationToken::new();
+    let rules = crate::pieces::site_rules(secure);
     let mut answer = b
-        .get(s.url.clone(), headers, crate::pieces::site_headers, &cancel)
+        .get(s.url.clone(), headers, rules.clone(), &cancel)
         .await
         .map_err(as_browser)?;
+    if let Some(why) =
+        crate::pieces::refused_without(rules.kept_back(), answer.status, &answer.headers)
+    {
+        return Err(refused_as(format!("the playlist: {why}")));
+    }
     if !answer.status.is_success() {
         return Err(refused(&format!(
             "; the way a browser connects too ({})",
@@ -975,17 +1045,27 @@ async fn browser_playlist(
 /// Stream `i` of `plan`, in pieces: listed, downloaded several at once into its pieces' folder
 /// (a stop keeps the pieces whole), joined into its file. A piece refused has the stream asked of
 /// yt-dlp again (`relink`) for today's list.
+#[allow(clippy::too_many_arguments)]
 fn fetch_pieces(
     plan: &Plan,
     i: usize,
     known: &mut [Option<u64>],
     engine: &Engine,
+    page: &Url,
     relink: &Relink,
     current: &Current,
     report: &dyn Report,
 ) -> Fetched {
     let s = &plan.streams[i];
-    let (list, browser) = match engine.handle.block_on(list_pieces(s, &engine.opts)) {
+    let page_secure = engine.over_https(page.as_str());
+    let listed = engine
+        .handle
+        .block_on(list_pieces(s, &engine.opts, page_secure));
+    let Listed {
+        pieces: list,
+        browser,
+        secure,
+    } = match listed {
         Ok(l) => l,
         Err(Unlisted::Helper(why)) => return Fetched::Helper(why),
         Err(Unlisted::Failed(e)) => return Fetched::Failed(e),
@@ -1004,8 +1084,11 @@ fn fetch_pieces(
                 return Err("stopped".into());
             }
             handle
-                .block_on(list_pieces(&s, &opts))
-                .map(|(pieces, _)| pieces)
+                .block_on(list_pieces(&s, &opts, page_secure))
+                .map(|l| crate::pieces::NewList {
+                    pieces: l.pieces,
+                    secure: l.secure,
+                })
                 .map_err(|e| match e {
                     Unlisted::Failed(e) => e,
                     Unlisted::Helper(h) => h.english(),
@@ -1019,6 +1102,7 @@ fn fetch_pieces(
         list,
         crate::pieces::Target::Join(s.path.clone(), s.format_id.clone()),
         header_map(&s.headers),
+        secure,
         engine.opts.clone(),
         current.limiter.clone(),
         token.clone(),
@@ -1505,7 +1589,9 @@ mod tests {
         let opts = mdm_engine::Options::default();
         for rules in [vec![], vec![rule]] {
             crate::proc::set_site_rules(&rules);
-            let got = rt.block_on(list_pieces(&s, &opts)).map(|(p, _)| p.len());
+            let got = rt
+                .block_on(list_pieces(&s, &opts, false))
+                .map(|l| l.pieces.len());
             crate::proc::set_site_rules(&[]);
             assert!(matches!(got, Ok(3)));
         }
@@ -1567,8 +1653,8 @@ mod tests {
                 available_at: None,
             };
             let got = rt
-                .block_on(list_pieces(&s, &mdm_engine::Options::default()))
-                .map(|(p, browser)| (p.len(), browser.is_some()));
+                .block_on(list_pieces(&s, &mdm_engine::Options::default(), false))
+                .map(|l| (l.pieces.len(), l.browser.is_some()));
             crate::proc::set_site_rules(&[]);
             assert!(
                 matches!(got, Ok((3, browser)) if browser != check.is_empty()),
@@ -1684,7 +1770,12 @@ mod tests {
                 let dir = tempfile::tempdir().unwrap();
                 let shared = Arc::new(crate::pieces::Shared::default());
                 let ended = rt.block_on(async {
-                    let Ok((mut pieces, browser)) = list_pieces(&s, &opts).await else {
+                    let Ok(Listed {
+                        mut pieces,
+                        browser,
+                        secure,
+                    }) = list_pieces(&s, &opts, false).await
+                    else {
                         return None;
                     };
                     assert_eq!(browser.is_some(), *as_browser, "{what}");
@@ -1697,6 +1788,7 @@ mod tests {
                         pieces,
                         crate::pieces::Target::Join(dir.path().join("v.ts"), "test".into()),
                         HeaderMap::new(),
+                        secure,
                         opts.clone(),
                         Arc::new(mdm_engine::limiter::Limiter::new(None)),
                         CancellationToken::new(),
@@ -1741,6 +1833,148 @@ mod tests {
         }
     }
 
+    /// A site rule's box about http addresses, for a playlist, a key and a piece on plain HTTP:
+    /// named over HTTPS (the page's, the playlist's address), they come with the box ticked or
+    /// with a rule for `http://…` itself; without either, the failure names the box. Named over
+    /// plain HTTP, they come as they always did. On both connections. A server that refuses
+    /// programs is asked the way a browser connects before the box is named: it may want no
+    /// sign-in at all, and what was asked for then comes, whatever the box.
+    #[test]
+    fn a_site_rules_choice_about_http_addresses() {
+        use mdm_ipc::siterules::SiteRule;
+        use mdm_labserver::{Config, LabServer};
+        let _rules = crate::proc::GLOBAL_PROXY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = |tls: bool| {
+            rt.block_on(LabServer::start(Config {
+                tls,
+                ..Config::default()
+            }))
+            .unwrap()
+        };
+        let ways: &[bool] = if browserlike::AVAILABLE {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        // What the plain address asks for: the sign-in, a browser's connection, both.
+        let checks = [
+            (true, false, "require_cookie=rule=1"),
+            (false, true, "refuse_programs=403"),
+            (true, true, "refuse_programs=403&require_cookie=rule=1"),
+        ];
+        let cases: Vec<_> = ways
+            .iter()
+            .flat_map(|way| checks.map(|check| (*way, check)))
+            .collect();
+        let plain = lab(false);
+        for from_https in [true, false] {
+            let from = lab(from_https);
+            let opts = mdm_engine::Options {
+                extra_roots: from.ca_der().into_iter().collect(),
+                ..Default::default()
+            };
+            for (site, http_too) in [("", false), ("", true), ("http://", false)] {
+                for what in ["playlist", "key", "piece"] {
+                    for (as_browser, (sign_in, no_programs, check)) in &cases {
+                        let case = format!(
+                            "{what}, from https {from_https}, rule {site:?}, box {http_too}, as a browser {as_browser}, {check}"
+                        );
+                        crate::proc::set_site_rules(&[SiteRule {
+                            site: format!("{site}127.0.0.1:{}", plain.addr().port()),
+                            headers: vec![("Cookie".into(), "rule=1".into())],
+                            http_too,
+                            ..SiteRule::default()
+                        }]);
+                        // A key and a piece: on the browser-like connection from the start, when
+                        // their playlist needed it.
+                        let list = "/hls/720p/enc.m3u8";
+                        let url = match (what, *as_browser) {
+                            ("playlist", _) => plain.url(&format!("{list}?{check}")),
+                            (_, true) => from.url(&format!("{list}?refuse_programs=403")),
+                            (_, false) => from.url(list),
+                        };
+                        let s = Stream {
+                            format_id: "hls-720p".into(),
+                            path: PathBuf::from("v.mp4"),
+                            size: None,
+                            exact: false,
+                            url: Url::parse(&url).unwrap(),
+                            headers: Vec::new(),
+                            kind: Kind::Hls {
+                                extra: None,
+                                extra_key: None,
+                            },
+                            available_at: None,
+                        };
+                        let dir = tempfile::tempdir().unwrap();
+                        let guarded = |u: &Url| {
+                            Url::parse(&plain.url(&format!("{}?{check}", u.path()))).unwrap()
+                        };
+                        let ended = rt.block_on(async {
+                            // The playlist's page is where it was named: `from`'s kind.
+                            let page = what == "playlist" && from_https;
+                            let Listed {
+                                mut pieces,
+                                browser,
+                                secure,
+                            } = match list_pieces(&s, &opts, page).await {
+                                Ok(l) => l,
+                                Err(Unlisted::Failed(e)) => return Err(e),
+                                Err(Unlisted::Helper(Helper::Refused(e))) => return Err(e),
+                                Err(Unlisted::Helper(h)) => panic!("{case}: yt-dlp's: {h:?}"),
+                            };
+                            for p in &mut pieces {
+                                match what {
+                                    "key" => {
+                                        let key = p.key.as_mut().expect("an encrypted piece");
+                                        key.uri = guarded(&key.uri);
+                                    }
+                                    "piece" => p.url = guarded(&p.url),
+                                    _ => {}
+                                }
+                            }
+                            let ended = crate::pieces::download(
+                                pieces,
+                                crate::pieces::Target::Join(dir.path().join("v.ts"), "test".into()),
+                                HeaderMap::new(),
+                                secure,
+                                opts.clone(),
+                                Arc::new(mdm_engine::limiter::Limiter::new(None)),
+                                CancellationToken::new(),
+                                Arc::new(crate::pieces::Shared::default()),
+                                Arc::new(|| Err("listed once".to_owned())),
+                                browser,
+                            )
+                            .await;
+                            match ended {
+                                crate::pieces::Ended::Done(_) => Ok(()),
+                                crate::pieces::Ended::Failed(e)
+                                | crate::pieces::Ended::Refused(e) => Err(e),
+                                other => panic!("{case}: {other:?}"),
+                            }
+                        });
+                        crate::proc::set_site_rules(&[]);
+                        let sent = !from_https || http_too || !site.is_empty();
+                        let through =
+                            (sent || !sign_in) && (browserlike::AVAILABLE || !no_programs);
+                        match ended {
+                            Ok(()) => assert!(through, "{case}"),
+                            Err(e) => {
+                                assert!(!through, "{case}: {e}");
+                                // Its end: how the app knows it, to say it in its language.
+                                let named = Helper::Refused(e.clone()).kept_back().is_some();
+                                assert_eq!(named, !sent, "{case}: {e}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// #3370: a playlist refused to MDM's own connection with a plain 403 (no Cloudflare header
     /// to tell a bot check by) is asked the way a browser connects, and its pieces go on that
     /// connection; refused that way too, the stream is yt-dlp's. A playlist that isn't there
@@ -1766,8 +2000,10 @@ mod tests {
                 },
                 available_at: None,
             };
-            match rt.block_on(list_pieces(&s, &opts)) {
-                Ok((pieces, browser)) => {
+            match rt.block_on(list_pieces(&s, &opts, false)) {
+                Ok(Listed {
+                    pieces, browser, ..
+                }) => {
                     format!(
                         "{} pieces, browser-like {}",
                         pieces.len(),

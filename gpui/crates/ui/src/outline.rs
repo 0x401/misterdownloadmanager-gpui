@@ -47,6 +47,8 @@ pub(crate) fn on() -> bool {
 }
 
 /// Whether the red layout boxes (and gpui's hover id over them) are drawn.
+/// A release build has no such boxes: gpui compiles them out.
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 pub(crate) fn layout() -> bool {
     matches!(mode(), Mode::Layout | Mode::Both)
 }
@@ -58,6 +60,7 @@ pub(crate) fn painted() -> bool {
 
 /// The outline's colour: strong enough to read over both themes' greys, and
 /// translucent enough to keep the content under it legible.
+#[cfg_attr(not(feature = "outline"), allow(dead_code))]
 pub(crate) fn ink() -> Hsla {
     rgba(0xff2bd699).into()
 }

@@ -5585,6 +5585,13 @@ fn torrent_general_rows(
                 ],
             ),
         ),
+        (
+            tr("Seeds").to_owned(),
+            fmt(
+                tr("{seeds} connected"),
+                &[("seeds", &data(swarm.seeds_live))],
+            ),
+        ),
         (tr("Sent").to_owned(), bytes(swarm.uploaded)),
         (tr("Share ratio").to_owned(), ratio),
         (
@@ -5978,7 +5985,7 @@ mod tests {
         assert_eq!(piece_columns(&[true, false, false, false], 2), vec![1, 0]);
     }
 
-        #[test]
+    #[test]
     fn a_peer_uses_its_client_or_its_transport() {
         let mut peer = Peer {
             addr: "127.0.0.1:6881".into(),
@@ -5987,6 +5994,7 @@ mod tests {
             uploaded: 0,
             kind: Some("utp".into()),
             encrypted: false,
+            incoming: false,
         };
         assert_eq!(peer_client(&peer), "utp");
         peer.client = Some("qBittorrent".into());

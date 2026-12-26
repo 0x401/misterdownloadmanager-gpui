@@ -59,6 +59,8 @@
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
 	All	全部
 	All Downloads	所有下载任务
+	Cookie and Authorization on to unprotected (http) addresses	对未加密（http）地址也发送 Cookie 和 Authorization
+	Seeds	种子
 	all downloads	全部下载
 	All the uploader's	上传者提供的所有字幕
 	All time	全部时间
@@ -1021,6 +1023,7 @@
 	{runtime}, Mister Download Manager's own copy	{runtime}，Mister Download Manager 自带版本
 	{runtime}, your own program: {path}	{runtime}，您自己的程序：{path}
 	{runtime}, your system's, nothing to download: {path}	{runtime}，系统自带，无需下载：{path}
+	{seeds} connected	{seeds} 个已连接
 	{size} free	{size} 可用
 	{s} sec	{s} 秒
 	{what} could not be installed: {error}	{what} 无法安装：{error}

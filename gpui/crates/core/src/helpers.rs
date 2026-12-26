@@ -49,7 +49,8 @@ pub struct HelperInfo {
     /// Found on the system PATH rather than installed by the app.
     pub system: bool,
     /// The oldest release MDM can drive, when the person's own program is
-    /// older than that (gallery-dl before `mdm_tools::gallery::OLDEST`).
+    /// older than that (`mdm_tools::chosen::oldest`: yt-dlp before
+    /// `OLDEST_YTDLP`, gallery-dl before `mdm_tools::gallery::OLDEST`).
     pub oldest: Option<&'static str>,
     /// A JavaScript runtime only: its name ("Node.js", "Deno"…).
     pub runtime: Option<&'static str>,
@@ -94,17 +95,18 @@ pub fn status(kind: HelperKind) -> Option<HelperInfo> {
         });
     }
     let chosen = mdm_tools::chosen::chosen(&dir, upstream_kind(kind));
-    // A program the person chose is what the row is about, even a gallery-dl
-    // too old to be used (#236: `installed()` passes over that one).
+    // A program the person chose is what the row is about, even one too old to
+    // be used (#236: `installed()` passes over that one, and `chosen::in_use`
+    // never hands it to a download).
     if let Some(mine) = &chosen {
+        let oldest = mdm_tools::chosen::oldest(upstream_kind(kind))
+            .filter(|_| mdm_tools::chosen::too_old(upstream_kind(kind), &mine.version));
         return Some(HelperInfo {
             version: mine.version.clone(),
             path: mine.exe.clone(),
             chosen: true,
             system: false,
-            oldest: (kind == HelperKind::GalleryDl
-                && mdm_tools::gallery::too_old(&mine.version))
-                .then_some(mdm_tools::gallery::OLDEST),
+            oldest,
             runtime: None,
             earlier_copy: false,
         });

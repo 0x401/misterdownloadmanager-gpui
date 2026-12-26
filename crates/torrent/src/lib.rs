@@ -657,6 +657,8 @@ pub struct Swarm {
     pub uploaded: u64,
     /// Peers heard of, connected or not.
     pub peers_seen: usize,
+    /// Those connected now that have the whole torrent (upstream's `Stats::seeds_live`, #2738).
+    pub seeds_live: usize,
     /// Bytes of the chosen files that are there.
     pub done: u64,
     /// How long it has been sharing since it finished (0 while downloading).
@@ -2757,6 +2759,7 @@ fn read_all(
                     files,
                     uploaded: seen.stats.uploaded,
                     peers_seen: seen.stats.peers_seen,
+                    seeds_live: seen.stats.seeds_live,
                     done: seen.stats.done,
                     shared_secs: 0,
                 });

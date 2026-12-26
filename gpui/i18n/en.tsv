@@ -57,6 +57,8 @@
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
 	All	All
 	All Downloads	All Downloads
+	Cookie and Authorization on to unprotected (http) addresses	Cookie and Authorization on to unprotected (http) addresses
+	Seeds	Seeds
 	all downloads	all downloads
 	All the uploader's	All the uploader's
 	All time	All time
@@ -1019,6 +1021,7 @@
 	{runtime}, Mister Download Manager's own copy	{runtime}, Mister Download Manager's own copy
 	{runtime}, your own program: {path}	{runtime}, your own program: {path}
 	{runtime}, your system's, nothing to download: {path}	{runtime}, your system's, nothing to download: {path}
+	{seeds} connected	{seeds} connected
 	{size} free	{size} free
 	{s} sec	{s} sec
 	{what} could not be installed: {error}	{what} could not be installed: {error}

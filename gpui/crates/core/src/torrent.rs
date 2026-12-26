@@ -539,6 +539,8 @@ pub fn kept_details(
             files: swarm_files,
             uploaded: 0,
             peers_seen: 0,
+            // From a .torrent file, before the session runs it: no peer yet.
+            seeds_live: 0,
             done,
             shared_secs: 0,
         },

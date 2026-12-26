@@ -48,7 +48,7 @@ impl Shell {
                     .min_w_0()
                     .child(Input::new(&inputs.headers).small()),
             )
-            .child(self.bool_switch_named(
+            .child(div().w(px(44.)).child(self.bool_switch_named(
                 ElementId::Name(format!("site-rule-browser-{at}").into()),
                 tr("Browser-like connection"),
                 on,
@@ -58,7 +58,21 @@ impl Shell {
                         rule.browser_like = on;
                     }
                 },
-            ))
+            )))
+            .child(div().w(px(44.)).child(self.bool_switch_named(
+                ElementId::Name(format!("site-rule-http-{at}").into()),
+                tr("Cookie and Authorization on to unprotected (http) addresses"),
+                self.settings
+                    .site_rules
+                    .get(at)
+                    .is_some_and(|rule| rule.http_too),
+                cx,
+                move |this, on| {
+                    if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                        rule.http_too = on;
+                    }
+                },
+            )))
             .child(
                 Button::new(ElementId::Name(format!("site-rule-remove-{at}").into()))
                     .label("×")

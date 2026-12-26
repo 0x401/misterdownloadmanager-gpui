@@ -1372,7 +1372,9 @@ impl Shell {
                 .child(div().w(conn_col_w).whitespace_nowrap().child(tr("Connection")))
                 .child(div().flex_1().min_w_0().child("User-Agent"))
                 .child(div().flex_1().min_w_0().child(tr("Headers")))
-                .child(div().w(px(52.)).child(""))
+                .child(div().w(px(44.)).child(""))
+                // The second switch: its own credentials on to http addresses.
+                .child(div().w(px(44.)).child(""))
                 .child(div().w(px(22.)).child(""))
                 .into_any_element(),
         ];

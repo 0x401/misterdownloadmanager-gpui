@@ -263,6 +263,10 @@ pub type LookupSubs = mdm_tools::video::Subs;
 
 /// One subtitle language a video offers, in the engine's own form (aliased
 /// so the UI never needs the engine crate).
+/// One entry of the subtitles list. Machine translations (YouTube's
+/// `tlang=`) are already left out by `mdm_tools::resolve::sub_choices`: the
+/// list holds the uploader's tracks and the automatic captions worth a place,
+/// and the interface only filters it by kind.
 pub type Subtitle = mdm_tools::resolve::SubChoice;
 
 /// What Preview can play of a running video (`VideoJob::preview`): the part

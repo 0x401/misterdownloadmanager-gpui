@@ -7,6 +7,13 @@ license.workspace = true
 rust-version.workspace = true
 publish = false
 
+# `--features driver` lets `gpui-kit`'s driver drive this window from stdin or a
+# socket: clicks, keys, hover, screenshots and recordings of the real
+# interface, without the pointer or the foreground. Debug builds only; the
+# feature is off in every normal build.
+[features]
+driver = ["gpui-kit/driver"]
+
 [[bin]]
 name = "misterdownloadmanager"
 path = "src/main.rs"

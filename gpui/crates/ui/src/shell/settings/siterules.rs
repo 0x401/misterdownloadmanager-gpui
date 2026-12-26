@@ -8,11 +8,9 @@ use super::*;
 
 /// The table's fixed columns (the site, User-Agent and headers columns share
 /// what is left): a connection count, the rule's two choices, and its ×.
-const CONN_W: f32 = 52.;
-/// The "User-Agent" caption that starts a row's second line.
-const LABEL_W: f32 = 68.;
-const FLAG_W: f32 = 76.;
-const REMOVE_W: f32 = 24.;
+const CONN_W: f32 = 44.;
+const FLAG_W: f32 = 64.;
+const REMOVE_W: f32 = 20.;
 
 impl Shell {
     /// The site rules, as the new-task window's file table: a header naming each
@@ -72,10 +70,12 @@ impl Shell {
             .px(px(8.))
             .border_b_1()
             .border_color(t.border)
-            .text_size(rems(0.8125))
+            .text_size(rems(0.75))
             .text_color(t.text_secondary)
             .child(cell(None, tr("Site")))
             .child(cell(Some(px(CONN_W)), tr("Connection")))
+            .child(cell(None, "User-Agent"))
+            .child(cell(None, tr("Headers")))
             .child(cell(Some(px(FLAG_W)), tr("Browser-like")))
             .child(cell(Some(px(FLAG_W)), tr("http credentials")))
             .child(div().w(px(REMOVE_W)))
@@ -90,86 +90,60 @@ impl Shell {
         let browser_like = rule.is_some_and(|rule| rule.browser_like);
         let http_too = rule.is_some_and(|rule| rule.http_too);
         let t = *t;
-        v_flex()
+        h_flex()
             .w_full()
-            .gap(px(6.))
+            .items_center()
+            .gap(px(4.))
             .px(px(8.))
             .py(px(6.))
             .border_b_1()
             .border_color(t.border)
             .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Input::new(&inputs.site).small()),
-                    )
-                    .child(
-                        div()
-                            .w(px(CONN_W))
-                            .child(Input::new(&inputs.connections).small()),
-                    )
-                    .child(self.site_rule_flag(&t, at, Flag::BrowserLike, browser_like, cx))
-                    .child(self.site_rule_flag(&t, at, Flag::HttpToo, http_too, cx))
-                    .child(
-                        Button::new(ElementId::Name(format!("site-rule-remove-{at}").into()))
-                            .label("×")
-                            .xsmall()
-                            .ghost()
-                            .danger()
-                            .tooltip(tr("Remove rule"))
-                            .accessibility_label(tr("Remove rule"))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                if at < this.settings.site_rules.len() {
-                                    let removed = this.settings.site_rules.remove(at);
-                                    this.settings
-                                        .conn_exceptions
-                                        .retain(|(site, _)| *site != removed.site);
-                                    // Later rows now point at the old indices: rebuild them.
-                                    this.rebuild_site_inputs(window, cx);
-                                    this.persist_settings();
-                                    cx.notify();
-                                }
-                            })),
-                    ),
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Input::new(&inputs.site).small()),
             )
             .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .w(px(LABEL_W))
-                            .flex_shrink_0()
-                            .text_size(rems(0.75))
-                            .text_color(t.text_tertiary)
-                            .child("User-Agent"),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Input::new(&inputs.agent).small()),
-                    )
-                    .child(
-                        div()
-                            .w(px(px(28.).into()))
-                            .flex_shrink_0()
-                            .text_size(rems(0.75))
-                            .text_color(t.text_tertiary)
-                            .child(tr("Headers")),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Input::new(&inputs.headers).small()),
-                    ),
+                div()
+                    .w(px(CONN_W))
+                    .flex_shrink_0()
+                    .child(Input::new(&inputs.connections).small()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Input::new(&inputs.agent).small()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Input::new(&inputs.headers).small()),
+            )
+            .child(self.site_rule_flag(&t, at, Flag::BrowserLike, browser_like, cx))
+            .child(self.site_rule_flag(&t, at, Flag::HttpToo, http_too, cx))
+            .child(
+                Button::new(ElementId::Name(format!("site-rule-remove-{at}").into()))
+                    .label("×")
+                    .xsmall()
+                    .ghost()
+                    .danger()
+                    .tooltip(tr("Remove rule"))
+                    .accessibility_label(tr("Remove rule"))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        if at < this.settings.site_rules.len() {
+                            let removed = this.settings.site_rules.remove(at);
+                            this.settings
+                                .conn_exceptions
+                                .retain(|(site, _)| *site != removed.site);
+                            // Later rows now point at the old indices: rebuild them.
+                            this.rebuild_site_inputs(window, cx);
+                            this.persist_settings();
+                            cx.notify();
+                        }
+                    })),
             )
             .into_any_element()
     }

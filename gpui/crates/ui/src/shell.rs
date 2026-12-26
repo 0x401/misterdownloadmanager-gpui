@@ -848,7 +848,7 @@ impl Render for Shell {
             .when_some(context_menu, |this, menu| this.child(menu))
             // `MDM_OUTLINE=1`: a 1px outline over everything this window
             // painted, drawn last so it sits above the interface.
-            .when(crate::outline::on(), |this| {
+            .when(crate::outline::painted(), |this| {
                 this.child(crate::outline::overlay())
             });
         root
@@ -2029,10 +2029,14 @@ impl Shell {
         //   behind instead of stuck.
         //
         // Red means "layout only, draws nothing"; magenta means "painted box".
+        // `MDM_OUTLINE=boxes` keeps only the magenta half, which is also the
+        // half without gpui's hover id printed over every control.
         if crate::outline::on() {
             #[cfg(debug_assertions)]
-            cx.set_global(gpui_kit::DebugBelow);
-            if crate::outline::built_in() {
+            if crate::outline::layout() {
+                cx.set_global(gpui_kit::DebugBelow);
+            }
+            if crate::outline::painted() && crate::outline::built_in() {
                 cx.spawn(async move |this, cx| loop {
                     cx.background_executor()
                         .timer(std::time::Duration::from_millis(100))
@@ -2042,7 +2046,7 @@ impl Shell {
                     }
                 })
                 .detach();
-            } else {
+            } else if crate::outline::painted() {
                 eprintln!(
                     "MDM_OUTLINE: layout boxes only — build with `--features outline` to \
                      stroke the painted boxes too"

@@ -14,9 +14,46 @@
 
 use gpui_kit::*;
 
-/// Whether this run draws the outlines.
+/// What `MDM_OUTLINE` asks for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// None.
+    Off,
+    /// The boxes that were painted (magenta), from the last frame's scene.
+    Painted,
+    /// Every element's layout box (red, gpui's `DebugBelow`). That flag also
+    /// makes gpui print the hovered element's id over it, its own annotation,
+    /// so the two come together.
+    Layout,
+    /// Both.
+    Both,
+}
+
+/// `MDM_OUTLINE=1` (or anything else) is both; `boxes` is the painted boxes
+/// only — the mode without gpui's hover annotation over every control;
+/// `layout` is the red boxes only; `0` or nothing turns it off.
+pub(crate) fn mode() -> Mode {
+    match std::env::var("MDM_OUTLINE").unwrap_or_default().as_str() {
+        "" | "0" => Mode::Off,
+        "boxes" | "painted" => Mode::Painted,
+        "layout" => Mode::Layout,
+        _ => Mode::Both,
+    }
+}
+
+/// Whether this run draws any outline.
 pub(crate) fn on() -> bool {
-    std::env::var("MDM_OUTLINE").is_ok_and(|v| !v.is_empty() && v != "0")
+    mode() != Mode::Off
+}
+
+/// Whether the red layout boxes (and gpui's hover id over them) are drawn.
+pub(crate) fn layout() -> bool {
+    matches!(mode(), Mode::Layout | Mode::Both)
+}
+
+/// Whether the magenta painted boxes are drawn.
+pub(crate) fn painted() -> bool {
+    matches!(mode(), Mode::Painted | Mode::Both)
 }
 
 /// The outline's colour: strong enough to read over both themes' greys, and

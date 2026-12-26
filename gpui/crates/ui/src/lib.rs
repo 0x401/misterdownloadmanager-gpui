@@ -8,6 +8,7 @@
 
 mod add_window;
 mod assets;
+mod canvas;
 mod engine;
 #[cfg(target_os = "macos")]
 mod macos_window;
@@ -145,6 +146,11 @@ pub fn poll_hidden_engines() {
 
 /// Save the list before quitting from the menu.
 pub fn save_tray_snapshot() {
+    // The review canvas's rows are mock ones: quitting it must not put them
+    // where the real list lives.
+    if canvas::is_canvas() {
+        return;
+    }
     tray_state::save();
 }
 
@@ -282,11 +288,17 @@ pub fn open_main_window(cx: &mut App) {
     // Window geometry is passed to the platform in screen pixels — one of the
     // documented px() exceptions in the design guide (§Zoom), not interface
     // layout. Everything inside the window uses the rem scale.
-    let bounds = match settings.window {
-        Some((x, y, w, h)) if w >= WINDOW_MIN_W && h >= WINDOW_MIN_H => {
-            Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
+    // The review canvas (`MDM_CANVAS=1`) opens at a size that holds one
+    // 1120-wide frame, not at the list's saved geometry.
+    let bounds = if canvas::is_canvas() {
+        Bounds::centered(None, size(px(1520.), px(980.)), cx)
+    } else {
+        match settings.window {
+            Some((x, y, w, h)) if w >= WINDOW_MIN_W && h >= WINDOW_MIN_H => {
+                Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
+            }
+            _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),
         }
-        _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),
     };
     // A transparent, native titlebar: the traffic lights sit over the full-height
     // sidebar and AppKit keeps dragging and double-click zoom on the top strip.
@@ -317,7 +329,10 @@ pub fn open_main_window(cx: &mut App) {
     // and give the list the keys before its first frame.
     MAIN_WINDOW_OPENING.store(true, Ordering::Relaxed);
     let task = gpui_kit::open_window(options, cx, |window, cx| {
-        let view = cx.new(|cx| Shell::new(window, cx));
+        let shell = cx.new(|cx| Shell::new(window, cx));
+        // The window's root view is the canvas's: with `MDM_CANVAS` set it lays
+        // every surface out on one page, otherwise it simply draws the shell.
+        let view = cx.new(|cx| canvas::Canvas::new(shell.clone(), cx));
         MAIN_WINDOW_ID.store(
             window.window_handle().window_id().as_u64(),
             Ordering::Relaxed,
@@ -327,7 +342,7 @@ pub fn open_main_window(cx: &mut App) {
         // The downloads list takes the keys from the start, as a list view
         // does — otherwise the first arrow key goes nowhere until the user
         // clicks a row.
-        let focus = view.read(cx).focus_handle();
+        let focus = shell.read(cx).focus_handle();
         window.focus(&focus, cx);
         view
     });

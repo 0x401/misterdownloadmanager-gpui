@@ -64,6 +64,11 @@ use browser::{BrowserLookup, PlaylistState};
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
 use overlays::OverlayState;
+/// The pieces the canvas (`MDM_CANVAS=1`) draws outside their own windows.
+pub(crate) use overlays::{ConfirmDialog, ConfirmKind};
+/// The scroll container the canvas page uses.
+pub(crate) use controls::ScrollableElement;
+pub(crate) use settings::SimpleTab;
 /// Which downloads the list shows: the sidebar's rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum View {
@@ -2090,6 +2095,11 @@ impl Shell {
     /// Writes the list where the next run finds it. Cheap enough to do on every
     /// change: a few rows of JSON.
     pub(crate) fn persist(&self) {
+        // The review canvas (`MDM_CANVAS=1`) draws a mock list: it is never
+        // the one on disk, so nothing it shows is written.
+        if crate::canvas::is_canvas() {
+            return;
+        }
         // Quitting from the menu or the Dock writes the tray snapshot, so keep
         // it in step with every list change, not only with the periodic tick.
         self.publish_snapshot();
@@ -2269,7 +2279,9 @@ impl Shell {
     /// Writes the window's place at most every couple of seconds: a drag sends
     /// an event per pixel, and the file is not worth that many writes.
     pub(crate) fn save_bounds_if_dirty(&mut self) {
-        if !self.bounds_dirty || self.bounds_saved.elapsed().as_secs() < 2 {
+        // The canvas window is not the list window: its size is not the one to
+        // open next time.
+        if crate::canvas::is_canvas() || !self.bounds_dirty || self.bounds_saved.elapsed().as_secs() < 2 {
             return;
         }
         self.bounds_dirty = false;
@@ -2277,6 +2289,11 @@ impl Shell {
         self.persist_settings();
     }
     pub(crate) fn persist_settings(&self) {
+        // What the canvas's frames change while they are clicked is only this
+        // page's: the saved options stay as they were.
+        if crate::canvas::is_canvas() {
+            return;
+        }
         // yt-dlp reads the proxy from a process-wide setting, not from the
         // Options we give the engine: share it as soon as the UI changes it.
         mdm_core::settings::share_helpers(&self.settings);
@@ -2374,7 +2391,7 @@ impl Shell {
         .detach();
     }
 
-    fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
+    pub(crate) fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
         div()
             .absolute()
             .top(px(82.))

@@ -1354,20 +1354,40 @@ impl Shell {
             set_simple_retry_failed,
         );
 
-        // Site rules: the new-task window's table (a header naming each column,
-        // a row per rule), then the button that adds one.
+        // Site rules: the page says how many are in effect and hands the rules
+        // themselves to a sheet (their table is long, and it edits as it goes).
+        let in_effect = self
+            .settings
+            .site_rules
+            .iter()
+            .filter(|rule| !rule.site.trim().is_empty())
+            .count();
+        let summary = if in_effect == 0 {
+            tr("None in effect yet").to_owned()
+        } else {
+            fmt(
+                tr("{count} in effect"),
+                &[("count", &mdm_core::i18n::ltr(&in_effect.to_string()))],
+            )
+        };
         let rule_rows = vec![
-            self.site_rules_table(&t, cx),
             h_flex()
                 .w_full()
-                .justify_end()
-                .pt(px(6.))
+                .items_center()
+                .gap(px(8.))
                 .child(
-                    Button::new("simple-site-rule-add")
-                        .label(tr("Add a rule"))
+                    div()
+                        .flex_1()
+                        .text_size(rems(0.8125))
+                        .text_color(t.text_secondary)
+                        .child(summary),
+                )
+                .child(
+                    Button::new("simple-site-rules-edit")
+                        .label(tr("Edit..."))
                         .small()
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                            this.add_site_rule(window, cx);
+                            this.open_site_rules_dialog(window, cx);
                         })),
                 )
                 .into_any_element(),

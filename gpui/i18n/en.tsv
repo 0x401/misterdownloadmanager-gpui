@@ -59,7 +59,9 @@
 	All Downloads	All Downloads
 	Browser-like	Browser-like
 	Cookie and Authorization on to unprotected (http) addresses	Cookie and Authorization on to unprotected (http) addresses
+	Done	Done
 	No site rules yet	No site rules yet
+	None in effect yet	None in effect yet
 	Seeds	Seeds
 	all downloads	all downloads
 	All the uploader's	All the uploader's
@@ -988,6 +990,7 @@
 	{browser}: the extension connected	{browser}: the extension connected
 	{browser}: the extension {version} connected	{browser}: the extension {version} connected
 	{client}, encrypted	{client}, encrypted
+	{count} in effect	{count} in effect
 	{count}, {speed}	{count}, {speed}
 	{device} is paired. It can control MDM now.	{device} is paired. It can control MDM now.
 	{done} of {size}	{done} of {size}

@@ -2021,12 +2021,13 @@ impl Shell {
         // Rows that were waiting when the program closed keep waiting only
         // until there is a slot for them.
         shell.pump(cx);
-        // The screenshot harness (PLAN.md §7) opens one of Options → General's
-        // dialogs on start: `MDM_SETTINGS_DIALOG=keys|panels|test`.
+        // The screenshot harness (PLAN.md §7) opens one of Options' dialogs on
+        // start: `MDM_SETTINGS_DIALOG=keys|panels|test|rules`.
         match std::env::var("MDM_SETTINGS_DIALOG").as_deref() {
             Ok("keys") => shell.open_keys_dialog(window, cx),
             Ok("panels") => shell.open_panels_dialog(window, cx),
             Ok("test") => shell.open_browser_test(window, cx),
+            Ok("rules") => shell.open_site_rules_dialog(window, cx),
             _ => {}
         }
         shell

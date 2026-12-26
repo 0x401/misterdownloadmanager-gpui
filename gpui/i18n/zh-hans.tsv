@@ -61,7 +61,9 @@
 	All Downloads	所有下载任务
 	Browser-like	浏览器式
 	Cookie and Authorization on to unprotected (http) addresses	对未加密（http）地址也发送 Cookie 和 Authorization
+	Done	完成
 	No site rules yet	还没有站点规则
+	None in effect yet	还没有生效的规则
 	Seeds	种子
 	all downloads	全部下载
 	All the uploader's	上传者提供的所有字幕
@@ -990,6 +992,7 @@
 	{browser}: the extension connected	{browser}：扩展已连接
 	{browser}: the extension {version} connected	{browser}：扩展 {version} 已连接
 	{client}, encrypted	{client}，已加密
+	{count} in effect	{count} 条生效中
 	{count}, {speed}	{count}，{speed}
 	{device} is paired. It can control MDM now.	{device} 已配对，现在可以控制 MDM。
 	{done} of {size}	{done} / {size}

@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use super::{Shell, SiteRuleInputs, data};
+use crate::shell::controls::ScrollableElement as _;
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::FocusTrapElement as _;
@@ -74,6 +75,9 @@ pub(crate) enum SettingsDialogKind {
         label: String,
         remove_downloads: bool,
     },
+    /// Options → Connection → Site rules → Edit...: every rule in a sheet of
+    /// its own, laid out as the new-task window's file table.
+    SiteRules,
     /// Options → General → "Keys...": what a download's link may do in the
     /// browser (also take the files it would open itself).
     Keys { opened: bool },
@@ -974,6 +978,20 @@ impl Shell {
 
     /// Options → General → "Keys...": the original's one switch, and what the
     /// Alt key does.
+    /// Options → Connection → Site rules → Edit...: the rules themselves, in a
+    /// sheet over the settings window. Every change saves as it is made, so the
+    /// sheet's Done only closes it.
+    pub(crate) fn open_site_rules_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::SiteRules,
+            focus,
+            window: window.window_handle().window_id(),
+        });
+        cx.notify();
+    }
+
     pub(crate) fn open_keys_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -1302,6 +1320,8 @@ impl Shell {
             }
             // Nothing to save: the checks are read at each opening.
             SettingsDialogKind::TestBrowser { .. } => {}
+            // Nothing to save either: a rule's every field saves as it changes.
+            SettingsDialogKind::SiteRules => {}
             SettingsDialogKind::Import {
                 incoming,
                 changes,
@@ -1519,6 +1539,7 @@ impl Shell {
             SettingsDialogKind::CategoryEdit { key: None, .. } => tr("Add category"),
             SettingsDialogKind::CategoryEdit { key: Some(_), .. } => tr("Category properties"),
             SettingsDialogKind::CategoryDelete { .. } => tr("Delete category"),
+            SettingsDialogKind::SiteRules => tr("Site rules"),
             SettingsDialogKind::Keys { .. } => tr("Keys"),
             SettingsDialogKind::Panels { .. } => tr("Download panels"),
             SettingsDialogKind::TestBrowser { .. } => tr("Test browser integration"),
@@ -1537,6 +1558,11 @@ impl Shell {
         let mut disabled = false;
         let mut ok_label: Option<String> = None;
         let mut cancel_label: Option<&'static str> = None;
+        // The rules table needs more room than a question does.
+        let width = match &dialog.kind {
+            SettingsDialogKind::SiteRules => rems(36.0),
+            _ => rems(if editing { 32.0 } else { 28.0 }),
+        };
         let body: AnyElement = match &dialog.kind {
             SettingsDialogKind::Addresses { input } => v_flex()
                 .gap_3()
@@ -1675,6 +1701,31 @@ impl Shell {
                     .into_any_element()
             }
             // The original's dialog: one sentence and one box, OK keeping it.
+            SettingsDialogKind::SiteRules => {
+                ok_label = Some(tr("Done").to_owned());
+                cancel_label = Some(tr("Close"));
+                v_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .max_h(rems(22.0))
+                            .overflow_y_scrollbar()
+                            .child(self.site_rules_table(t, cx)),
+                    )
+                    .child(
+                        h_flex().w_full().justify_end().child(
+                            Button::new("site-rules-add")
+                                .label(tr("Add a rule"))
+                                .small()
+                                .on_click(cx.listener(
+                                    |this, _: &ClickEvent, window, cx| {
+                                        this.add_site_rule(window, cx);
+                                    },
+                                )),
+                        ),
+                    )
+                    .into_any_element()
+            }
             SettingsDialogKind::Keys { opened } => v_flex()
                 .gap_3()
                 .child(
@@ -2372,7 +2423,7 @@ impl Shell {
             )
             .child(
                 v_flex()
-                    .w(rems(if editing { 32.0 } else { 28.0 }))
+                    .w(width)
                     .p_5()
                     .gap_3()
                     .rounded(layout::RADIUS_XL)

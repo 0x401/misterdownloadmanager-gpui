@@ -57,6 +57,27 @@ gpui/target/debug/misterdownloadmanager
 gpui/target/debug/misterdownloadmanager 'https://example.com/file.zip'
 ```
 
+### Reviewing the interface's structure
+
+`gpui/crates/outline` (`gpui-outline`) draws a 1px red stroke along every element's layout box, so a
+screen's skeleton — what sits where, what is misaligned, which wrapper is a wrapper at all — can be
+read at a glance instead of element by element.
+
+Nothing has to be built specially: it is gpui's own `DebugBelow`, which exists in debug builds only,
+so the ordinary `cargo build` above is all it takes and a release build does not contain it.
+
+```bash
+MDM_OUTLINE=1 gpui/target/debug/misterdownloadmanager
+```
+
+`MDM_OUTLINE` unset or `0` keeps it off. Two things to know when reading the result:
+
+- A stroke is painted *under* its own element's background, so an element with an opaque fill hides
+  the stroke over itself: what shows is mostly the transparent containers and the corners of rounded
+  fills, not every box at once.
+- gpui prints the hovered element's `GlobalElementId` in its top-left corner while this is on; it
+  names the element to look for in the source.
+
 ### Release
 
 ```bash

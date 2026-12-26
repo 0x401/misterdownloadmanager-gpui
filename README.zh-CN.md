@@ -56,6 +56,24 @@ gpui/target/debug/misterdownloadmanager
 gpui/target/debug/misterdownloadmanager 'https://example.com/file.zip'
 ```
 
+### 查看界面结构
+
+`gpui/crates/outline`（`gpui-outline`）给每个元素的布局框描一圈 1px 的红线，用来一眼看清界面的
+骨架——谁在哪、哪里没对齐、哪层包装其实是个空壳，而不是一个个控件去点。
+
+不需要任何特殊构建：用的是 gpui 自带的 `DebugBelow`，只在 debug 构建里存在，所以上面那条普通
+`cargo build` 就够了，release 里根本没有这段代码。
+
+```bash
+MDM_OUTLINE=1 gpui/target/debug/misterdownloadmanager
+```
+
+`MDM_OUTLINE` 不设或设为 `0` 就是关。看结果时注意两点：
+
+- 红框画在元素自己背景的**下面**，实底控件会把自己的框盖住，所以常显的其实是透明容器和圆角
+  漏出来的角，不是所有框一起出现；
+- 开启后，鼠标悬停的元素左上角会打出它的 `GlobalElementId`，照着这个名字就能在源码里找到它。
+
 ### 发布
 
 ```bash

@@ -15,7 +15,6 @@ unsafe-code | third_party/minidumper/src/** | | minidumper 0.11.0 as published (
 loopback | crates/remote/tests/server.rs | for listen in ["0.0.0.0" | addresses the test makes the server refuse; nothing listens on them
 
 # data-dir
-data-dir | crates/cli/tests/launcher.rs | | the launcher starts this test's own program, copied in as a stand-in for the app; no MDM runs
 data-dir | tools/lab/macos/showcase.sh | | lib.sh's start function gives every copy its own MDM_DATA_DIR (mdm_settings writes it first)
 
 # android-exported

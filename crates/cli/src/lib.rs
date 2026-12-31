@@ -737,11 +737,43 @@ impl std::fmt::Display for Reported {
 
 impl std::error::Error for Reported {}
 
+/// One request to the running app: the channel's line, whatever it is.
+fn line_from_app(cmd: &mdm_ipc::Command) -> anyhow::Result<String> {
+    mdm_ipc::request(cmd)
+        .map_err(|e| anyhow::anyhow!("Mister Download Manager isn't running ({e})"))
+}
+
+/// `line` if it is the app's answer: the channel's own words, said when the app gave none, are
+/// failures (as the MCP server's `explain` reads them).
+fn answered(line: String) -> anyhow::Result<String> {
+    let why = match line.trim() {
+        // The app has the command and acts on it once it can (mdm_ipc's channel).
+        "timeout" => {
+            "didn't answer in time (a dialog may be open in it); it may still carry out the \
+             command"
+        }
+        "denied" => {
+            "refused the request: its channel file (ipc.json) is from another start; restart the \
+             app"
+        }
+        "gone" => "is closing; try again once it has started",
+        "busy" => "is busy with other requests, nothing was done; try again",
+        "too-large" => "didn't take the request: it is too large",
+        "" => "closed the connection without an answer",
+        _ => return Ok(line),
+    };
+    anyhow::bail!("Mister Download Manager {why}")
+}
+
+/// Ask the running app something: its answer.
+fn request(cmd: &mdm_ipc::Command) -> anyhow::Result<String> {
+    answered(line_from_app(cmd)?)
+}
+
 /// Ask the running app (automation API) and print its answer, which is JSON already; an
 /// `{"error"}` answer fails the command.
 fn ask(cmd: mdm_ipc::Command) -> anyhow::Result<()> {
-    let answer = mdm_ipc::request(&cmd)
-        .map_err(|e| anyhow::anyhow!("Mister Download Manager isn't running ({e})"))?;
+    let answer = request(&cmd)?;
     println!("{answer}");
     if serde_json::from_str::<mdm_ipc::api::ErrorAnswer>(&answer).is_ok() {
         return Err(Reported.into());
@@ -757,11 +789,10 @@ fn status_command(
     queue: Option<String>,
     limit: Option<usize>,
 ) -> anyhow::Result<()> {
-    let answer = mdm_ipc::request(&mdm_ipc::Command {
+    let answer = request(&mdm_ipc::Command {
         query: Some("list".into()),
         ..Default::default()
-    })
-    .map_err(|e| anyhow::anyhow!("Mister Download Manager isn't running ({e})"))?;
+    })?;
 
     if serde_json::from_str::<mdm_ipc::api::ErrorAnswer>(&answer).is_ok() {
         println!("{answer}");
@@ -892,11 +923,10 @@ fn pair(json: bool) -> anyhow::Result<()> {
             ..Default::default()
         });
     }
-    let answer = mdm_ipc::request(&mdm_ipc::Command {
+    let answer = request(&mdm_ipc::Command {
         pair: true,
         ..Default::default()
-    })
-    .map_err(|e| anyhow::anyhow!("Mister Download Manager isn't running ({e})"))?;
+    })?;
     match mdm_ipc::api::parse::<mdm_ipc::api::PairAnswer>(&answer).map_err(anyhow::Error::msg)? {
         Ok(a) => {
             println!("{}", a.qr);
@@ -929,19 +959,24 @@ fn send_to(ask: mdm_ipc::SendTo) -> mdm_ipc::Command {
 /// `pair-with`: the running app pairs in the background; its devices are asked until the
 /// pairing is done (20 s at most), then printed.
 fn pair_with(address: String, code: String) -> anyhow::Result<()> {
-    let request = |cmd: &mdm_ipc::Command| {
-        mdm_ipc::request(cmd)
-            .map_err(|e| anyhow::anyhow!("Mister Download Manager isn't running ({e})"))
-    };
-    let first = request(&send_to(mdm_ipc::SendTo::Pair { address, code }))?;
-    if serde_json::from_str::<mdm_ipc::api::ErrorAnswer>(&first).is_ok() {
-        println!("{first}");
-        return Err(Reported.into());
+    let first = line_from_app(&send_to(mdm_ipc::SendTo::Pair { address, code }))?;
+    // `timeout`: the app has the command, so its devices are asked how it went.
+    if first != "timeout" {
+        let first = answered(first)?;
+        if serde_json::from_str::<mdm_ipc::api::ErrorAnswer>(&first).is_ok() {
+            println!("{first}");
+            return Err(Reported.into());
+        }
     }
     let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
     loop {
         std::thread::sleep(std::time::Duration::from_millis(250));
-        let answer = request(&send_to(mdm_ipc::SendTo::Devices))?;
+        let line = line_from_app(&send_to(mdm_ipc::SendTo::Devices))?;
+        // No time for the question: the pairing goes on, so it is asked again.
+        if matches!(line.as_str(), "busy" | "timeout") && std::time::Instant::now() <= until {
+            continue;
+        }
+        let answer = answered(line)?;
         let state: Option<mdm_ipc::api::DevicesAnswer> = serde_json::from_str(&answer).ok();
         let pairing = state.and_then(|s| s.pairing);
         if pairing.as_deref() != Some("pairing") || std::time::Instant::now() > until {

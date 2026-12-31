@@ -973,6 +973,46 @@ const ok = (what) => {
   ok("#1049: excluded sites take their subdomains and the files their pages link to");
 }
 
+// A site pasted as an address, or typed in its own script, is the site by its name: its subdomains
+// too. The app's site_listed answers the same, checked with the same table in
+// crates/ipc/src/capture.rs.
+{
+  for (const [listed, host, covered] of [
+    ["example.com", "dl.example.com", true],
+    ["https://example.com", "example.com", true],
+    ["https://example.com", "dl.example.com", true],
+    ["https://example.com/downloads/", "www.example.com", true],
+    ["HTTPS://Example.com.", "dl.example.com", true],
+    ["https://*.example.com", "dl.example.com", true],
+    ["https://example.com", "notexample.com", false],
+    ["https://example.com", "example.com.other.test", false],
+    ["bücher.de", "xn--bcher-kva.de", true],
+    ["https://BÜCHER.de/", "dl.xn--bcher-kva.de", true],
+    ["bücher.de", "bucher.de", false],
+    ["*.пример.рф", "files.xn--e1afmkfd.xn--p1ai", true],
+    ["*.пример.*", "xn--e1afmkfd.test", true],
+    ["*.example.*", "dl.example.org", true],
+    ["*example*", "myexamples.test", true],
+    ["1.2", "1.0.0.2", false],
+    ["https://nas.test:8443/files/", "dl.nas.test", true],
+    ["nas.test:8443", "nas.test", true],
+    ["*:8443", "example.com", false],
+    ["https://", "example.com", false],
+    ["/", "example.com", false],
+    ["。", "example.com", false],
+    ["*.。", "example.com", false],
+    ["example.com。", "dl.example.com", true],
+    ["＊", "example.com", false],
+    ["１２７", "0.0.0.127", false],
+  ]) {
+    const { api, listeners } = fakeApi({ firefox: false, rules: { excludedSites: listed } });
+    load(api, false);
+    const said = await new Promise((r) => listeners.message({ type: "site-excluded", host }, { id: "ours" }, r));
+    assert.equal(said.excluded, covered, `${listed} ${host}`);
+  }
+  ok("excluded sites: an address or a name in its own script is the site, with its subdomains");
+}
+
 // A cross-site link with Referrer-Policy: no-referrer still has a browser-reported initiator.
 {
   const url = "https://cdn.test/report.zip";

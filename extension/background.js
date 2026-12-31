@@ -1191,11 +1191,32 @@ function addressMatches(pattern, url) {
   return wildcard(p, p.includes("://") ? url : url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, ""));
 }
 
+// A site of Options' list, as typed, in the form an address's host has (mdm_ipc::capture::site_name):
+// lower case, without a pasted address's scheme, port and path or the root's dot, and a name in its
+// own script in punycode. A part holding a `*` stays as typed.
+function siteName(typed) {
+  const site = typed.trim().toLowerCase().replace(/^[^/]*:\/\//, "").split("/")[0].replace(/^([^:*]*):\d*$/, "$1").replace(/\.+$/, "");
+  return site
+    .split(".")
+    .map((part) => {
+      if (!/[^\x00-\x7f]/.test(part) || /[*:@?#\\]/.test(part)) return part;
+      try {
+        const name = new URL(`http://${part}`).hostname;
+        // Not one that turns into only dots, digits or a `*`: `*.。` would be every site.
+        return /[*%]|^[\d.]+$/.test(name) ? part : name;
+      } catch {
+        return part;
+      }
+    })
+    .join(".")
+    .replace(/\.+$/, "");
+}
+
 // A site pattern against `host`, as the app reads one (mdm_ipc::capture::panel_site_matches):
 // `*` matches anything (#759), and `*.example.com` the domain too; `example.com.` (the root's
 // dot) is `example.com`.
 function siteMatches(host, pattern) {
-  const p = pattern.trim().toLowerCase().replace(/^[^/]*:\/\//, "").split("/")[0].replace(/\.+$/, "");
+  const p = siteName(pattern);
   if (!p) return false;
   host = String(host).toLowerCase().replace(/\.+$/, "");
   return (p.startsWith("*.") && wildcard(p.slice(2), host)) || wildcard(p, host);
@@ -1204,7 +1225,7 @@ function siteMatches(host, pattern) {
 // Whether `host` is on a site of Options' list (mdm_ipc::capture::site_listed): a name without
 // `*` takes its subdomains too, as the Download panels' list does (#1049).
 function siteListed(r, host) {
-  return r.excludedSites.split(/\s+/).some((p) => p && (siteMatches(host, p) || (!p.startsWith("*") && siteMatches(host, `*.${p}`))));
+  return r.excludedSites.split(/\s+/).map(siteName).some((p) => p && (siteMatches(host, p) || (!p.startsWith("*") && siteMatches(host, `*.${p}`))));
 }
 
 // Which of Options' lists leaves `url` to the browser: "site", "address", or "" (neither).

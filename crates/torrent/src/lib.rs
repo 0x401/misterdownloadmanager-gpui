@@ -3311,10 +3311,7 @@ mod tests {
         // Added by hand: asked at once, and the torrent goes on to the end.
         assert_eq!(t.add_peers(&hash, &bytes, &[at, at]).await.unwrap(), 1);
         assert_eq!(t.add_peers(&hash, &bytes, &[at]).await.unwrap(), 0, "known");
-        until("it finishes from the peer added", 30, || {
-            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
-        })
-        .await;
+        finishes(&t, &hash, "from the peer added").await;
         assert_eq!(std::fs::read(out.join("a.bin")).unwrap(), data);
         t.stop().await;
 
@@ -3339,10 +3336,7 @@ mod tests {
         // Lifted: the next add asks it (the peers named for the torrent are kept).
         t.set_banned(&[]);
         t.readd(&hash, &bytes, false).await.unwrap();
-        until("it finishes once the ban is lifted", 30, || {
-            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
-        })
-        .await;
+        finishes(&t, &hash, "once the ban is lifted").await;
         t.stop().await;
 
         // A session started with the ban has it in its blocklist: not asked either.
@@ -7901,6 +7895,25 @@ mod tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(secs);
         while !done() {
             assert!(std::time::Instant::now() < deadline, "never {what}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// Once `t`'s torrent `h` is finished; not in 30 s, it fails with how far it is and its peers.
+    async fn finishes(t: &Torrents, h: &str, what: &str) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            let s = t.stats(h);
+            if s.as_ref().is_ok_and(|s| s.phase == Phase::Finished) {
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "never finished {what}: {s:?}, peers {:?}, in librqbit {:?}",
+                t.peers(h),
+                peer_states(t, h)
+            );
+            // sleep-ok: a pause between polls, under the deadline above
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }

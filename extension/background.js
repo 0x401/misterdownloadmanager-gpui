@@ -4685,7 +4685,10 @@ async function menuClicked(info, tab) {
     }
     // ftp links too: browsers no longer download them, MDM does.
     if (!url || !/^(https?|ftps?|ftpes):/i.test(url)) return;
-    const reply = await handOff({ url, referrer: info.pageUrl, page: info.pageUrl, incognito, storeId, explicit: true });
+    // The document it was clicked in, which the browser would name as the referrer: a frame's own
+    // address (none of its own, about:srcdoc: the page's).
+    const referrer = isWeb(info.frameUrl) ? info.frameUrl : info.pageUrl;
+    const reply = await handOff({ url, referrer, page: info.pageUrl, incognito, storeId, explicit: true });
     if (!reply.ok) explain(reply.why);
     return;
   }

@@ -1461,6 +1461,30 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   ok("context menus: explicit links, magnet links, a page's links, failures explained");
 }
 
+// The right-click menu in a frame (a file list or a player another site embeds): a link goes with
+// the frame's address as the referrer, as the browser sends it on a click; the page around it stays
+// the page it was started from.
+{
+  const blog = "https://blog.test/post";
+  const frame = "https://files.test/embed/9";
+  const at = (name, domain) => ({ name, value: "1", domain, hostOnly: true, path: "/", secure: true });
+  const choose = async (info) => {
+    const { api, calls, listeners } = fakeApi({ firefox: false, cookieStore: [at("blog", "blog.test"), at("files", "files.test")] });
+    load(api, false);
+    await settle();
+    await listeners.menu({ menuItemId: "mdm-link", pageUrl: blog, linkUrl: "https://files.test/a.zip", ...info }, { id: 7, url: blog, incognito: false });
+    await settle();
+    const [m] = natives(calls);
+    return [m.referrer, m.cookies, m.pageUrl];
+  };
+  assert.deepEqual(await choose({ frameId: 2, frameUrl: frame }), [frame, "files=1", blog]);
+  // A frame without an address of its own, and the page itself: the page's.
+  for (const own of [{ frameId: 2, frameUrl: "about:srcdoc" }, { frameId: 2, frameUrl: "blob:https://files.test/1" }, { frameId: 0 }]) {
+    assert.deepEqual(await choose(own), [blog, "files=1", blog], own.frameUrl);
+  }
+  ok("context menus: a link in a frame goes with the frame's address, one on the page with the page's");
+}
+
 // A page's links past what the host takes in one message (1 MB, crates/ipc MAX_MESSAGE): sent in
 // parts, each under it as every browser writes it, in order, each with the page's referrer and
 // Inline SVG links expose an animated href object. Resolve its value against the element's base.

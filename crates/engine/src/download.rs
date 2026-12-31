@@ -802,6 +802,14 @@ pub fn download_retry_wait(e: &Error, retried: u32) -> Duration {
 /// The longest wait a server's Retry-After gets.
 const RETRY_AFTER_MAX: Duration = Duration::from_secs(60);
 
+/// Answers that mean the server is busy or counting our connections, not refusing this file:
+/// 429 and 503 as usual, and 444, which some servers answer when a visitor already has their
+/// connection limit open (nginx/Caddy setups). Those wait for our own other connections to end
+/// (`Busy`) instead of failing the download at once.
+pub(crate) fn busy_status(s: StatusCode) -> bool {
+    matches!(s.as_u16(), 429 | 444 | 503)
+}
+
 /// How long a busy server with none of our connections open to it is tried before the download
 /// stops: 5 minutes. A server that allows only a few connections to each visitor is busy then
 /// with another program's (a browser's download, another download manager's) or with other
@@ -6600,7 +6608,7 @@ async fn get(
         }
         match resp.status() {
             StatusCode::OK | StatusCode::PARTIAL_CONTENT => {}
-            s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+            s if busy_status(s) => {
                 return Err(Error::Throttled(s, retry_after(resp.headers())));
             }
             s if is_bot_check(s, resp.headers()) => return Err(Error::BotCheck),
@@ -8505,7 +8513,7 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
             ctx.learn_ranges(false);
             return Err(Error::NoRanges);
         }
-        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+        s if busy_status(s) => {
             return Err(Error::Throttled(s, retry_after(&head.headers)));
         }
         s => return Err(Error::Status(s)),
@@ -8553,7 +8561,7 @@ async fn request_mirror(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Resul
 fn mirror_part(ctx: &Ctx, head: &Head, from: u64) -> Result<(), Error> {
     match head.status {
         StatusCode::PARTIAL_CONTENT => {}
-        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+        s if busy_status(s) => {
             return Err(Error::Throttled(s, retry_after(&head.headers)));
         }
         s if s.is_success() => return Err(Error::NoRanges),
@@ -8880,7 +8888,7 @@ async fn fetch_copy(
         match head.status {
             StatusCode::PARTIAL_CONTENT => {}
             s if s.is_success() => continue,
-            s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+            s if busy_status(s) => {
                 return Err(Error::Throttled(s, retry_after(&head.headers)));
             }
             s => return Err(Error::Status(s)),
@@ -11309,6 +11317,9 @@ mod tests {
         assert!(keep_trying(&o, many, &down, Some(now)));
         // A busy server has its own wait (`Busy`), not this one.
         assert!(!Error::Throttled(StatusCode::SERVICE_UNAVAILABLE, None).server_down());
+        // 444, a server's connection-limit answer, is taken as busy too.
+        assert!(busy_status(StatusCode::from_u16(444).unwrap()));
+        assert!(!busy_status(StatusCode::NOT_FOUND));
         if let Some(long_ago) = now.checked_sub(DOWN_PATIENCE) {
             assert!(!keep_trying(&o, many, &down, Some(long_ago)));
         }

@@ -29,7 +29,7 @@ use url::Url;
 
 use crate::download::{
     Client, ConnStatus, ConnView, Error, Options, SegmentView, Snapshot, State, asking_client,
-    build, cancellable, is_web_page, parse_content_range, retry_after,
+    build, busy_status, cancellable, is_web_page, parse_content_range, retry_after,
 };
 use crate::limiter::Limiter;
 
@@ -808,9 +808,7 @@ fn range_of(first: u64, last: u64) -> HeaderMap {
 fn answered(status: StatusCode, headers: &HeaderMap) -> Result<(), Error> {
     match status {
         StatusCode::PARTIAL_CONTENT => Ok(()),
-        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
-            Err(Error::Throttled(s, retry_after(headers)))
-        }
+        s if busy_status(s) => Err(Error::Throttled(s, retry_after(headers))),
         s => Err(Error::Status(s)),
     }
 }

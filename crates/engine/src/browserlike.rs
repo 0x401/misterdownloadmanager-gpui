@@ -307,10 +307,10 @@ impl Answer {
 /// 206; never the site's refusal, nor a web page where a file was expected (`expects`, as `get`
 /// decides it).
 pub(crate) fn check_first(head: &Head, expects: bool) -> Result<(), Error> {
-    use crate::download::{is_bot_check, is_web_page, named, retry_after};
+    use crate::download::{busy_status, is_bot_check, is_web_page, named, retry_after};
     match head.status {
         StatusCode::OK | StatusCode::PARTIAL_CONTENT => {}
-        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+        s if busy_status(s) => {
             return Err(Error::Throttled(s, retry_after(&head.headers)));
         }
         s if is_bot_check(s, &head.headers) => return Err(Error::BotCheck),

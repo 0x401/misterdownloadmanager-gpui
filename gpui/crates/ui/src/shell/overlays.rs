@@ -66,12 +66,16 @@ pub(crate) fn is_gallery_link(url: &str) -> bool {
 /// the trimmed text is kept as one token so a typed bad link reaches the
 /// engine's own refusal instead of being silently dropped.
 pub(crate) fn add_link_list(text: &str) -> Vec<String> {
-    let mut links: Vec<String> = text
-        .split_whitespace()
-        .filter(|token| looks_like_link(token))
-        .map(str::to_owned)
-        .collect();
-    if links.is_empty() {
+    let mut links: Vec<String> = Vec::new();
+    let mut saw_link = false;
+    for token in text.split_whitespace().filter(|token| looks_like_link(token)) {
+        saw_link = true;
+        match mdm_core::wildcard::expand(token) {
+            Some(expanded) => links.extend(expanded),
+            None => links.push(token.to_owned()),
+        }
+    }
+    if !saw_link {
         let trimmed = text.trim();
         if !trimmed.is_empty() {
             links.push(trimmed.to_owned());
@@ -6968,6 +6972,36 @@ mod tests {
         assert_eq!(
             add_auto_dir(&settings, full, url, None),
             std::path::PathBuf::from("/tmp/video/Silo")
+        );
+    }
+
+    #[test]
+    fn new_task_link_list_expands_inline_wildcard_ranges() {
+        assert_eq!(
+            super::add_link_list("https://x.test/ep{01-03}.mkv\nhttps://x.test/a.zip"),
+            vec![
+                "https://x.test/ep01.mkv".to_owned(),
+                "https://x.test/ep02.mkv".to_owned(),
+                "https://x.test/ep03.mkv".to_owned(),
+                "https://x.test/a.zip".to_owned(),
+            ]
+        );
+        assert_eq!(
+            super::add_link_list("https://x.test/img[1..2].jpg"),
+            vec![
+                "https://x.test/img1.jpg".to_owned(),
+                "https://x.test/img2.jpg".to_owned(),
+            ]
+        );
+        // A plain link is unchanged, and words that are not links still reach
+        // the engine's own refusal as one token.
+        assert_eq!(
+            super::add_link_list("https://x.test/a.zip"),
+            vec!["https://x.test/a.zip".to_owned()]
+        );
+        assert_eq!(
+            super::add_link_list("not a link"),
+            vec!["not a link".to_owned()]
         );
     }
 

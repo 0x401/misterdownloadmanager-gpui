@@ -41,6 +41,7 @@ pub mod sharecap;
 pub mod settings;
 pub mod settingsio;
 pub mod smart_folder;
+pub mod wildcard;
 pub mod startcheck;
 pub mod stats;
 pub mod store;

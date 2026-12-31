@@ -4328,8 +4328,9 @@ impl Shell {
             })
             .into_any_element()
     }
-    /// Thunder's + dropdown: 添加链接 / 添加 BT / 批量添加任务, right-aligned
-    /// to the + button, 6px under it (146px card, 32px rows, 24px icons).
+    /// Thunder's + dropdown: 添加链接 / 添加 BT, right-aligned to the +
+    /// button, 6px under it (146px card, 32px rows, 24px icons). Multi-link
+    /// and wildcard batches go through the New Task box itself.
     fn plus_menu_view(
         &self,
         t: &Tokens,
@@ -4342,12 +4343,6 @@ impl Shell {
         let items = [
             ("plus-add-link", IconName::Link, tr("Add link"), 0u8),
             ("plus-add-bt", IconName::Magnet, tr("Add BT"), 1u8),
-            (
-                "plus-add-batch",
-                IconName::ListPlus,
-                tr("Batch add tasks"),
-                2u8,
-            ),
         ];
         let max_text_w = max_text_width(
             window,
@@ -4376,11 +4371,7 @@ impl Shell {
                         shell.plus_menu_open = false;
                         match action {
                             0 => shell.open_add(window, cx),
-                            1 => shell.open_add_torrent(window, cx),
-                            _ => {
-                                let text = crate::shell::read_clipboard();
-                                shell.open_clipboard_import(text, window, cx);
-                            }
+                            _ => shell.open_add_torrent(window, cx),
                         }
                         cx.notify();
                     });

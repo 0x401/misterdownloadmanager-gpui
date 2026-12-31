@@ -6,7 +6,7 @@ use std::rc::Rc;
 use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
-use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::base::input::{InputEvent, InputState, Paste, TextareaState};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Icon;
@@ -76,9 +76,17 @@ pub(crate) fn add_link_list(text: &str) -> Vec<String> {
         }
     }
     if !saw_link {
-        let trimmed = text.trim();
-        if !trimmed.is_empty() {
-            links.push(trimmed.to_owned());
+        // Copied prose, Markdown or HTML source around the links: find the
+        // addresses inside it rather than treating the whole text as one bad
+        // link.
+        let imported = mdm_core::transfer::import(text);
+        if !imported.is_empty() {
+            links.extend(imported.into_iter().map(|link| link.url));
+        } else {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                links.push(trimmed.to_owned());
+            }
         }
     }
     links
@@ -3726,6 +3734,48 @@ impl Shell {
             .into_any_element()
     }
 
+    /// A rich-text paste into the new-task link box: web pages put the anchor
+    /// targets in the clipboard's HTML flavor while the plain text holds only
+    /// their labels, so read the HTML source and paste the links instead of
+    /// the labels. Plain-text pastes fall through to the text box unchanged.
+    fn paste_rich_into_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(content) = read_clipboard_content() else {
+            return;
+        };
+        let html_links = content
+            .html
+            .as_deref()
+            .map(mdm_core::transfer::html_links)
+            .unwrap_or_default();
+        if html_links.is_empty() {
+            return;
+        }
+        let links = rich_clipboard_links(&content);
+        if links.is_empty() {
+            return;
+        }
+        let Some(sheet) = self.surfaces.add.as_ref() else {
+            return;
+        };
+        let input = sheet.input.clone();
+        let text = links.join("\n");
+        input.update(cx, |state, cx| {
+            let old = state.value().to_string();
+            let range = state.selected_range();
+            let before = &old[..range.start];
+            let after = &old[range.end..];
+            let mut insert = text;
+            if !before.is_empty() && !before.ends_with(char::is_whitespace) {
+                insert.insert(0, '\n');
+            }
+            if !after.is_empty() && !after.starts_with(char::is_whitespace) {
+                insert.push('\n');
+            }
+            state.replace(insert, window, cx);
+        });
+        cx.stop_propagation();
+    }
+
     /// Step 1 of the new-task dialog: the 548×189 link box and Thunder's
     /// 548×240 file table (文件名 / 类型 / 大小, summary inside its bottom
     /// right), with a single plain link's name editable.
@@ -3739,6 +3789,7 @@ impl Shell {
         let t = *t;
         let mut column = v_flex().w_full().min_h_0().flex_shrink_1().child(
             div()
+                .id("add-link-box")
                 .w_full()
                 .h(px(189.))
                 .min_h(px(120.))
@@ -3747,6 +3798,11 @@ impl Shell {
                 .border_1()
                 .border_color(t.dialog_border)
                 .bg(t.surface)
+                .capture_action(cx.listener(
+                    |this: &mut Self, _: &Paste, window, cx| {
+                        this.paste_rich_into_add(window, cx);
+                    },
+                ))
                 .child(Textarea::new(&sheet.input).w_full().h_full()),
         );
         let has_series_range = sheet.series_range.is_some();
@@ -6417,11 +6473,13 @@ impl Shell {
     /// No text, or nothing to download in it, says so in a notification.
     pub(crate) fn open_clipboard_import(
         &mut self,
-        text: Option<String>,
+        content: Option<ClipboardContent>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
+        let Some(content) =
+            content.filter(|c| !c.text.trim().is_empty() || c.html.is_some())
+        else {
             self.show_notification(
                 Notification::info(tr(
                     "The clipboard holds no text. Copy some links, or a text with links in it, and try again.",
@@ -6431,7 +6489,7 @@ impl Shell {
             );
             return;
         };
-        let links = mdm_core::transfer::import(&text);
+        let links = mdm_core::transfer::import_rich(content.html.as_deref(), &content.text);
         if links.is_empty() {
             self.show_notification(
                 Notification::info(tr(
@@ -7353,6 +7411,32 @@ mod tests {
         assert_eq!(
             super::add_link_list("not a link"),
             vec!["not a link".to_owned()]
+        );
+        // Prose or HTML source around the links: take the addresses out.
+        assert_eq!(
+            super::add_link_list(
+                "第1集：<a href=\"https://x.test/ep01.mkv\">播放</a>"
+            ),
+            vec!["https://x.test/ep01.mkv".to_owned()]
+        );
+    }
+
+    #[test]
+    fn rich_clipboard_takes_links_from_html_anchors() {
+        let content = crate::shell::ClipboardContent {
+            text: "第1集\n第2集\nhttps://x.test/extra.zip".into(),
+            html: Some(
+                r#"<meta charset="utf-8"><a href="https://x.test/ep01.mkv">第1集</a><a href="https://x.test/ep02.mkv">第2集</a>"#
+                    .into(),
+            ),
+        };
+        assert_eq!(
+            crate::shell::rich_clipboard_links(&content),
+            vec![
+                "https://x.test/ep01.mkv".to_owned(),
+                "https://x.test/ep02.mkv".to_owned(),
+                "https://x.test/extra.zip".to_owned(),
+            ]
         );
     }
 

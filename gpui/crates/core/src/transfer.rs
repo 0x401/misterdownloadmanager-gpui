@@ -132,6 +132,44 @@ pub fn export_ef2(tasks: &[Task]) -> String {
     out
 }
 
+/// Download links in the HTML flavor of a rich-text clipboard (a copied web
+/// page or part of one): each `<a href>` / area / media source, in order, once.
+/// Relative links without a `<base href>` are skipped because the source page
+/// is unknown; absolute links (what browsers put on the clipboard) are kept.
+pub fn html_links(html: &str) -> Vec<String> {
+    let Ok(base) = url::Url::parse("https://clipboard.invalid/") else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    mdm_engine::html::links(html, &base)
+        .into_iter()
+        .filter(|url| url.host_str() != Some("clipboard.invalid"))
+        .map(String::from)
+        .filter(|url| seen.insert(same_key(url)))
+        .collect()
+}
+
+/// Links in a rich-text clipboard: its HTML source's links (where the visible
+/// text is often not the address) and then any addresses plainly present in
+/// its text, each once, in order.
+pub fn import_rich(html: Option<&str>, text: &str) -> Vec<Imported> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    if let Some(html) = html {
+        for url in html_links(html) {
+            if seen.insert(same_key(&url)) {
+                out.push(Imported { url, ..Default::default() });
+            }
+        }
+    }
+    for link in import(text) {
+        if seen.insert(same_key(&link.url)) {
+            out.push(link);
+        }
+    }
+    out
+}
+
 /// The downloads in a file or a copied text: `.ef2` blocks when it has them,
 /// else every download address in the text ([`addresses`]), each once, in
 /// order.
@@ -475,6 +513,30 @@ mod tests {
                 "http://b.org/y.rar",
                 "https://c.org/z.7z",
                 "ftp://f.org/f"
+            ]
+        );
+    }
+
+    #[test]
+    fn rich_text_clipboard_links_come_from_html_and_plain_text() {
+        let html = r#"<meta charset="utf-8"><a href="https://dl.example.org/ep01.mkv">第1集</a>
+            <a href="/relative/skip.zip">relative</a>
+            <a href="https://dl.example.org/ep02.mkv#part">第2集</a>"#;
+        assert_eq!(
+            html_links(html),
+            vec![
+                "https://dl.example.org/ep01.mkv".to_owned(),
+                "https://dl.example.org/ep02.mkv".to_owned(),
+            ]
+        );
+        let got = import_rich(Some(html), "第1集\nhttps://dl.example.org/extra.zip");
+        let urls: Vec<String> = got.into_iter().map(|d| d.url).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://dl.example.org/ep01.mkv",
+                "https://dl.example.org/ep02.mkv",
+                "https://dl.example.org/extra.zip",
             ]
         );
     }

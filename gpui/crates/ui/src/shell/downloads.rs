@@ -4651,7 +4651,7 @@ impl Shell {
                 return;
             }
             MenuAction::ImportClipboard => {
-                self.open_clipboard_import(crate::shell::read_clipboard(), window, cx);
+                self.open_clipboard_import(crate::shell::read_clipboard_content(), window, cx);
                 cx.notify();
                 return;
             }

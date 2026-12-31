@@ -5,17 +5,88 @@ use mdm_core::i18n::{self, t as tr};
 
 use super::*;
 
-/// What the clipboard offered: a link, and why there is none when there isn't.
+/// The text and rich-text (HTML) flavors of the clipboard, as copied from a
+/// web page or another rich document.
+pub(crate) struct ClipboardContent {
+    pub text: String,
+    pub html: Option<String>,
+}
+
+/// Read all the clipboard flavors the Add window uses. `None` when the
+/// clipboard is busy or holds neither text nor HTML.
+pub(crate) fn read_clipboard_content() -> Option<ClipboardContent> {
+    let mut clipboard = arboard::Clipboard::new().ok()?;
+    let text = clipboard.get_text().unwrap_or_default();
+    let html = clipboard.get().html().ok().filter(|h| !h.trim().is_empty());
+    if text.trim().is_empty() && html.is_none() {
+        return None;
+    }
+    Some(ClipboardContent { text, html })
+}
+
+/// Links from a rich clipboard: HTML anchors/media first, then links written
+/// plainly in the text, each once in order. Plain text without an HTML flavor
+/// goes through the same link list the new-task box uses (wildcards kept as
+/// typed by the caller, expanded when added).
+pub(crate) fn rich_clipboard_links(content: &ClipboardContent) -> Vec<String> {
+    let mut links = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    if let Some(html) = content.html.as_deref() {
+        for link in mdm_core::transfer::html_links(html) {
+            if seen.insert(mdm_core::transfer::same_key(&link)) {
+                links.push(link);
+            }
+        }
+    }
+    for link in super::overlays::add_link_list(&content.text) {
+        if looks_like_link(&link) && seen.insert(mdm_core::transfer::same_key(&link)) {
+            links.push(link);
+        }
+    }
+    links
+}
+
+/// What the clipboard offered: a link (or a list of links from a copied rich
+/// text), and why there is none when there isn't.
 pub(crate) fn clipboard_link() -> (String, Option<String>) {
-    match read_clipboard() {
-        Some(text) if looks_like_link(&text) => (text.trim().to_string(), None),
-        Some(_) => (
-            String::new(),
-            Some(
-                tr("No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.")
-                    .into(),
-            ),
-        ),
+    match read_clipboard_content() {
+        Some(content) => {
+            let html_links = content
+                .html
+                .as_deref()
+                .map(mdm_core::transfer::html_links)
+                .unwrap_or_default();
+            if !html_links.is_empty() {
+                let mut links = html_links;
+                let mut seen: std::collections::HashSet<String> = links
+                    .iter()
+                    .map(|l| mdm_core::transfer::same_key(l))
+                    .collect();
+                for link in super::overlays::add_link_list(&content.text) {
+                    if looks_like_link(&link) && seen.insert(mdm_core::transfer::same_key(&link)) {
+                        links.push(link);
+                    }
+                }
+                return (links.join("\n"), None);
+            }
+            if looks_like_link(&content.text) {
+                return (content.text.trim().to_string(), None);
+            }
+            let links: Vec<String> = super::overlays::add_link_list(&content.text)
+                .into_iter()
+                .filter(|link| looks_like_link(link))
+                .collect();
+            if !links.is_empty() {
+                return (links.join("\n"), None);
+            }
+            (
+                String::new(),
+                Some(
+                    tr("No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.")
+                        .into(),
+                ),
+            )
+        }
         None => (
             String::new(),
             Some(tr("The clipboard is busy: try again.").into()),

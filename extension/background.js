@@ -192,7 +192,10 @@ async function sendDownload(kind, message) {
       let toSend = [];
       let leftOut = 0;
       if (isSingle) {
-        toSend = [message.url];
+        // A video's own plain file (#703, `direct`): the file; `url` is the page it is on. On
+        // Drive that page is the file to MDM, and `src` only the player's passing stream of it.
+        const drive = isDrive(message.url) && isDriveFile(message.url);
+        toSend = [(message.direct && !drive && message.src) || message.url];
       } else {
         const r = await currentRules();
         const patterns = typePatterns(r ? r.types : DEFAULT_TYPES);

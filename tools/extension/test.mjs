@@ -7494,6 +7494,7 @@ for (const here of [true, false]) {
       return [path, path === "api/add" ? body.url : body];
     });
   const page = { id: "ours", frameId: 0, url: film, tab };
+  const driveFile = "https://drive.google.com/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view";
   const popup = { id: "ours", url: "chrome-extension://ours/popup.html" };
   const send = (m, sender) => new Promise((r) => listeners.message(m, sender, (v) => r(JSON.parse(JSON.stringify(v ?? null)))));
   const table = [
@@ -7525,6 +7526,9 @@ for (const here of [true, false]) {
     // Downloads: the button's click (Download video), the browser's own download, the right-click
     // menu's link, its player and a stream's manifest. Each one api/add, of its address.
     ["video", () => send({ type: "video", src: "https://cdn.test/v/clip.mp4", url: film, title: "A film" }, page), [["api/add", film]]],
+    // Its own plain file (#703): the file, not the page it is on.
+    ["video, a plain file", () => send({ type: "video", src: "https://cdn.test/v/clip.mp4", direct: true, url: film, title: "A film" }, page), [["api/add", "https://cdn.test/v/clip.mp4"]]],
+    ["video on Drive", () => send({ type: "video", src: "https://player.test/videoplayback?expire=1", direct: true, url: driveFile, title: "A film" }, { ...page, url: driveFile, tab: { ...tab, url: driveFile } }), [["api/add", driveFile]]],
     ["download", () => (listeners.determining({ id: 91, url: "https://dl.test/f.zip", filename: "f.zip" }, () => {}), settle()), [["api/add", "https://dl.test/f.zip"]]],
     ["menu link", () => listeners.menu({ menuItemId: "mdm-link", linkUrl: "https://dl.test/g.zip", pageUrl: film }, tab), [["api/add", "https://dl.test/g.zip"]]],
     ["menu all links", () => listeners.menu({ menuItemId: "mdm-all", pageUrl: film }, tab), [["api/add", "https://x/1.zip"], ["api/add", "https://x/2.zip"]]],

@@ -527,7 +527,7 @@ impl Meta {
                     }
                 })
                 .collect();
-            let name = name.trim().trim_end_matches('.');
+            let name = name.trim().trim_end_matches(['.', ' ']);
             dir.join(if name.is_empty() {
                 &self.info_hash
             } else {
@@ -2797,6 +2797,35 @@ mod tests {
                 "{this_computer}"
             );
         }
+    }
+
+    /// A torrent's own folder never ends with a dot or a space, however they are mixed: Windows
+    /// makes it without them, and the files opened under the name with them aren't found.
+    #[test]
+    fn a_torrents_folder_ends_with_no_dot_or_space() {
+        let file = |path: &str| FileEntry {
+            path: path.into(),
+            size: 1,
+            padding: false,
+        };
+        let folder = |name: &str| {
+            let meta = Meta {
+                name: name.into(),
+                info_hash: "0123456789abcdef0123456789abcdef01234567".into(),
+                files: vec![file("a.bin"), file("b.bin")],
+                piece_length: 16 * 1024,
+                torrent: Vec::new(),
+                peers: Vec::new(),
+            };
+            let folder = meta.folder_in(Path::new("dl"));
+            folder.file_name().unwrap().to_str().unwrap().to_owned()
+        };
+        assert_eq!(folder("Show ..."), "Show");
+        assert_eq!(folder("Vol. 1 ."), "Vol. 1");
+        assert_eq!(folder(" Show. . "), "Show");
+        assert_eq!(folder("...and a dot. inside"), "...and a dot. inside");
+        // Nothing left of the name: the info hash, as for an empty one.
+        assert_eq!(folder(". . ."), "0123456789abcdef0123456789abcdef01234567");
     }
 
     /// Discussion #2746: other seeds are the trackers' count (this computer left out once it

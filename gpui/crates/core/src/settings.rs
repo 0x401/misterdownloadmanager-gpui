@@ -179,6 +179,12 @@ pub struct Settings {
     /// newest first, listed after the folder set in `save_to` (MDM's own).
     #[serde(default)]
     pub recent_add_dirs: Vec<PathBuf>,
+    /// Video category's smart subfolder: a single video file whose name names
+    /// a series and an episode (`Show.S01E32.mp4`) saves into a subfolder
+    /// named after the series, one level under the Video category's folder.
+    /// Off by default.
+    #[serde(default)]
+    pub video_series_folders: bool,
     /// The original's queue-panel choices: this build has no separate panel,
     /// but the choices are kept for its own `downloads.json`.
     #[serde(default = "on_by_default")]
@@ -784,6 +790,7 @@ impl Default for Settings {
             start_immediately: false,
             add_auto_parse: false,
             recent_add_dirs: Vec::new(),
+            video_series_folders: false,
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
@@ -1015,20 +1022,50 @@ impl Settings {
             .unwrap_or_else(|| self.save_to.clone())
     }
 
+    /// Video category's smart subfolder for a single file whose name carries
+    /// a series/episode marker: `<Video category folder>/<series>`, one level
+    /// down. `None` when the option is off, the file does not belong to Video
+    /// (a custom category with its own folder takes it first unless
+    /// `one_folder` is on) or the name names no series.
+    pub fn smart_video_destination(&self, name: &str, host: Option<&str>) -> Option<PathBuf> {
+        if !self.video_series_folders {
+            return None;
+        }
+        if !self.one_folder
+            && let Some(custom) =
+                crate::custom_categories::for_name_at(&self.custom_categories, name, host)
+            && custom.folder.is_some()
+        {
+            return None;
+        }
+        if self.category_of_site(name, host) != Category::Video {
+            return None;
+        }
+        let folder = crate::smart_folder::series_folder_name(name)?;
+        Some(self.category_folder(Category::Video).join(folder))
+    }
+
     /// Where a file from `host` should go (#385): the user's categories first
-    /// (a category limited to sites only matches those), then the built-in
+    /// (a category limited to sites only matches those), then the Video
+    /// category's series subfolder when that option is on, then the built-in
     /// category's folder, else the general one.
     pub fn destination_for_site(&self, name: &str, host: Option<&str>) -> PathBuf {
         // One folder for everything: every category's own folder is kept for
-        // when the switch is turned off again.
+        // when the switch is turned off again. Video's series subfolder still
+        // sits one level under that one folder.
         if self.one_folder {
-            return self.save_to.clone();
+            return self
+                .smart_video_destination(name, host)
+                .unwrap_or_else(|| self.save_to.clone());
         }
         if let Some(custom) =
             crate::custom_categories::for_name_at(&self.custom_categories, name, host)
             && let Some(folder) = &custom.folder
         {
             return folder.clone();
+        }
+        if let Some(folder) = self.smart_video_destination(name, host) {
+            return folder;
         }
         let category = self.category_of_site(name, host);
         self.rules
@@ -1684,6 +1721,7 @@ mod tests {
             start_immediately: true,
             add_auto_parse: false,
             recent_add_dirs: vec![PathBuf::from("/tmp/somewhere-else")],
+            video_series_folders: true,
             queue_panel_later: false,
             queue_panel_batch: false,
             ignore_mtime: true,
@@ -1978,6 +2016,57 @@ mod tests {
         assert_eq!(loaded.builtin_categories, settings.builtin_categories);
         assert_eq!(loaded.category_of("clip.mkv"), Category::Video);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn video_series_subfolder_sits_under_the_video_category_folder() {
+        let mut settings = Settings::default();
+        settings.save_to = PathBuf::from("/tmp/all");
+        settings.set_rule(Category::Video, Some(PathBuf::from("/tmp/video")));
+        settings.video_series_folders = true;
+        assert_eq!(
+            settings.destination_for_site("庆余年.S01E32.1080p.mp4", None),
+            PathBuf::from("/tmp/video/庆余年")
+        );
+        assert_eq!(
+            settings.smart_video_destination("Show.Name.S01E05.mkv", None),
+            Some(PathBuf::from("/tmp/video/Show Name"))
+        );
+        // Only Video files with a series marker take the extra folder.
+        assert_eq!(
+            settings.destination_for_site("report.pdf", None),
+            PathBuf::from("/tmp/all")
+        );
+        assert_eq!(
+            settings.destination_for_site("movie.2024.mp4", None),
+            PathBuf::from("/tmp/video")
+        );
+        // Custom category folders take a file before Video does.
+        settings.custom_categories.push(crate::custom_categories::CustomCategory {
+            name: "Shows".into(),
+            types: vec!["mp4".into()],
+            sites: String::new(),
+            folder: Some(PathBuf::from("/tmp/shows")),
+        });
+        assert_eq!(
+            settings.destination_for_site("庆余年.S01E32.mp4", None),
+            PathBuf::from("/tmp/shows")
+        );
+        settings.custom_categories.clear();
+        // One folder for everything leaves Video's folder at the default, with
+        // the series subfolder still one level under it.
+        settings.one_folder = true;
+        assert_eq!(
+            settings.destination_for_site("庆余年.S01E32.mp4", None),
+            PathBuf::from("/tmp/all/庆余年")
+        );
+        // Off keeps the Video category folder as before.
+        settings.one_folder = false;
+        settings.video_series_folders = false;
+        assert_eq!(
+            settings.destination_for_site("庆余年.S01E32.mp4", None),
+            PathBuf::from("/tmp/video")
+        );
     }
 
     /// #385: a built-in or custom category limited to sites takes its file

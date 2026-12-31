@@ -80,6 +80,41 @@ pub(crate) fn add_link_list(text: &str) -> Vec<String> {
     links
 }
 
+/// Whether the sheet holds one plain file link (not torrent, video page or
+/// gallery): the only case Video's smart series subfolder applies to.
+fn add_is_single_plain_file(url: &str) -> bool {
+    let links = add_link_list(url);
+    let [link] = links.as_slice() else {
+        return false;
+    };
+    !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
+}
+
+/// The host that decides a site-limited Video category for a link in the
+/// new-task dialog: the browser's page/referer when it came from one, else
+/// the link's own host.
+fn add_dir_host(url: &str, context: Option<&mdm_ipc::Command>) -> Option<String> {
+    let referer = context.and_then(|cmd| cmd.referer.as_deref().or(cmd.page_url.as_deref()));
+    mdm_core::custom_categories::site_host(None, referer, url)
+}
+
+/// The folder the new-task dialog fills in for a file name and link: Video's
+/// smart series subfolder when it applies, else the default folder.
+fn add_auto_dir(
+    settings: &mdm_core::settings::Settings,
+    filename: &str,
+    url: &str,
+    context: Option<&mdm_ipc::Command>,
+) -> std::path::PathBuf {
+    if add_is_single_plain_file(url) {
+        let host = add_dir_host(url, context);
+        if let Some(dir) = settings.smart_video_destination(filename, host.as_deref()) {
+            return dir;
+        }
+    }
+    settings.save_to.clone()
+}
+
 /// The tiny file-type label the new-task table prints next to a file name.
 pub(crate) fn preview_type(name: &str) -> String {
     let ext = name
@@ -268,6 +303,10 @@ pub(crate) struct AddSheet {
     pub(crate) filename_auto: String,
     pub(crate) filename_dirty: bool,
     pub(crate) dir: std::path::PathBuf,
+    /// The folder was filled in automatically (default or Video's series
+    /// subfolder) and not typed or picked by the person yet: changing the
+    /// file name keeps it in step.
+    pub(crate) dir_auto: bool,
     /// The Save to box, editable (#3127): its text sets `dir`.
     pub(crate) dir_input: Entity<InputState>,
     pub(crate) error: Option<String>,
@@ -754,14 +793,15 @@ impl Shell {
         let filename_subscription = cx.subscribe_in(
             &filename_input,
             window,
-            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+            |this: &mut Self, state, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::Change) {
                     let value = state.read(cx).value().to_string();
                     if let Some(add) = &mut this.surfaces.add {
                         add.filename_dirty = value != add.filename_auto;
                         add.filename = value;
-                        cx.notify();
                     }
+                    this.refresh_add_smart_dir(window, cx);
+                    cx.notify();
                 }
             },
         );
@@ -836,14 +876,16 @@ impl Shell {
                         this.lookup_gallery(&primary, window, cx);
                     }
                 }
+                this.refresh_add_smart_dir(window, cx);
                 cx.notify();
             },
         );
         self.surfaces._add_subscription = Some(subscription);
 
         // The folder and the file name in two boxes (#3127): the Save to box
-        // takes a path typed or pasted, and Browse fills it in.
-        let dir = self.settings.save_to.clone();
+        // takes a path typed or pasted, and Browse fills it in. A single plain
+        // file that Video's smart subfolder recognises starts there.
+        let dir = add_auto_dir(&self.settings, &filename, &url, context.as_ref());
         let dir_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Save to"))
@@ -858,7 +900,13 @@ impl Shell {
                 {
                     let value = state.read(cx).value().trim().to_owned();
                     if !value.is_empty() {
-                        add.dir = std::path::PathBuf::from(value);
+                        let typed = std::path::PathBuf::from(value);
+                        if add.dir != typed {
+                            add.dir = typed;
+                            // A path the person typed is theirs: stop the
+                            // automatic folder following the file name.
+                            add.dir_auto = false;
+                        }
                     }
                     cx.notify();
                 }
@@ -901,6 +949,7 @@ impl Shell {
             filename_auto: filename.clone(),
             filename_dirty: false,
             dir: dir.clone(),
+            dir_auto: true,
             dir_input,
             error,
             notice,
@@ -950,7 +999,6 @@ impl Shell {
             && !looks_like_video(&url)
         {
             let browser = context.clone().unwrap_or_default();
-            let dir = self.settings.save_to.clone();
             self.queue_download(
                 url.clone(),
                 String::new(),
@@ -3009,6 +3057,35 @@ impl Shell {
         column.into_any_element()
     }
 
+    /// Keeps the new-task dialog's folder in step with the file name while
+    /// the person has not typed or picked a folder themselves: Video's smart
+    /// series subfolder when the name matches, else the default folder.
+    fn refresh_add_smart_dir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sheet) = &self.surfaces.add else {
+            return;
+        };
+        if !sheet.dir_auto {
+            return;
+        }
+        let dir = add_auto_dir(
+            &self.settings,
+            &sheet.filename,
+            &sheet.url,
+            sheet.context.as_ref(),
+        );
+        if sheet.dir == dir {
+            return;
+        }
+        if let Some(sheet) = &mut self.surfaces.add {
+            sheet.dir = dir.clone();
+            let input = sheet.dir_input.clone();
+            input.update(cx, |state, cx| {
+                state.set_value(dir.display().to_string(), window, cx);
+            });
+        }
+        cx.notify();
+    }
+
     /// Remembers a folder chosen in the new-task dialog's save dropdown or
     /// folder picker, newest first, and persists the settings.
     fn remember_add_dir(&mut self, dir: &std::path::Path) {
@@ -3129,6 +3206,7 @@ impl Shell {
                         }
                         if let Some(sheet) = &mut shell.surfaces.add {
                             sheet.dir = item_path.clone();
+                            sheet.dir_auto = false;
                             sheet.dir_menu_open = false;
                             sheet.dir_menu_opened_at = None;
                             let input = sheet.dir_input.clone();
@@ -3208,6 +3286,7 @@ impl Shell {
                 let _ = this.update_in(cx, |this, window, cx| {
                     if let Some(sheet) = &mut this.surfaces.add {
                         sheet.dir = dir.clone();
+                        sheet.dir_auto = false;
                         sheet.dir_menu_open = false;
                         let input = sheet.dir_input.clone();
                         input.update(cx, |state, cx| {
@@ -6832,9 +6911,45 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::{
-        Shell, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
+        Shell, add_auto_dir, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
         video_picker_name,
     };
+
+    #[test]
+    fn new_task_dir_uses_videos_series_subfolder_for_one_plain_file() {
+        let mut settings = mdm_core::settings::Settings::default();
+        settings.save_to = std::path::PathBuf::from("/tmp/all");
+        settings.set_rule(mdm_core::Category::Video, Some(std::path::PathBuf::from("/tmp/video")));
+        settings.video_series_folders = true;
+        let link = "https://example.test/download?id=7";
+        assert_eq!(
+            add_auto_dir(&settings, "庆余年.S01E32.mp4", link, None),
+            std::path::PathBuf::from("/tmp/video/庆余年")
+        );
+        // Not a series name, not a video file, or not one plain file: default.
+        assert_eq!(
+            add_auto_dir(&settings, "report.pdf", link, None),
+            std::path::PathBuf::from("/tmp/all")
+        );
+        assert_eq!(
+            add_auto_dir(&settings, "S01E01.mp4", link, None),
+            std::path::PathBuf::from("/tmp/all")
+        );
+        assert_eq!(
+            add_auto_dir(
+                &settings,
+                "庆余年.S01E32.mp4",
+                "https://example.test/a.mp4\nhttps://example.test/b.mp4",
+                None
+            ),
+            std::path::PathBuf::from("/tmp/all")
+        );
+        settings.video_series_folders = false;
+        assert_eq!(
+            add_auto_dir(&settings, "庆余年.S01E32.mp4", link, None),
+            std::path::PathBuf::from("/tmp/all")
+        );
+    }
 
     #[test]
     fn save_dirs_keep_the_configured_folder_first_then_recent() {

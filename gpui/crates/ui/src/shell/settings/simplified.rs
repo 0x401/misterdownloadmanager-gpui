@@ -2804,52 +2804,60 @@ impl Shell {
                         .detach();
                     })),
             );
-        form_group(
-            &t,
-            tr("Save to"),
-            vec![
-                h_flex()
-                    .w_full()
-                    .gap(px(6.))
-                    .flex_wrap()
-                    .children(tabs)
+        let mut rows = vec![
+            h_flex()
+                .w_full()
+                .gap(px(6.))
+                .flex_wrap()
+                .children(tabs)
+                .into_any_element(),
+            h_flex()
+                .w_full()
+                .gap(px(8.))
+                .justify_end()
+                .children(actions)
+                .into_any_element(),
+            labeled_row(
+                &t,
+                tr("Name:"),
+                Input::new(&self.save_cat_name_input)
+                    .small()
+                    .w(px(220.))
+                    .disabled(readonly)
                     .into_any_element(),
-                h_flex()
-                    .w_full()
-                    .gap(px(8.))
-                    .justify_end()
-                    .children(actions)
+            ),
+            labeled_row(
+                &t,
+                tr("File types:"),
+                Input::new(&self.save_cat_types_input)
+                    .small()
+                    .w(px(220.))
+                    .disabled(readonly)
                     .into_any_element(),
-                labeled_row(
-                    &t,
-                    tr("Name:"),
-                    Input::new(&self.save_cat_name_input)
-                        .small()
-                        .w(px(220.))
-                        .disabled(readonly)
-                        .into_any_element(),
-                ),
-                labeled_row(
-                    &t,
-                    tr("File types:"),
-                    Input::new(&self.save_cat_types_input)
-                        .small()
-                        .w(px(220.))
-                        .disabled(readonly)
-                        .into_any_element(),
-                ),
-                labeled_row(
-                    &t,
-                    tr("Sites:"),
-                    Input::new(&self.save_cat_sites_input)
-                        .small()
-                        .w(px(220.))
-                        .disabled(readonly)
-                        .into_any_element(),
-                ),
-                folder_row.into_any_element(),
-            ],
-        )
+            ),
+            labeled_row(
+                &t,
+                tr("Sites:"),
+                Input::new(&self.save_cat_sites_input)
+                    .small()
+                    .w(px(220.))
+                    .disabled(readonly)
+                    .into_any_element(),
+            ),
+            folder_row.into_any_element(),
+        ];
+        // Video's smart subfolder: a single-file series name becomes one folder
+        // under this category's folder. Other categories have no such option.
+        if category_from_key(&self.save_category) == Some(Category::Video) {
+            rows.push(check_row(
+                cx,
+                "simple-video-series-folder",
+                tr("Create a subfolder named after the series"),
+                self.settings.video_series_folders,
+                |this, on| this.settings.video_series_folders = on,
+            ));
+        }
+        form_group(&t, tr("Save to"), rows)
     }
 
     fn sync_save_category_inputs(&self, window: &mut Window, cx: &mut Context<Self>) {

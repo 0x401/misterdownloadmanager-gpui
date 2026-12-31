@@ -8787,6 +8787,7 @@ const MP4 = (() => {
   assert.deepEqual(on(ctx.actionsOf({ ...d, exists: false }, { local: true, share: true })), ["again", "copyLink", "folder", "remove"]);
   assert.deepEqual(on(ctx.actionsOf({ ...d, status: "Error", redownload: false }, { local: false })), ["copyLink", "remove", "resume"]);
   assert.ok(!ctx.actionsOf({ ...d, url: "javascript:alert(1)" }).copyLink, "only a web, FTP or magnet address is copied");
+  for (const s of ["ftp", "ftps", "ftpes"]) assert.ok(ctx.actionsOf({ ...d, url: `${s}://ftp.example.org/a.zip` }).copyLink, s);
   // A long name keeps its start and its extension.
   const fits = (n) => (text) => Array.from(text).length <= n;
   const long = "HushGram-automated-release-workflow (4).zip";

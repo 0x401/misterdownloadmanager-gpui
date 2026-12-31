@@ -228,7 +228,7 @@ function actionsOf(d, { local = true, share = false } = {}) {
     folder: local && (done || state === "paused" || state === "failed" || running || state === "gone"),
     copyFile: local && done,
     share: local && share && done,
-    copyLink: /^(https?|ftps?|magnet):/i.test(String(d.url || "")),
+    copyLink: /^(https?|ftps?|ftpes|magnet):/i.test(String(d.url || "")),
     pause: running,
     resume: state === "paused" || state === "waiting" || state === "failed",
     again: local && Boolean(d.redownload) && !running,

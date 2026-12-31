@@ -9432,6 +9432,38 @@ const until = async (what, ms, check) => {
   );
   ok("#1540: the cookies the browser sent where the download ended go too, for that host only");
 }
+
+// A redirect within one host: a cookie the store lists for the later address only (a Secure one
+// after http to https, one of another folder) goes too, once; twelve hosts are asked at most.
+{
+  const cookie = (name, path) => ({ name, value: "1", domain: "site.test", hostOnly: true, path, secure: true });
+  const cases = [
+    ["http://site.test/f/a.zip", "https://site.test/f/a.zip", [cookie("sid", "/")], ["sid /"]],
+    ["https://site.test/get?id=1", "https://site.test/files/a.zip", [cookie("pass", "/files")], ["pass /files"]],
+    ["https://site.test/get?id=1", "https://site.test/files/a.zip", [cookie("sid", "/"), cookie("pass", "/files")], ["sid /", "pass /files"]],
+  ];
+  for (const [url, finalUrl, cookieStore, jar] of cases) {
+    // With what the browser sent the last address, and without (nothing seen of its request).
+    for (const seen of [true, false]) {
+      const { api, calls, listeners } = fakeApi({ firefox: false, cookieStore });
+      load(api, false);
+      await settle();
+      const value = cookieStore.map((c) => `${c.name}=${c.value}`).join("; ");
+      if (seen) listeners.sendHeaders({ requestId: "d1", tabId: 3, type: "main_frame", url: finalUrl, requestHeaders: [{ name: "Cookie", value }] });
+      listeners.determining({ id: 47, url, finalUrl, filename: "a.zip" }, () => {});
+      await settle();
+      const [m] = natives(calls);
+      assert.deepEqual((m.cookieJar || []).map((c) => `${c.name} ${c.path}`), jar, `${url} to ${finalUrl}`);
+      assert.equal(m.cookies, jar[0] === "sid /" && url.startsWith("https:") ? "sid=1" : "", "the header is the link's own, as before");
+    }
+  }
+  const { api, calls } = fakeApi({ firefox: false, cookieStore: [] });
+  const g = load(api, false);
+  const urls = Array.from({ length: 14 }, (_, k) => [`https://h${k}.test/a`, `https://h${k}.test/b`]).flat();
+  await g.fileCookies(urls, {}, []);
+  assert.equal(new Set(calls.filter((c) => c[0] === "cookies").map((c) => new URL(c[1].url).host)).size, 12);
+  ok("a file goes with the cookies of every address its redirects went through, two of one host included");
+}
 // Subtitles: external .vtt/.srt sniffing (rejecting sprites & YouTube timedtext), DOM <track> +
 // network subs merge on videoLookup/video, and subLang/subAuto forwarding on videoPick.
 // (a fake player page with <track> elements, as the extension's tests fake its APIs)

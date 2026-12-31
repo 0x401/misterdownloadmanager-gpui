@@ -3021,7 +3021,9 @@ async function fileCookies(urls, ctx, pages) {
     } catch {
       return false;
     }
-    if (hosts.has(host) || hosts.size >= JAR_HOSTS_MAX) return false;
+    // Two addresses of one host are both asked: a cookie for https only, or for one folder, is
+    // listed for the one it belongs to alone.
+    if (!hosts.has(host) && hosts.size >= JAR_HOSTS_MAX) return false;
     hosts.add(host);
     return true;
   });

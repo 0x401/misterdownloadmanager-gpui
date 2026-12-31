@@ -401,6 +401,8 @@ right-to-left window.
   the buttons you use, in your order, large or small, with or without text
   ([how](docs/getting-started.md#toolbar)). Deleted files go to the
   **Recycle Bin** (the Trash on macOS and Linux), or for good if you ask.
+- **Copies links back out**: right-click a download → **Copy address**, one link per line when
+  several are selected.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).
 - **Several download windows** open over each other, a step apart, with every title bar in sight, or

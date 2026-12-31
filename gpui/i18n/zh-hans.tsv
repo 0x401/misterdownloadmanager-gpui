@@ -1157,3 +1157,5 @@ simplified	General	通用
 	Download episodes {from} to {to}	下载第{from}到第{to}集
 	From episode	起始集
 	To episode	结束集
+	From episode cannot be greater than To episode	起始集不能大于结束集
+	A range can hold at most {n} episodes	单次最多下载 {n} 集

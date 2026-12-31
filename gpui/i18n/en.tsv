@@ -1155,3 +1155,5 @@ simplified	General	General
 	Download episodes {from} to {to}	Download episodes {from} to {to}
 	From episode	From episode
 	To episode	To episode
+	From episode cannot be greater than To episode	From episode cannot be greater than To episode
+	A range can hold at most {n} episodes	A range can hold at most {n} episodes

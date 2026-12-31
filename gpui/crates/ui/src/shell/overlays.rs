@@ -190,6 +190,21 @@ fn add_auto_dir(
     settings.save_to.clone()
 }
 
+/// The validation of an episode range: From no later than To, and no more
+/// than the wildcard expansion can hold in one batch.
+fn series_range_error(range: &SeriesRange) -> Option<String> {
+    if range.from > range.to {
+        return Some(tr("From episode cannot be greater than To episode").to_owned());
+    }
+    if u64::from(range.to - range.from) + 1 > mdm_core::wildcard::MAX_EXPANDED as u64 {
+        return Some(fmt(
+            tr("A range can hold at most {n} episodes"),
+            &[("n", &mdm_core::wildcard::MAX_EXPANDED.to_string())],
+        ));
+    }
+    None
+}
+
 /// A single plain link recognised as one episode of a series (with the
 /// smart series subfolder on): the link itself and where its episode sits.
 fn single_series_episode(
@@ -1781,6 +1796,12 @@ impl Shell {
         let Some(mut sheet) = self.surfaces.add.take() else {
             return;
         };
+        if let Some(error) = self.series_range_error(&sheet) {
+            sheet.error = Some(error);
+            self.surfaces.add = Some(sheet);
+            cx.notify();
+            return;
+        }
         let all_links = add_link_list(&sheet.url);
         if all_links.is_empty() {
             sheet.error = Some(tr("Please enter a download link").into());
@@ -3229,8 +3250,9 @@ impl Shell {
         column.into_any_element()
     }
 
-    /// A series range number changed: keep From ≤ To, rebuild the wildcard
-    /// link from the original single link and write it into the link box.
+    /// A series range number changed: only validate the range, never adjust
+    /// the other box behind the person's back (typing 11 as 1 then 1 must not
+    /// turn From into 1). A valid range rewrites the link box to its wildcard.
     fn change_series_range(
         &mut self,
         from_changed: bool,
@@ -3242,8 +3264,6 @@ impl Shell {
             return;
         };
         let link_box = sheet.input.clone();
-        let from_input = sheet.series_from_input.clone();
-        let to_input = sheet.series_to_input.clone();
         let Some(range) = &mut sheet.series_range else {
             return;
         };
@@ -3252,28 +3272,18 @@ impl Shell {
                 return;
             }
             range.from = next;
-            if range.to < range.from {
-                range.to = range.from;
-                let to = range.to;
-                to_input.update(cx, |state, cx| {
-                    state.set_value(to.to_string(), window, cx);
-                });
-            }
         } else {
             if range.to == next {
                 return;
             }
             range.to = next;
-            if range.from > range.to {
-                range.from = range.to;
-                let from = range.from;
-                from_input.update(cx, |state, cx| {
-                    state.set_value(from.to_string(), window, cx);
-                });
-            }
         }
-        if let Some(pattern) =
-            mdm_core::smart_folder::link_with_episode_range(&range.base_link, range.from, range.to)
+        if series_range_error(range).is_none()
+            && let Some(pattern) = mdm_core::smart_folder::link_with_episode_range(
+                &range.base_link,
+                range.from,
+                range.to,
+            )
         {
             range.generated = Some(pattern.clone());
             sheet.url = pattern.clone();
@@ -3282,6 +3292,11 @@ impl Shell {
             });
         }
         cx.notify();
+    }
+
+    /// Why the episode range cannot be downloaded as it stands, if it cannot.
+    fn series_range_error(&self, sheet: &AddSheet) -> Option<String> {
+        sheet.series_range.as_ref().and_then(series_range_error)
     }
 
     /// Re-runs series recognition when the link box is edited to something
@@ -4439,6 +4454,9 @@ impl Shell {
         {
             return Some(self.video_state.clone());
         }
+        if let Some(error) = self.series_range_error(sheet) {
+            return Some(error);
+        }
         None
     }
 
@@ -4547,8 +4565,11 @@ impl Shell {
         let torrent_ready = sheet.torrent_meta.is_some();
         let video_ready = self.video_lookup.is_some() || self.video_list.is_some();
         let gallery_ready = sheet.gallery_preview.is_some();
-        let can_start =
-            has_link && !sheet.parsing && (!sheet.torrent || !sheet.parse_started || torrent_ready);
+        let series_error = self.series_range_error(sheet);
+        let can_start = has_link
+            && !sheet.parsing
+            && series_error.is_none()
+            && (!sheet.torrent || !sheet.parse_started || torrent_ready);
         let title = if torrent_ready {
             tr("New BT task")
         } else if video_ready {
@@ -4643,7 +4664,7 @@ impl Shell {
                         .border_color(t.dialog_card)
                         .bg(t.dialog_card)
                         .text_size(rems(0.75))
-                        .text_color(if sheet.error.is_some() {
+                        .text_color(if sheet.error.is_some() || series_error.is_some() {
                             t.danger
                         } else {
                             t.text_secondary
@@ -7234,9 +7255,35 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::{
-        Shell, add_auto_dir, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
-        shorten_suggested_name, single_series_episode, video_picker_name,
+        SeriesRange, Shell, add_auto_dir, is_gallery_link, is_torrent_link, looks_like_video,
+        sanitize_folder, series_range_error, shorten_suggested_name, single_series_episode,
+        video_picker_name,
     };
+
+    #[test]
+    fn series_range_validation_does_not_auto_adjust_the_other_number() {
+        let mut settings = mdm_core::settings::Settings::default();
+        settings.save_to = std::path::PathBuf::from("/tmp/all");
+        settings.set_rule(mdm_core::Category::Video, Some(std::path::PathBuf::from("/tmp/video")));
+        settings.video_series_folders = true;
+        let link = "https://example.test/Silo.S03E02.mkv";
+        let (base, episode) = single_series_episode(&settings, link, None).expect("series link");
+        let range = |from, to| {
+            SeriesRange {
+                base_link: base.clone(),
+                episode: episode.clone(),
+                from,
+                to,
+                generated: None,
+            }
+        };
+        assert!(series_range_error(&range(2, 2)).is_none());
+        // Typing the first digit of 11 (so To is 1) is an error, not a signal
+        // to rewrite From: From stays 2 in the control.
+        assert!(series_range_error(&range(2, 1)).is_some());
+        assert!(series_range_error(&range(2, 11)).is_none());
+        assert!(series_range_error(&range(2, 1002)).is_some());
+    }
 
     #[test]
     fn a_single_series_link_exposes_its_episode_for_the_range_row() {

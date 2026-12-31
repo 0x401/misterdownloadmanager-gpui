@@ -15,6 +15,18 @@ use mdm_core::{Category, Segment, Status, Task};
 use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Error, Options, Proxy, Request, Snapshot};
 
+/// Makes the download's folder when it isn't there yet (and any missing
+/// parent), as a path typed into the new-task dialog may not exist before the
+/// download starts.
+fn create_folder(dir: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|error| {
+        mdm_core::i18n::fmt(
+            mdm_core::i18n::t("The folder could not be created: {error}"),
+            &[("error", &error.to_string())],
+        )
+    })
+}
+
 /// What checking a candidate fresh address produced (#1744).
 pub enum FreshOutcome {
     /// Same file: the new address to put in place.
@@ -131,6 +143,9 @@ impl Job {
         ignore_mtime: bool,
         speed_limit: Option<u64>,
     ) -> Result<Job, String> {
+        // The folder may have been typed in the new-task dialog and not exist
+        // yet: make it (and any missing parent) when the download starts.
+        create_folder(&dir)?;
         // A site or the clipboard may hand over a bare host or a protocol-relative
         // link. Read it the way a browser would instead of failing on the url
         // crate's "relative URL without a base".
@@ -198,6 +213,12 @@ impl Job {
         auth: Option<(String, String)>,
         replace_existing: bool,
     ) -> Result<Job, String> {
+        let dir = dest
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."));
+        create_folder(&dir)?;
         let state = mdm_engine::state::state_path(&dest);
         let saved = mdm_engine::state::ResumeState::load(&state).map_err(|why| why)?;
         let mut headers = Vec::new();
@@ -213,11 +234,7 @@ impl Job {
         headers.extend(applied.headers.iter().cloned());
         let req = Request::with_headers(
             saved.url.clone(),
-            Destination::Dir(
-                dest.parent()
-                    .map(|p| p.to_path_buf())
-                    .unwrap_or_else(|| PathBuf::from(".")),
-            ),
+            Destination::Dir(dir.clone()),
             &headers,
         );
         let connections = applied
@@ -236,10 +253,6 @@ impl Job {
         apply_agent(&mut options, applied);
         options.browser_first = applied.browser_like;
         let download = Download::resume(state, req.headers, options).map_err(|e| e.to_string())?;
-        let dir = dest
-            .parent()
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("."));
         let hint = dest
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -745,6 +758,20 @@ impl Runner {
 mod tests {
     use super::*;
     use mdm_core::settings::ProxyMode;
+
+    #[test]
+    fn a_missing_download_folder_is_made_when_the_download_starts() {
+        let root = std::env::temp_dir().join(format!("mdm-create-folder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let nested = root.join("typed").join("by").join("hand");
+        create_folder(&nested).expect("missing folders are made");
+        assert!(nested.is_dir());
+        // A plain file where the folder should go is reported, not ignored.
+        let file = root.join("not-a-folder");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(create_folder(&file).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn saved_proxy_becomes_an_engine_choice() {

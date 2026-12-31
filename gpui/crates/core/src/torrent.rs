@@ -1528,6 +1528,8 @@ impl TorrentHub {
         files: Option<Vec<usize>>,
         paused: bool,
     ) -> u64 {
+        // A folder typed in the new-task dialog may not exist yet.
+        let _ = std::fs::create_dir_all(&dir);
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let name = meta.name.clone();
         let folder = meta.folder_in_with_subfolder(&dir, create_subfolder);
@@ -1713,6 +1715,7 @@ impl TorrentHub {
     /// Add sheet: metadata lookup continues in the background and shows as
     /// [`State::Metadata`] until it finishes.
     pub fn start(&self, source: Source, dir: PathBuf, name: String) -> u64 {
+        let _ = std::fs::create_dir_all(&dir);
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let job = Job {
             name: name.clone(),

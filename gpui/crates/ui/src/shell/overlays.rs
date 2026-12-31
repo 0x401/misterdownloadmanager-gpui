@@ -3233,15 +3233,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
-        // Use the dropdown's own label for common folders (下载, 桌面, 影片…)
-        // and the base name for any other folder (V2); the field and list
-        // then always read the same.
-        let folder = self
-            .save_dir_choices(sheet)
-            .into_iter()
-            .find(|(_, path)| path == &sheet.dir)
-            .map(|(label, _)| label)
-            .unwrap_or_else(|| Self::save_dir_label(&sheet.dir));
         let bounds_cell = sheet.dir_field_bounds.clone();
         h_flex()
             .w_full()
@@ -3279,37 +3270,25 @@ impl Shell {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .cursor_pointer()
                             .hover(move |s| s.bg(t.track))
-                            .on_click(cx.listener(
-                                |this: &mut Self, _: &ClickEvent, _window, cx| {
-                                    if let Some(sheet) = &mut this.surfaces.add {
-                                        sheet.dir_menu_open = !sheet.dir_menu_open;
-                                        sheet.dir_menu_opened_at = if sheet.dir_menu_open {
-                                            Some(std::time::Instant::now())
-                                        } else {
-                                            None
-                                        };
-                                    }
-                                    cx.notify();
-                                },
-                            ))
                             .child(
                                 Icon::new(IconName::FolderDown)
                                     .with_size(px(20.))
+                                    .flex_shrink_0()
                                     .text_color(t.text_secondary),
                             )
                             .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(rems(0.875))
-                                    .text_color(t.text_primary)
-                                    .child(folder),
+                                div().flex_1().min_w_0().child(
+                                    Input::new(&sheet.dir_input)
+                                        .id("add-dir-input")
+                                        .appearance(false)
+                                        .h(px(24.))
+                                        .w_full(),
+                                ),
                             )
                             .child(
                                 div()
+                                    .id("add-dir-toggle")
                                     .w(px(18.))
                                     .h(px(18.))
                                     .flex_shrink_0()
@@ -3318,6 +3297,20 @@ impl Shell {
                                     .flex()
                                     .items_center()
                                     .justify_center()
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(
+                                        |this: &mut Self, _: &ClickEvent, _window, cx| {
+                                            if let Some(sheet) = &mut this.surfaces.add {
+                                                sheet.dir_menu_open = !sheet.dir_menu_open;
+                                                sheet.dir_menu_opened_at = if sheet.dir_menu_open {
+                                                    Some(std::time::Instant::now())
+                                                } else {
+                                                    None
+                                                };
+                                            }
+                                            cx.notify();
+                                        },
+                                    ))
                                     .child(
                                         Icon::new(IconName::ChevronsUpDown)
                                             .with_size(px(12.))

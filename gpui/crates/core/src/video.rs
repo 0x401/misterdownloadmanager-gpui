@@ -734,6 +734,15 @@ impl VideoHub {
         settings: &crate::settings::Settings,
     ) -> Option<u64> {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // A folder typed in the new-task dialog may not exist yet.
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            let why = crate::i18n::fmt(
+                crate::i18n::t("The folder could not be created: {error}"),
+                &[("error", &error.to_string())],
+            );
+            let _ = self.tx.send(Event::Failed { id, why });
+            return None;
+        }
         let tools = crate::store::data_dir().join("tools");
         let Some(installed) = mdm_tools::installed(&tools) else {
             let _ = self.tx.send(Event::NeedInstall);

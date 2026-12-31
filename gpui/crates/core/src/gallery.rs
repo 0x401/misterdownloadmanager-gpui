@@ -132,6 +132,8 @@ impl GalleryHub {
         only: Option<Vec<PathBuf>>,
     ) -> Option<u64> {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // A folder typed in the new-task dialog may not exist yet.
+        let _ = std::fs::create_dir_all(&folder);
         let tools = crate::store::data_dir().join("tools");
         let installed = mdm_tools::gallery::installed(&tools)?;
 

@@ -4126,9 +4126,10 @@ function headerText(value) {
   }
 }
 
-// {name, size, mime, opened} when this answer to a page load becomes a download (or is one of
-// the files Options take though the browser would open them), else null: a page, a picture, a
-// redirect, an error, a piece of a file.
+// {name, typed, size, mime, opened} when this answer to a page load becomes a download (or is one
+// of the files Options take though the browser would open them), else null: a page, a picture, a
+// redirect, an error, a piece of a file. `typed`: the name with its answer's type, for an address
+// that says none (`/dl/12345`, `download.php`), else "".
 function answerFile(d) {
   const code = d.statusCode || 0;
   if (code < 200 || code > 299 || code === 204 || code === 205 || code === 206) return null;
@@ -4141,7 +4142,8 @@ function answerFile(d) {
   // No type: the browser guesses from the bytes (a page, mostly); a download it becomes is
   // still seen by onCreated.
   if (!attachment && !opened && (!mime || SHOWN.test(mime))) return null;
-  let name = dispositionName(headerText(cd));
+  const given = dispositionName(headerText(cd));
+  let name = given;
   if (!name) {
     try {
       name = decodeURIComponent(pathOf(d.url).split("/").pop() || "");
@@ -4150,12 +4152,14 @@ function answerFile(d) {
     }
   }
   name = name.split(/[\\/]/).pop() || "";
+  const type = !given && untyped(name) ? typeExtension(mime) : "";
+  const typed = type ? `${splitExtension(name)[0] || "download"}.${type}` : "";
   // As in the engine's coding::codings, identity leaves the length unchanged. A coding in
   // any Content-Encoding field makes the wire length unreliable for Options' minimum size.
   const coded = headers.some((h) => h.name.toLowerCase() === "content-encoding"
     && (h.value || "").split(",").some((part) => part.trim() && part.trim().toLowerCase() !== "identity"));
   const size = coded ? 0 : Number(get("content-length")) || 0;
-  return { name, size, mime, opened };
+  return { name, typed, size, mime, opened };
 }
 
 // The page loads decided here (by their first and last addresses, two minutes): the download
@@ -4204,13 +4208,20 @@ async function headersReceived(d) {
   forget(decided, 120000);
   decided.set(d.url, { at: Date.now() });
   decided.set(first, { at: Date.now() });
-  const c = await candidate(item, d.url).catch(() => null);
+  let c = await candidate(item, d.url).catch(() => null);
+  // Its address says no type Options list: its answer's may be one.
+  let guessed = false;
+  if (c && c.left === "file-type" && file.typed) {
+    const by = await candidate({ ...item, filename: file.typed }, d.url).catch(() => null);
+    guessed = Boolean(by && !by.left);
+    if (guessed) c = by;
+  }
   if (!c || c.left) {
     // A file the browser opens stays a page: there is no download to say anything about.
     if (!file.opened) leftAlone(c, item, d.url);
     return {};
   }
-  const taken = await offer(item, d.url, c.name).catch(() => false);
+  const taken = await offer(item, d.url, c.name, guessed).catch(() => false);
   if (!taken) return {};
   // A frame's or an <embed>'s file leaves its page where it is.
   if (d.type === "main_frame") closeDownloadTab(d.tabId, [first, d.url]).catch(() => {});

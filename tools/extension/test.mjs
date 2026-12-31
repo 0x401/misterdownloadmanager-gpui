@@ -6453,6 +6453,43 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.equal(natives(refused.calls).length, 1);
   ok("#208 Firefox: a PDF taken when Options say so; the app's no lets the browser go on");
 }
+// An answer that names no file, at an address without a file type of its own (a bare id, a
+// script, a folder): the answer's type gives it. The name is only a guess: MDM names the file from
+// the server's answer. A type that says nothing and one Options don't list stay the browser's, and
+// so does an excluded site.
+{
+  const given = async (url, headers, more = {}) => {
+    const { api, calls, listeners } = fakeApi({ firefox: true, ...more });
+    load(api, true);
+    await settle();
+    const res = await held(listeners, answer(url, headers));
+    const [m] = natives(calls);
+    assert.deepEqual(res, m ? { cancel: true } : {}, url);
+    await settle();
+    const [left] = notices(calls);
+    return m ? [m.filename, m.nameGuessed] : left ? [left.why, left.name] : [];
+  };
+  const zip = { "Content-Type": "application/zip" };
+  assert.deepEqual(await given("https://dl.test/dl/12345", zip), ["12345.zip", true]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { "Content-Type": "application/x-7z-compressed" }), ["12345.7z", true]);
+  assert.deepEqual(await given("https://dl.test/download.php?id=1", zip), ["download.zip", true]);
+  assert.deepEqual(await given("https://dl.test/latest/", zip), ["download.zip", true]);
+  // A PDF the browser would show: when Options take those.
+  const pdf = { "Content-Type": "application/pdf" };
+  assert.deepEqual(await given("https://dl.test/doc/77", pdf), ["77.pdf", true]);
+  assert.deepEqual(await given("https://dl.test/doc/77", pdf, { rules: { opened: false } }), []);
+  // A name of its own, the server's or the address's, is never changed.
+  assert.deepEqual(await given("https://dl.test/a.zip", zip), ["a.zip", undefined]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { ...zip, "Content-Disposition": "attachment; filename=real.7z" }), ["real.7z", undefined]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { ...zip, "Content-Disposition": "attachment; filename=README" }), ["file-type", "README"]);
+  assert.deepEqual(await given("https://dl.test/abs/2301.12345", zip), ["file-type", "2301.12345"]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { "Content-Type": "application/octet-stream" }), ["file-type", "12345"]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { "Content-Type": "application/epub+zip" }), ["file-type", "12345"]);
+  assert.deepEqual(await given("https://dl.skip.test/dl/12345", zip, { rules: { excludedSites: "*.skip.test" } }), ["site", "12345"]);
+  // Options that take every type take it by its own name, as before.
+  assert.deepEqual(await given("https://dl.test/download.php?id=1", zip, { types: "*" }), ["download.php", undefined]);
+  ok("Firefox: a file whose address says no type is taken by its answer's type");
+}
 {
   for (const opened of [true, false]) {
     const { api, listeners } = fakeApi({ firefox: true, types: "*", rules: { opened } });

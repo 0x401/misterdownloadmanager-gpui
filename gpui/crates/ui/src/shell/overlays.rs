@@ -3012,22 +3012,6 @@ impl Shell {
     /// Remembers a folder chosen in the new-task dialog's save dropdown or
     /// folder picker, newest first, and persists the settings.
     fn remember_add_dir(&mut self, dir: &std::path::Path) {
-        // The common folders are always listed first; don't let picking them
-        // push a custom recent folder out of the list.
-        if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
-            let common = [
-                home.clone(),
-                home.join("Downloads"),
-                home.join("Desktop"),
-                home.join("Movies"),
-                home.join("Music"),
-                home.join("Pictures"),
-                home.join("Documents"),
-            ];
-            if common.iter().any(|path| path == dir) {
-                return;
-            }
-        }
         let dir = dir.to_path_buf();
         self.settings.recent_add_dirs.retain(|kept| kept != &dir);
         self.settings.recent_add_dirs.insert(0, dir);
@@ -3043,37 +3027,25 @@ impl Shell {
             .unwrap_or_else(|| path.display().to_string())
     }
 
-    /// Thunder's save-folder dropdown choices: the common folders (下载,
-    /// 用户目录, 桌面, 影片, 音乐, 图片, 文稿), then recently used folders,
-    /// then the current folder if it isn't one of those yet.
-    fn save_dir_choices(&self, sheet: &AddSheet) -> Vec<(String, std::path::PathBuf)> {
+    /// The save-folder dropdown choices: the folder set in settings first,
+    /// then recently used folders, newest first. No built-in common folders.
+    fn save_dir_choices(&self, _sheet: &AddSheet) -> Vec<(String, std::path::PathBuf)> {
+        Self::save_dirs(&self.settings.save_to, &self.settings.recent_add_dirs)
+    }
+
+    fn save_dirs(
+        save_to: &std::path::Path,
+        recent: &[std::path::PathBuf],
+    ) -> Vec<(String, std::path::PathBuf)> {
         let mut choices: Vec<(String, std::path::PathBuf)> = Vec::new();
-        let mut push = |label: String, path: std::path::PathBuf| {
-            if path.is_dir() && !choices.iter().any(|(_, kept)| kept == &path) {
-                choices.push((label, path));
+        let mut push = |path: &std::path::Path| {
+            if path.is_dir() && !choices.iter().any(|(_, kept)| kept == path) {
+                choices.push((Self::save_dir_label(path), path.to_path_buf()));
             }
         };
-        if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
-            push(tr("Downloads").to_owned(), home.join("Downloads"));
-            let home_label = home
-                .file_name()
-                .map(|name| name.to_string_lossy().to_string())
-                .filter(|name| !name.is_empty())
-                .unwrap_or_else(|| tr("Home").to_owned());
-            push(home_label, home.clone());
-            push(tr("Desktop").to_owned(), home.join("Desktop"));
-            push(tr("Movies").to_owned(), home.join("Movies"));
-            push(tr("Music").to_owned(), home.join("Music"));
-            push(tr("Pictures").to_owned(), home.join("Pictures"));
-            push(tr("Documents").to_owned(), home.join("Documents"));
-        }
-        for path in &self.settings.recent_add_dirs {
-            if path.is_dir() && !choices.iter().any(|(_, kept)| kept == path) {
-                choices.push((Self::save_dir_label(path), path.clone()));
-            }
-        }
-        if sheet.dir.is_dir() && !choices.iter().any(|(_, kept)| kept == &sheet.dir) {
-            choices.push((Self::save_dir_label(&sheet.dir), sheet.dir.clone()));
+        push(save_to);
+        for path in recent {
+            push(path);
         }
         choices
     }
@@ -6867,8 +6839,28 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder, video_picker_name,
+        Shell, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
+        video_picker_name,
     };
+
+    #[test]
+    fn save_dirs_keep_the_configured_folder_first_then_recent() {
+        let root = std::env::temp_dir().join(format!("mdm-save-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let configured = root.join("Configured");
+        let recent_a = root.join("RecentA");
+        let recent_b = root.join("RecentB");
+        for dir in [&configured, &recent_a, &recent_b] {
+            std::fs::create_dir_all(dir).expect("create dir");
+        }
+        let choices = Shell::save_dirs(
+            &configured,
+            &[recent_a.clone(), configured.clone(), recent_b.clone(), root.join("Gone")],
+        );
+        let paths: Vec<_> = choices.into_iter().map(|(_, path)| path).collect();
+        assert_eq!(paths, vec![configured, recent_a, recent_b]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn video_ticks_name_a_file_then_a_folder() {

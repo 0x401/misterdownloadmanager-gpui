@@ -176,7 +176,7 @@ pub struct Settings {
     #[serde(default)]
     pub add_auto_parse: bool,
     /// The new-task dialog's save folder dropdown: recently used folders,
-    /// newest first (MDM's own; Thunder shows common and recent locations).
+    /// newest first, listed after the folder set in `save_to` (MDM's own).
     #[serde(default)]
     pub recent_add_dirs: Vec<PathBuf>,
     /// The original's queue-panel choices: this build has no separate panel,

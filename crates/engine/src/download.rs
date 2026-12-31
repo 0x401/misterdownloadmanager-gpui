@@ -4245,7 +4245,7 @@ async fn run_fresh(
     .await?;
     downloading(shared, &dest, size, ranges);
     // #2643: an answer compressed for the way is uncompressed once every byte is in.
-    take_coding(shared, &head.headers, &dest);
+    take_coding(shared, &head.headers, &dest, size);
     let file = Arc::new(file);
     // A part (206) whose range says where it ends, its file's size unsaid (`bytes 0-N/*`): its
     // body must reach that end (#2222).
@@ -4854,7 +4854,7 @@ async fn run_resume(
     let replace = opts.replace_existing;
     let web_page_ok = expects_web_page(&dest, saved.content_type.as_deref());
     // #2643: compressed for the way when it was first served: uncompressed once every byte is in.
-    take_coding(&shared, &saved_coding(&saved), &dest);
+    take_coding(&shared, &saved_coding(&saved), &dest, Some(size));
     // The server's type for it then stands for the browser's (#701).
     let never_page = never_a_page(
         saved.content_type.as_deref(),
@@ -5048,8 +5048,8 @@ async fn check_part(
 
 /// The content codings of a download's answer with headers `h`, saved as `dest`, as
 /// `coding::plan` takes them (#2643): what [`decode_part`] undoes once every byte is in, said in
-/// its log.
-fn take_coding(shared: &Shared, h: &HeaderMap, dest: &Path) {
+/// its log. None for a file whose `size` is said to be 0: no byte is no stream to uncompress.
+fn take_coding(shared: &Shared, h: &HeaderMap, dest: &Path, size: Option<u64>) {
     use crate::coding::Plan;
     let name = dest
         .file_name()
@@ -5057,6 +5057,7 @@ fn take_coding(shared: &Shared, h: &HeaderMap, dest: &Path) {
         .unwrap_or_default();
     let decode = match crate::coding::plan(h, &name) {
         Plan::Plain => Vec::new(),
+        Plan::Decode(_) if size == Some(0) => Vec::new(),
         Plan::Decode(list) => {
             shared.event(format!(
                 "The server sends the file compressed ({}): it is uncompressed once it has arrived",

@@ -84,13 +84,9 @@ pub(crate) fn add_link_list(text: &str) -> Vec<String> {
     links
 }
 
-/// Whether the sheet holds one plain file link (not torrent, video page or
-/// gallery): the only case Video's smart series subfolder applies to.
-fn add_is_single_plain_file(url: &str) -> bool {
-    let links = add_link_list(url);
-    let [link] = links.as_slice() else {
-        return false;
-    };
+/// Whether a link is a plain file link (not torrent, video page or gallery):
+/// the only kind Video's smart series subfolder applies to.
+fn add_is_plain_file_link(link: &str) -> bool {
     !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
 }
 
@@ -145,17 +141,51 @@ fn shorten_suggested_name(name: &str) -> String {
 
 /// The folder the new-task dialog fills in for a file name and link: Video's
 /// smart series subfolder when it applies, else the default folder.
+///
+/// One plain file uses its name (the box may have been edited, or the
+/// browser may know the name). Several plain files — a wildcard batch such as
+/// `Silo.S03E{01-10}.mkv` — use their expanded names and take the series
+/// folder only when every file resolves to the same one.
 fn add_auto_dir(
     settings: &mdm_core::settings::Settings,
     filename: &str,
     url: &str,
     context: Option<&mdm_ipc::Command>,
 ) -> std::path::PathBuf {
-    if add_is_single_plain_file(url) {
-        let host = add_dir_host(url, context);
-        if let Some(dir) = settings.smart_video_destination(filename, host.as_deref()) {
-            return dir;
+    let links = add_link_list(url);
+    let from_wildcard = url
+        .split_whitespace()
+        .any(|token| looks_like_link(token) && mdm_core::wildcard::expand(token).is_some());
+    match links.as_slice() {
+        [link] if add_is_plain_file_link(link) => {
+            let hint = if from_wildcard {
+                file_hint(link)
+            } else {
+                filename.to_owned()
+            };
+            let host = add_dir_host(link, context);
+            if let Some(dir) = settings.smart_video_destination(&hint, host.as_deref()) {
+                return dir;
+            }
         }
+        links if links.len() > 1 && links.iter().all(|link| add_is_plain_file_link(link)) => {
+            let mut chosen: Option<std::path::PathBuf> = None;
+            for link in links {
+                let hint = file_hint(link);
+                let host = add_dir_host(link, context);
+                let Some(dir) = settings.smart_video_destination(&hint, host.as_deref()) else {
+                    return settings.save_to.clone();
+                };
+                if chosen.as_ref().is_some_and(|kept| kept != &dir) {
+                    return settings.save_to.clone();
+                }
+                chosen = Some(dir);
+            }
+            if let Some(dir) = chosen {
+                return dir;
+            }
+        }
+        _ => {}
     }
     settings.save_to.clone()
 }
@@ -7037,6 +7067,37 @@ mod tests {
         settings.video_series_folders = false;
         assert_eq!(
             add_auto_dir(&settings, "庆余年.S01E32.mp4", link, None),
+            std::path::PathBuf::from("/tmp/all")
+        );
+    }
+
+    #[test]
+    fn wildcard_batch_uses_videos_series_subfolder_when_all_expand_to_one_series() {
+        let mut settings = mdm_core::settings::Settings::default();
+        settings.save_to = std::path::PathBuf::from("/tmp/all");
+        settings.set_rule(mdm_core::Category::Video, Some(std::path::PathBuf::from("/tmp/video")));
+        settings.video_series_folders = true;
+        let pattern = "https://ftp.smbd.me:8989/Silo.S03E{01-03}.Its.All.Good.2160p.WEB-DL.mkv";
+        assert_eq!(
+            add_auto_dir(&settings, "ignored", pattern, None),
+            std::path::PathBuf::from("/tmp/video/Silo")
+        );
+        // A wildcard without a series name stays in the default folder.
+        let plain = "https://example.test/ep{01-03}.mkv";
+        assert_eq!(
+            add_auto_dir(&settings, "ignored", plain, None),
+            std::path::PathBuf::from("/tmp/all")
+        );
+        // Different series in one batch cannot share one series folder.
+        let mixed = "https://example.test/Silo.S01E{01-02}.mkv\nhttps://example.test/Other.S01E{01-02}.mkv";
+        assert_eq!(
+            add_auto_dir(&settings, "ignored", mixed, None),
+            std::path::PathBuf::from("/tmp/all")
+        );
+        // A non-video link in the batch keeps the default folder.
+        let with_pdf = "https://example.test/Silo.S01E{01-02}.mkv\nhttps://example.test/readme.pdf";
+        assert_eq!(
+            add_auto_dir(&settings, "ignored", with_pdf, None),
             std::path::PathBuf::from("/tmp/all")
         );
     }

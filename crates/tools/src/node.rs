@@ -672,7 +672,12 @@ mod tests {
         let newer_v = "26.14.0";
         let rel2 = files.path().join(format!("v{newer_v}"));
         std::fs::create_dir_all(&rel2).unwrap();
-        std::fs::write(rel2.join(b.archive(newer_v)), b"not the listed archive").unwrap();
+        // Bytes of a binary file: a short text would be refused before its checksum is looked at.
+        std::fs::write(
+            rel2.join(b.archive(newer_v)),
+            b"\x1f\x8b\x08\x00not the listed archive",
+        )
+        .unwrap();
         std::fs::write(
             rel2.join("SHASUMS256.txt"),
             format!("{sum}  {}\n", b.archive(newer_v)),

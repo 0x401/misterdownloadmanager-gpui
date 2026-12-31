@@ -556,15 +556,10 @@ pub enum Error {
     )]
     GotWebPage,
     /// The server's answer is no larger than a web page (`sent` bytes) where the browser's own
-    /// download of the link was a file of `size` bytes, larger than any page (#1460): an error,
-    /// a notice or an empty answer in the file's place (a link that works once, or only in the
-    /// browser), never saved as the file.
-    #[error(
-        "the server sent only {} where the browser's file is {} (a link that works once, or only in the browser): hold the configured key while clicking the link to let the browser download it",
-        disk::human(*sent),
-        disk::human(*size)
-    )]
-    NotTheFile { size: u64, sent: u64 },
+    /// download of the link was a file of `size` bytes, larger than any page (#1460), or a short
+    /// text refusal in place of a binary format (#3829): never saved as the file.
+    #[error("{}", not_the_file_message(.size, .sent))]
+    NotTheFile { size: Option<u64>, sent: u64 },
     /// A full answer to a range request for the same, unchanged file: the server (or one CDN
     /// edge) didn't serve the range this time. Retried; the file did not change.
     #[error("the server did not send the requested part")]
@@ -2001,13 +1996,24 @@ async fn probe_kept_with(
         not_the_file(opts.expected_size, sent)?;
     }
     let full_body = from_zero && (!range_zero || head.status == StatusCode::OK);
+    let probe_name = name_for(&head, None, unlocked.as_ref(), opts);
     // A page where a file that never is one was expected, whatever type it came as (#701).
-    let body = if full_body
-        && never_a_page(
-            opts.expected_type.as_deref(),
-            &name_for(&head, None, unlocked.as_ref(), opts),
-        ) {
+    let body = if full_body && never_a_page(opts.expected_type.as_deref(), &probe_name) {
         not_a_page(body, cancel).await?
+    } else {
+        body
+    };
+    let body = if full_body {
+        not_short_text_for_binary(
+            body,
+            &head.headers,
+            size,
+            opts.expected_type.as_deref(),
+            opts.expected_size,
+            &probe_name,
+            cancel,
+        )
+        .await?
     } else {
         body
     };
@@ -3905,8 +3911,48 @@ async fn run_fresh(
                 let client0 = client(&opts, &target, &as_get, &seen)?;
                 break 'first (as_get, client0, (head, body), headers, ttfb);
             }
-            let (mut client0, mut first, as_mdm) = ask.at(&mut opts, &target, &asked).await?;
+            let (mut client0, first_raw, as_mdm) = ask.at(&mut opts, &target, &asked).await?;
             asked_as_mdm = as_mdm;
+            // Convert `Response` to `(Head, Body)` and run #3829's short-refusal check before
+            // #2730 (`sites::expiring`) and #630 (`opts.browser_final`) fallbacks so a one-time
+            // refusal falls through `link_refused(&e)`.
+            let mut first: Result<((Head, Body, HeaderMap), Duration), Error> = match first_raw {
+                Ok(((resp, headers), ttfb)) => {
+                    let head = Head::of(&resp);
+                    let mut body = Body::Http(resp);
+                    let check_name = dest_name(&req.dest).map_or_else(
+                        || {
+                            naming::file_name(
+                                named(&head.headers).then_some("").or(None),
+                                &head.url,
+                            )
+                        },
+                        str::to_owned,
+                    );
+                    if head.status.is_success() {
+                        match not_short_text_for_binary(
+                            body,
+                            &head.headers,
+                            head.len,
+                            opts.expected_type.as_deref(),
+                            opts.expected_size,
+                            &check_name,
+                            cancel,
+                        )
+                        .await
+                        {
+                            Ok(b) => {
+                                body = b;
+                                Ok(((head, body, headers), ttfb))
+                            }
+                            Err(e) => Err(e),
+                        }
+                    } else {
+                        Ok(((head, body, headers), ttfb))
+                    }
+                }
+                Err(e) => Err(e),
+            };
             // The remembered name was given up (`OwnName::given`): nothing below asks under it.
             if asked_own && own.as_deref() != Some(opts.user_agent.as_str()) {
                 asked_own = false;
@@ -3929,8 +3975,14 @@ async fn run_fresh(
                 ));
                 let mut again = as_given.clone();
                 match ask.at(&mut again, &page, &headers).await {
-                    Ok((client1, Ok(answer), as_mdm)) => {
-                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                    Ok((client1, Ok(((resp, h), ttfb)), as_mdm)) => {
+                        let head = Head::of(&resp);
+                        (opts, client0, first, asked_as_mdm) = (
+                            again,
+                            client1,
+                            Ok(((head, Body::Http(resp), h), ttfb)),
+                            as_mdm,
+                        );
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
                         return Err(Error::Cancelled);
@@ -3964,13 +4016,19 @@ async fn run_fresh(
                 post_for(&again, true, &mut headers);
                 again.post = None;
                 match ask.at(&mut again, &other, &headers).await {
-                    Ok((client1, Ok(answer), as_mdm)) => {
+                    Ok((client1, Ok(((resp, h), ttfb)), as_mdm)) => {
+                        let head = Head::of(&resp);
                         if as_given.post.is_some() {
-                            as_get.0.lock().unwrap().insert(answer.0.0.url().clone());
+                            as_get.0.lock().unwrap().insert(head.url.clone());
                             again.post = as_given.post.clone();
                         }
                         at_browser_final = true;
-                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                        (opts, client0, first, asked_as_mdm) = (
+                            again,
+                            client1,
+                            Ok(((head, Body::Http(resp), h), ttfb)),
+                            as_mdm,
+                        );
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
                         return Err(Error::Cancelled);
@@ -3998,8 +4056,14 @@ async fn run_fresh(
                 }
                 let mut again = as_given.clone();
                 match ask.at(&mut again, &target, &with_fetch).await {
-                    Ok((client1, Ok(answer), as_mdm)) => {
-                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                    Ok((client1, Ok(((resp, h), ttfb)), as_mdm)) => {
+                        let head = Head::of(&resp);
+                        (opts, client0, first, asked_as_mdm) = (
+                            again,
+                            client1,
+                            Ok(((head, Body::Http(resp), h), ttfb)),
+                            as_mdm,
+                        );
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
                         return Err(Error::Cancelled);
@@ -4042,15 +4106,21 @@ async fn run_fresh(
                 let mut ranged = asked.clone();
                 ranged.insert(header::RANGE, range_value(0, PIECE_CAP));
                 match ask.at(&mut again, &target, &ranged).await {
-                    Ok((client1, Ok(answer), as_mdm))
-                        if answer.0.0.status() == StatusCode::PARTIAL_CONTENT =>
+                    Ok((client1, Ok(((resp, h), ttfb)), as_mdm))
+                        if resp.status() == StatusCode::PARTIAL_CONTENT =>
                     {
                         shared.event(format!(
                             "{host} serves the file in pieces only: downloading it in pieces of {}",
                             disk::human(PIECE_CAP)
                         ));
                         again.request_cap = Some(PIECE_CAP);
-                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                        let head = Head::of(&resp);
+                        (opts, client0, first, asked_as_mdm) = (
+                            again,
+                            client1,
+                            Ok(((head, Body::Http(resp), h), ttfb)),
+                            as_mdm,
+                        );
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
                         return Err(Error::Cancelled);
@@ -4067,10 +4137,7 @@ async fn run_fresh(
             // asked once more, the way a browser connects, at the same address with the same
             // headers. Its refusal stays the one told if that fails too.
             match first {
-                Ok(((resp, headers), ttfb)) => {
-                    let head = Head::of(&resp);
-                    (as_get, client0, (head, Body::Http(resp)), headers, ttfb)
-                }
+                Ok(((head, body, headers), ttfb)) => (as_get, client0, (head, body), headers, ttfb),
                 Err(e) if refused_as_a_program(&e) && unlocked.is_none() && opts.post.is_none() => {
                     if asked_as_mdm || asked_own {
                         (opts.user_agent, opts.automatic_agent) = given_agent;
@@ -4213,13 +4280,11 @@ async fn run_fresh(
     // #701: a page where a kind of file that never is one was expected, whatever type it came
     // as (application/octet-stream, none, or text/html under a file's name of the server's): its
     // first bytes say so, before anything is saved. The name is the one it would be saved as.
-    let never_page = never_a_page(
-        opts.expected_type.as_deref(),
-        &dest_name(&req.dest).map_or_else(
-            || name_for(&head, None, unlocked.as_ref(), &opts),
-            str::to_owned,
-        ),
+    let expected_name = dest_name(&req.dest).map_or_else(
+        || name_for(&head, None, unlocked.as_ref(), &opts),
+        str::to_owned,
     );
+    let never_page = never_a_page(opts.expected_type.as_deref(), &expected_name);
     let body = if never_page {
         not_a_page(body, cancel).await?
     } else {
@@ -4231,6 +4296,18 @@ async fn run_fresh(
         None => not_short(body, opts.expected_size, cancel).await?,
         Some(_) => body,
     };
+    // #3829: a short text refusal (200 OK) in place of a binary format with a known signature
+    // (e.g. a one-time `.xlsx` export returning "Access denied"), regardless of Content-Type.
+    let body = not_short_text_for_binary(
+        body,
+        &head.headers,
+        size,
+        opts.expected_type.as_deref(),
+        opts.expected_size,
+        &expected_name,
+        cancel,
+    )
+    .await?;
     // A file the engine names whose address and server leave its type unsaid: its first bytes
     // say it (#800), and still come first to the file.
     let (body, sniffed) =
@@ -4332,11 +4409,11 @@ async fn run_fresh(
             Err(Error::NoRanges) => {
                 *shared.planner.lock().unwrap() = None;
                 shared.view.lock().unwrap().resumable = Some(false);
-                let body = match &browser {
+                let (head_len, resp_headers, body) = match &browser {
                     Some(b) => {
                         let (head, body, _) = b.get(final_url, headers, false, cancel).await?;
                         crate::browserlike::check_first(&head, expects)?;
-                        body
+                        (head.len, head.headers, body)
                     }
                     None => {
                         let agent = opts.site_agent();
@@ -4351,14 +4428,35 @@ async fn run_fresh(
                             cancel,
                         )
                         .await?;
-                        Body::Http(resp)
+                        (
+                            resp.content_length(),
+                            resp.headers().clone(),
+                            Body::Http(resp),
+                        )
                     }
                 };
+                if let Some(sent) = head_len {
+                    not_the_file(opts.expected_size, sent)?;
+                }
                 let body = if never_page {
                     not_a_page(body, cancel).await?
                 } else {
                     body
                 };
+                let body = match head_len {
+                    None => not_short(body, opts.expected_size, cancel).await?,
+                    Some(_) => body,
+                };
+                let body = not_short_text_for_binary(
+                    body,
+                    &resp_headers,
+                    head_len,
+                    opts.expected_type.as_deref(),
+                    opts.expected_size,
+                    &expected_name,
+                    cancel,
+                )
+                .await?;
                 single_stream(body, &file, shared, opts.global.as_deref(), cancel).await?
             }
             Err(e) => return Err(e),
@@ -7225,6 +7323,20 @@ fn answer_size(status: StatusCode, headers: &HeaderMap, len: Option<u64>) -> Opt
     }
 }
 
+fn not_the_file_message(size: &Option<u64>, sent: &u64) -> String {
+    match size {
+        Some(size) => format!(
+            "the server sent only {} where the browser's file is {} (a link that works once, or only in the browser): hold the configured key while clicking the link to let the browser download it",
+            disk::human(*sent),
+            disk::human(*size)
+        ),
+        None => format!(
+            "the server sent only {} instead of the file (a link that works once, or only in the browser): hold the configured key while clicking the link to let the browser download it",
+            disk::human(*sent)
+        ),
+    }
+}
+
 /// `Error::NotTheFile` when the server's answer, `sent` bytes in all, is no larger than a web
 /// page (`PAGE_PEEK`) where the browser's own download of the link announced a file of `size`
 /// bytes, larger than any page (#1460, `Options::expected_size`): an error, a notice or an empty
@@ -7233,10 +7345,162 @@ fn answer_size(status: StatusCode, headers: &HeaderMap, len: Option<u64>) -> Opt
 fn not_the_file(size: Option<u64>, sent: u64) -> Result<(), Error> {
     match size {
         Some(size) if size > PAGE_PEEK as u64 && sent <= PAGE_PEEK as u64 => {
-            Err(Error::NotTheFile { size, sent })
+            Err(Error::NotTheFile {
+                size: Some(size),
+                sent,
+            })
         }
         _ => Ok(()),
     }
+}
+
+/// Maximum size of a short plain-text refusal checked by [`not_short_text_for_binary`] (#3829).
+const SHORT_REFUSAL_PEEK: usize = 4096;
+
+/// Expected file-header magic bytes for formats with unambiguous binary signatures (#3829).
+/// Excludes [`PAGE_LIKE_EXTENSIONS`] (`doc`, `dot`, `xls`, `ppt`, `pps`) and plain-text formats.
+fn expected_magic(expected_type: Option<&str>, name: &str) -> Option<&'static [&'static [u8]]> {
+    const PK: &[&[u8]] = &[b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"];
+    const PDF: &[&[u8]] = &[b"%PDF-"];
+    const RAR: &[&[u8]] = &[b"Rar!\x1a\x07"];
+    const SEVEN_Z: &[&[u8]] = &[b"7z\xbc\xaf\x27\x1c"];
+    const GZIP: &[&[u8]] = &[b"\x1f\x8b\x08"];
+    const PNG: &[&[u8]] = &[b"\x89PNG\r\n\x1a\n"];
+    const JPEG: &[&[u8]] = &[b"\xff\xd8\xff"];
+    const GIF: &[&[u8]] = &[b"GIF87a", b"GIF89a"];
+    const WIN_BIN: &[&[u8]] = &[b"MZ", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"];
+    const TEXT_EXTENSIONS: &[&str] = &[
+        "txt", "csv", "tsv", "json", "xml", "md", "log", "ini", "cfg", "yaml", "yml", "toml", "rtf",
+    ];
+
+    let expected = expected_type.map(str::trim).filter(|t| !t.is_empty());
+    if expected.is_some_and(is_web_page_type)
+        || extension_in(name, PAGE_LIKE_EXTENSIONS)
+        || extension_in(name, TEXT_EXTENSIONS)
+    {
+        return None;
+    }
+    let ext = Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    if let Some(ext) = ext.as_deref() {
+        let sigs = match ext {
+            "zip" | "xlsx" | "xlsm" | "xlsb" | "docx" | "docm" | "dotx" | "pptx" | "ppsx"
+            | "odt" | "ods" | "odp" | "epub" | "jar" | "apk" => Some(PK),
+            "pdf" => Some(PDF),
+            "rar" => Some(RAR),
+            "7z" => Some(SEVEN_Z),
+            "gz" | "tgz" => Some(GZIP),
+            "png" => Some(PNG),
+            "jpg" | "jpeg" => Some(JPEG),
+            "gif" => Some(GIF),
+            "exe" | "msi" | "dll" => Some(WIN_BIN),
+            _ => None,
+        };
+        if sigs.is_some() {
+            return sigs;
+        }
+    }
+    // If the URL ended in `.html` after a redirect (e.g. `/error.html`), still honor a
+    // non-page `expected_type` from the browser; only skip when no binary MIME was announced.
+    let mime = expected?
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    match mime.as_str() {
+        "application/zip"
+        | "application/x-zip-compressed"
+        | "application/epub+zip"
+        | "application/java-archive"
+        | "application/vnd.android.package-archive" => Some(PK),
+        m if m.starts_with("application/vnd.openxmlformats-officedocument.")
+            || m.starts_with("application/vnd.oasis.opendocument.") =>
+        {
+            Some(PK)
+        }
+        "application/pdf" => Some(PDF),
+        "application/x-rar-compressed" | "application/x-rar" | "application/vnd.rar" => Some(RAR),
+        "application/x-7z-compressed" => Some(SEVEN_Z),
+        "application/gzip" | "application/x-gzip" => Some(GZIP),
+        "image/png" => Some(PNG),
+        "image/jpeg" => Some(JPEG),
+        "image/gif" => Some(GIF),
+        "application/x-msdownload"
+        | "application/x-dosexec"
+        | "application/vnd.microsoft.portable-executable" => Some(WIN_BIN),
+        _ => None,
+    }
+}
+
+fn is_svg_body(first: &[u8]) -> bool {
+    let body = first.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(first);
+    let start = body
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(body.len());
+    let head = &body[start..];
+    head.get(..4)
+        .is_some_and(|p| p.eq_ignore_ascii_case(b"<svg"))
+        || head
+            .get(..5)
+            .is_some_and(|p| p.eq_ignore_ascii_case(b"<?xml"))
+}
+
+fn matches_expected_magic(first: &[u8], sigs: &[&[u8]]) -> bool {
+    if sigs == [b"%PDF-" as &[u8]] {
+        // PDF readers allow UTF-8 BOM or leading whitespace before `%PDF-` within first 1024 bytes.
+        let window = &first[..first.len().min(1024)];
+        return window.windows(5).any(|w| w == b"%PDF-");
+    }
+    if matches!(
+        sigs,
+        [b"\x89PNG\r\n\x1a\n"] | [b"\xff\xd8\xff"] | [b"GIF87a", b"GIF89a"]
+    ) && is_svg_body(first)
+    {
+        return true;
+    }
+    sigs.iter().any(|sig| first.starts_with(sig))
+}
+
+/// Rejects a short (`<= 4 KiB`), uncompressed, valid UTF-8 text response when the expected format
+/// has a known binary signature (`expected_magic`) and the body does not start with it (#3829).
+async fn not_short_text_for_binary(
+    body: Body,
+    headers: &HeaderMap,
+    known_size: Option<u64>,
+    expected_type: Option<&str>,
+    expected_size: Option<u64>,
+    name: &str,
+    cancel: &CancellationToken,
+) -> Result<Body, Error> {
+    if known_size.is_some_and(|n| n > SHORT_REFUSAL_PEEK as u64) {
+        return Ok(body);
+    }
+    if !matches!(
+        crate::coding::plan(headers, name),
+        crate::coding::Plan::Plain
+    ) {
+        return Ok(body);
+    }
+    let Some(sigs) = expected_magic(expected_type, name) else {
+        return Ok(body);
+    };
+    let (body, first) = peek(body, SHORT_REFUSAL_PEEK + 1, cancel).await?;
+    if first.len() <= SHORT_REFUSAL_PEEK
+        && !first.is_empty()
+        && !matches_expected_magic(&first, sigs)
+        && !first.contains(&0)
+        && std::str::from_utf8(&first).is_ok()
+    {
+        return Err(Error::NotTheFile {
+            size: expected_size.filter(|&n| n > first.len() as u64),
+            sent: first.len() as u64,
+        });
+    }
+    Ok(body)
 }
 
 /// [`not_the_file`] for an answer that doesn't say its size (chunked): its first bytes, up to
@@ -9751,7 +10015,7 @@ mod web_page_tests {
         assert!(matches!(
             not_the_file(Some(report), 4_762),
             Err(Error::NotTheFile {
-                size: 123_365_000,
+                size: Some(123_365_000),
                 sent: 4_762
             })
         ));

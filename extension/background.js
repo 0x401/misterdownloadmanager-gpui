@@ -1634,8 +1634,9 @@ const headerOf = (d, name) => ((d.responseHeaders || []).find((h) => h.name.toLo
 // Infer extension and language code from a subtitle URL and its Content-Type.
 function subMeta(url, mime) {
   const cleanMime = String(mime || "").split(";")[0].trim().toLowerCase();
-  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(pathOf(url));
-  const ext = (extMatch ? extMatch[1].toLowerCase() : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
+  // Only a subtitle's own extension: a script that serves one (`subtitle.php`) says its type.
+  const extMatch = SUB_EXT.exec(pathOf(url).toLowerCase());
+  const ext = (extMatch ? extMatch[1] : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
   let lang = "";
   try {
     const u = new URL(url);

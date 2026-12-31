@@ -9614,6 +9614,13 @@ const until = async (what, ms, check) => {
   const shown = new Function(`const TYPES = {}; ${tagOfSrc}\n${nameOfSrc}\nreturn [tagOf, nameOf];`)();
   assert.equal(shown[0]({ kind: "sub", url: listed[0].url }), "VTT");
   assert.equal(shown[0]({ kind: "sub", url: "https://cdn.example/sub?id=1" }), "SUB");
+  // One a script serves: its type's extension, never the script's.
+  for (const [url, type] of [["https://cdn.example/subtitle.php?id=5", "text/vtt"], ["https://cdn.example/get.aspx?id=5", "application/x-subrip"]]) {
+    listeners.responseStarted({ tabId: 91, frameId: 0, type: "xmlhttprequest", url, statusCode: 200, responseHeaders: [{ name: "Content-Type", value: type }] });
+  }
+  await settle();
+  const { media: served } = await popupAsk(listeners, { type: "media", tab: 91 });
+  assert.deepEqual(served.filter((m) => /\.(php|aspx)/.test(m.url)).map((m) => m.ext).sort(), ["srt", "vtt"]);
 }
 {
   const askMsg = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (x) => r(JSON.parse(JSON.stringify(x)))));

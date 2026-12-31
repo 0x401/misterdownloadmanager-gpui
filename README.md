@@ -378,7 +378,7 @@ right-to-left window.
   peers are let in through Windows Firewall, with one question on first use. They share only
   once you say yes, with limits for each torrent, and stop once enough other seeds have them
   ([safety](docs/torrent-security.md)).
-- **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid; experimental)
+- **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Debrid-Link, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
 
 **Many links, the way you work**

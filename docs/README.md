@@ -38,7 +38,7 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Torrents](torrents.md)** — magnet links and .torrent files, choosing files, and sharing.
 - **[Torrent settings](torrent-settings.md)** — every setting for torrents and magnet links, one by one: sharing, magnet links, peers, trackers, a watched folder.
 - **[Torrents and your security](torrent-security.md)** — what others can see, the network switches, blocklists, proxies.
-- **[Debrid service accounts](debrid.md)** — Real-Debrid, AllDebrid, Premiumize, TorBox and Mega-Debrid: file-host links through your own account.
+- **[Debrid service accounts](debrid.md)** — Real-Debrid, AllDebrid, Premiumize, TorBox, Debrid-Link and Mega-Debrid: file-host links through your own account.
 
 ## Settings
 
@@ -50,7 +50,7 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Options: Connection](options-connection.md)** — connections per download, site rules, retries, Download limits and the DNS.
 - **[Options: Proxy / Socks](options-proxy.md)** — HTTP and SOCKS proxies, the browser's VPN, and the network adapter kill switch.
 - **[Options: Sites Logins](options-sites-logins.md)** — passwords for sites, cookies for video sites, yt-dlp's config and trusted certificates.
-- **[Options: Accounts](options-accounts.md)** — Real-Debrid, AllDebrid, Premiumize, TorBox and Mega-Debrid accounts.
+- **[Options: Accounts](options-accounts.md)** — Real-Debrid, AllDebrid, Premiumize, TorBox, Debrid-Link and Mega-Debrid accounts.
 - **[Options: Sounds](options-sounds.md)** — a sound when a download finishes or fails.
 - **[Options: Regional](options-regional.md)** — date and time formats, speeds in Mbit/s, and a dubbed video's language.
 - **[Options: Archives](options-archives.md)** — testing and extracting archives, 7-Zip, passwords and Link grabber.

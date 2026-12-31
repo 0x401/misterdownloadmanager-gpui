@@ -208,6 +208,66 @@ fn zip_smart_folder_and_marks() {
     no_staging(&dest);
 }
 
+/// A folder has no extension: when its name is taken, the number goes at its end, so a version in
+/// it stays what it was (`tool-1.2.0 (1)`, not `tool-1.2 (1).0`).
+#[test]
+fn a_taken_folder_name_with_a_dot_is_numbered_at_its_end() {
+    let t = tempfile::tempdir().unwrap();
+    let dest = t.path().join("out");
+    let names = |dir: &Path| {
+        let mut names: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    };
+    // The folder named after the archive.
+    let a = t.path().join("node-v20.11.0.zip");
+    zip_of(&a, &[("a.txt", b"a"), ("b.txt", b"b")], None);
+    // One thing at the top: a folder, a macOS app (a folder that is an app by its `.app`), a file.
+    let b = t.path().join("tool.zip");
+    zip_of(&b, &[("tool-1.2.0/a.txt", b"a")], None);
+    let c = t.path().join("app.zip");
+    zip_of(&c, &[("Tool.app/Contents/Info.plist", b"p")], None);
+    let d = t.path().join("file.zip");
+    zip_of(&d, &[("notes.v2.txt", b"n")], None);
+    for archive in [&a, &b, &c, &d] {
+        for renamed in [0, 1] {
+            let r = run(archive, &dest, None, Subfolder::Smart).0.unwrap();
+            assert_eq!(r.renamed, renamed, "{}", archive.display());
+        }
+    }
+    let all = [
+        "Tool (1).app",
+        "Tool.app",
+        "node-v20.11.0",
+        "node-v20.11.0 (1)",
+        "notes.v2 (1).txt",
+        "notes.v2.txt",
+        "tool-1.2.0",
+        "tool-1.2.0 (1)",
+    ];
+    assert_eq!(names(&dest), all);
+
+    // The same for what HatchZip extracted in place.
+    let dest = t.path().join("moved");
+    std::fs::create_dir_all(dest.join("tool-1.2.0")).unwrap();
+    for (n, into) in [Subfolder::Always, Subfolder::Never]
+        .into_iter()
+        .enumerate()
+    {
+        let from = t.path().join(format!("from{n}"));
+        std::fs::create_dir_all(from.join("tool-1.2.0")).unwrap();
+        std::fs::write(from.join("tool-1.2.0").join("a.txt"), b"a").unwrap();
+        safe::move_out(&from, &dest, "tool-1.2.0", into, 64, &mut |_| {}).unwrap();
+    }
+    assert_eq!(
+        names(&dest),
+        ["tool-1.2.0", "tool-1.2.0 (1)", "tool-1.2.0 (2)"]
+    );
+}
+
 #[test]
 fn zip_aes_passwords() {
     let t = tempfile::tempdir().unwrap();

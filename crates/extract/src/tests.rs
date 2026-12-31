@@ -744,6 +744,108 @@ fn tar_links_count_against_the_limits() {
     assert_eq!(r.skipped, [("heavy-link".to_owned(), "link or device")]);
 }
 
+/// A tar's entry is as big as the archive says it is, not only its header: a size in a pax record
+/// (Python's tarfile writes it for a file of 8 GiB or more, the header's own field left at 0).
+#[test]
+fn a_tar_size_in_a_pax_record_is_the_size() {
+    let t = tempfile::tempdir().unwrap();
+    let a = t.path().join("pax.tar");
+    // More than the margin a file may go over its size.
+    let data = vec![7u8; (2 << 20) + 5];
+    let mut b = tar::Builder::new(std::fs::File::create(&a).unwrap());
+    b.append_pax_extensions([("size", data.len().to_string().as_bytes())])
+        .unwrap();
+    let mut h = tar::Header::new_ustar();
+    h.set_path("big.bin").unwrap();
+    h.set_size(0);
+    h.set_cksum();
+    b.append(&h, &data[..]).unwrap();
+    b.into_inner().unwrap();
+    let dest = t.path().join("out");
+    let r = run(&a, &dest, None, Subfolder::Never).0.unwrap();
+    assert_eq!((r.files, r.bytes), (1, data.len() as u64));
+    assert_eq!(std::fs::read(dest.join("big.bin")).unwrap(), data);
+}
+
+/// A sparse file (`tar -S`: only its data, and where it goes) comes out whole, the holes counted
+/// against the limit like any other byte.
+#[test]
+fn a_sparse_file_in_a_tar_comes_out_whole() {
+    let t = tempfile::tempdir().unwrap();
+    let a = t.path().join("disk.tar");
+    let hole = 4u64 << 20;
+    let mut h = tar::Header::new_gnu();
+    h.set_path("disk.img").unwrap();
+    h.set_entry_type(tar::EntryType::GNUSparse);
+    h.set_size(3);
+    let octal = |field: &mut [u8; 12], n: u64| {
+        field.copy_from_slice(format!("{n:011o}\0").as_bytes());
+    };
+    let gnu = h.as_gnu_mut().unwrap();
+    octal(&mut gnu.sparse[0].offset, hole);
+    octal(&mut gnu.sparse[0].numbytes, 3);
+    octal(&mut gnu.realsize, hole + 3);
+    h.set_cksum();
+    let mut b = tar::Builder::new(std::fs::File::create(&a).unwrap());
+    b.append(&h, &b"end"[..]).unwrap();
+    let mut after = tar::Header::new_gnu();
+    after.set_size(1);
+    after.set_cksum();
+    b.append_data(&mut after, "one.txt", &b"1"[..]).unwrap();
+    b.into_inner().unwrap();
+    let limits = |total| Limits {
+        total,
+        entries: 100,
+        depth: 8,
+    };
+    let dest = t.path().join("o1");
+    let r = run_7z(&a, &dest, limits(hole), None, None);
+    assert!(matches!(r, Err(Error::TooBig { .. })), "{r:?}");
+    empty(&dest);
+    let dest = t.path().join("o2");
+    let r = run_7z(&a, &dest, limits(hole + 4), None, None).unwrap();
+    assert!(r.skipped.is_empty(), "{:?}", r.skipped);
+    let disk = std::fs::read(r.folder.join("disk.img")).unwrap();
+    assert_eq!(disk.len() as u64, hole + 3);
+    assert!(disk.starts_with(&vec![0; hole as usize]) && disk.ends_with(b"end"));
+    assert_eq!(std::fs::read(r.folder.join("one.txt")).unwrap(), b"1");
+}
+
+/// Names that aren't UTF-8 (an older tar, in Latin-1) come out with the bytes that can't be read
+/// replaced, and don't stop the rest; two that read the same then are numbered.
+#[test]
+fn tar_names_that_are_not_utf8_come_out() {
+    let t = tempfile::tempdir().unwrap();
+    let a = t.path().join("old.tar");
+    let mut b = tar::Builder::new(std::fs::File::create(&a).unwrap());
+    for (name, kind, data) in [
+        (&b"caf\xe9/"[..], tar::EntryType::Directory, &b""[..]),
+        (b"caf\xe9/menu.txt", tar::EntryType::Regular, b"m"),
+        (b"\xe9.txt", tar::EntryType::Regular, b"e"),
+        (b"\xe8.txt", tar::EntryType::Regular, b"f"),
+        (b"readme.txt", tar::EntryType::Regular, b"r"),
+    ] {
+        let mut h = tar::Header::new_gnu();
+        h.as_old_mut().name[..name.len()].copy_from_slice(name);
+        h.set_entry_type(kind);
+        h.set_size(data.len() as u64);
+        h.set_cksum();
+        b.append(&h, data).unwrap();
+    }
+    b.into_inner().unwrap();
+    let dest = t.path().join("out");
+    let r = run(&a, &dest, None, Subfolder::Never).0.unwrap();
+    assert!(r.skipped.is_empty(), "{:?}", r.skipped);
+    for (name, data) in [
+        ("caf\u{FFFD}/menu.txt", b"m"),
+        ("\u{FFFD}.txt", b"e"),
+        ("\u{FFFD} (1).txt", b"f"),
+        ("readme.txt", b"r"),
+    ] {
+        assert_eq!(std::fs::read(dest.join(name)).unwrap(), data, "{name}");
+    }
+}
+
 #[test]
 fn no_7zip_says_so() {
     // A 7z (and a RAR) without 7-Zip: NoTool, which the app words as "7z and RAR archives need

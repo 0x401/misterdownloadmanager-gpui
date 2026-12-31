@@ -810,6 +810,49 @@ fn tar_gz_and_links() {
     }
 }
 
+/// The same tar.gz downloaded again gets its number before the last extension
+/// (`pack.tar (1).gz`): still a tar, extracted like the first.
+#[test]
+fn a_tar_gz_downloaded_again_is_still_a_tar() {
+    let t = tempfile::tempdir().unwrap();
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut b = tar::Builder::new(gz);
+    for name in ["one.txt", "two.txt"] {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(1);
+        h.set_cksum();
+        b.append_data(&mut h, name, &b"1"[..]).unwrap();
+    }
+    let pack = b.into_inner().unwrap().finish().unwrap();
+    std::fs::write(t.path().join("pack.tar.gz"), &pack).unwrap();
+    // The name MDM itself gives the second download.
+    let again = mdm_engine::naming::unique_path(t.path(), "pack.tar.gz");
+    std::fs::write(&again, &pack).unwrap();
+    let dest = t.path().join("out");
+    let r = run(&again, &dest, None, Subfolder::Smart).0.unwrap();
+    assert_eq!((r.files, &r.folder), (2, &dest.join("pack (1)")));
+    assert_eq!(std::fs::read(r.folder.join("two.txt")).unwrap(), b"1");
+
+    // Only a number right after `.tar`: any other name is one compressed file, as before.
+    let gz = &[0x1F, 0x8B][..];
+    let xz = &[0xFD, b'7', b'z', b'X', b'Z', 0x00][..];
+    for (name, head, format, base) in [
+        ("x.tar (1).xz", xz, Format::TarXz, "x (1)"),
+        ("X-1.0.TAR (12).GZ", gz, Format::TarGz, "X-1.0 (12)"),
+        ("data.csv (1).gz", gz, Format::Gz, "data.csv (1)"),
+        ("data (1).csv.gz", gz, Format::Gz, "data (1).csv"),
+        ("x.tar (new).gz", gz, Format::Gz, "x.tar (new)"),
+        ("x.tar ().gz", gz, Format::Gz, "x.tar ()"),
+        ("tar (1).gz", gz, Format::Gz, "tar (1)"),
+        ("x.tar (1).zip", b"PK\x03\x04", Format::Zip, "x.tar (1)"),
+    ] {
+        let a = t.path().join(name);
+        std::fs::write(&a, head).unwrap();
+        assert_eq!(Format::detect(&a).unwrap(), Some(format), "{name}");
+        assert_eq!(base_name(&a), base, "{name}");
+    }
+}
+
 #[test]
 fn single_gz() {
     let t = tempfile::tempdir().unwrap();

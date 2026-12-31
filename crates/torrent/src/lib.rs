@@ -3392,6 +3392,98 @@ mod tests {
         seed.stop().await;
     }
 
+    /// #2155: the web seeds a magnet link names (`ws=`) are used as a .torrent's `url-list` is:
+    /// with the peer its list of files came from gone, it downloads from its web server alone.
+    /// One on the local network isn't used.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_magnets_web_seeds_are_used() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        let data: Vec<u8> = (0..120_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(source.join("a.bin"), &data).unwrap();
+        let bytes = make_torrent(&source).await;
+
+        // The web seed: answers every request with the range asked for.
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let body = data.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let body = body.clone();
+                tokio::spawn(async move {
+                    let mut req = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => req.extend_from_slice(&buf[..n]),
+                        }
+                    }
+                    let req = String::from_utf8_lossy(&req).to_ascii_lowercase();
+                    let (from, to) = req
+                        .lines()
+                        .find_map(|l| l.strip_prefix("range: bytes=")?.split_once('-'))
+                        .map(|(a, b)| (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap()))
+                        .unwrap();
+                    let head = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {from}-{to}/{}\r\n\
+                         Content-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len(),
+                        to + 1 - from
+                    );
+                    let _ = s.write_all(head.as_bytes()).await;
+                    let _ = s.write_all(&body[from..=to]).await;
+                });
+            }
+        });
+
+        let seed = Torrents::start(offline(&tmp.path().join("seed")))
+            .await
+            .unwrap();
+        let hash = seed
+            .add(&bytes, &source, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seed has it all", 15, || {
+            seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        let at = seed.listen_addr().unwrap();
+        let t = Torrents::start(offline(&tmp.path().join("leech")))
+            .await
+            .unwrap();
+        let link = format!(
+            "magnet:?xt=urn:btih:{hash}&dn=set&x.pe={at}&ws=http%3A%2F%2F10.0.0.1%2Ff%2F\
+             &ws=http%3A%2F%2F127.0.0.1%3A{port}%2Ff%2F"
+        );
+        let meta = t
+            .metadata(
+                &Source::magnet(&link).unwrap(),
+                Duration::from_secs(20),
+                None,
+            )
+            .await
+            .unwrap();
+        seed.stop().await;
+        let out = tmp.path().join("out");
+        t.add(&meta.torrent, &out, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("it downloads from the link's web seed", 30, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        assert_eq!(std::fs::read(out.join("a.bin")).unwrap(), data);
+        let used = web_seeds_of(&t.session.get(id(&hash).unwrap()).unwrap());
+        let used: Vec<&str> = used.iter().map(|w| w.url.as_str()).collect();
+        assert_eq!(used, [format!("http://127.0.0.1:{port}/f/")]);
+        t.stop().await;
+    }
+
     /// The peers banned by hand join the blocklist the session reads (so they are refused when
     /// they connect), after its own ranges; none banned, the blocklist is read as it is.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

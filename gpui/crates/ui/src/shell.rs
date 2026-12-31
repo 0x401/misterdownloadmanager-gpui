@@ -1610,6 +1610,8 @@ impl Shell {
                 _add_subscription: None,
                 _add_filename_subscription: None,
                 _add_dir_subscription: None,
+                _add_series_from_subscription: None,
+                _add_series_to_subscription: None,
                 _add_query_subscription: None,
                 checksum_dialog: None,
                 connections_dialog: None,

@@ -15,7 +15,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::button::Toggle;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::input::{Input, NumberInput, Textarea};
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 
@@ -188,6 +188,30 @@ fn add_auto_dir(
         _ => {}
     }
     settings.save_to.clone()
+}
+
+/// A single plain link recognised as one episode of a series (with the
+/// smart series subfolder on): the link itself and where its episode sits.
+fn single_series_episode(
+    settings: &mdm_core::settings::Settings,
+    url: &str,
+    context: Option<&mdm_ipc::Command>,
+) -> Option<(String, mdm_core::smart_folder::LinkEpisode)> {
+    if !settings.video_series_folders {
+        return None;
+    }
+    let links = add_link_list(url);
+    let [link] = links.as_slice() else {
+        return None;
+    };
+    if !add_is_plain_file_link(link) {
+        return None;
+    }
+    let hint = file_hint(link);
+    let host = add_dir_host(link, context);
+    settings.smart_video_destination(&hint, host.as_deref())?;
+    let episode = mdm_core::smart_folder::link_episode(link)?;
+    Some((link.clone(), episode))
 }
 
 /// The tiny file-type label the new-task table prints next to a file name.
@@ -364,6 +388,20 @@ pub(crate) fn video_picker_name(
     }
 }
 
+/// The single series link's episode range control between the link box and
+/// the file table: starts at the recognised episode and rewrites the link
+/// into a wildcard range once either number is changed.
+pub(crate) struct SeriesRange {
+    /// The original single link the wildcard is rebuilt from.
+    pub(crate) base_link: String,
+    pub(crate) episode: mdm_core::smart_folder::LinkEpisode,
+    pub(crate) from: u32,
+    pub(crate) to: u32,
+    /// The wildcard link last written into the link box; editing the box to
+    /// something else re-runs recognition instead of keeping this state.
+    pub(crate) generated: Option<String>,
+}
+
 /// The Add sheet: the link, editable, and where it will land.
 pub(crate) struct AddSheet {
     pub(crate) input: Entity<TextareaState>,
@@ -384,6 +422,11 @@ pub(crate) struct AddSheet {
     pub(crate) dir_auto: bool,
     /// The Save to box, editable (#3127): its text sets `dir`.
     pub(crate) dir_input: Entity<InputState>,
+    /// The series range's from/to number fields (shown only when
+    /// `series_range` is set).
+    pub(crate) series_from_input: Entity<InputState>,
+    pub(crate) series_to_input: Entity<InputState>,
+    pub(crate) series_range: Option<SeriesRange>,
     pub(crate) error: Option<String>,
     /// What the card says of itself — why it cannot go on, or what it is doing —
     /// in a read-only one-line box beside the button, so the words can be
@@ -587,6 +630,8 @@ pub(crate) struct OverlayState {
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
     pub(crate) _add_dir_subscription: Option<Subscription>,
+    pub(crate) _add_series_from_subscription: Option<Subscription>,
+    pub(crate) _add_series_to_subscription: Option<Subscription>,
     pub(crate) _add_query_subscription: Option<Subscription>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
     /// The "Number of connections" dialog (#2687).
@@ -944,10 +989,61 @@ impl Shell {
                     }
                 }
                 this.refresh_add_smart_dir(window, cx);
+                this.sync_series_control(window, cx);
                 cx.notify();
             },
         );
         self.surfaces._add_subscription = Some(subscription);
+
+        // A single series link gets an episode-range row between the link box
+        // and the file table; it starts at the recognised episode.
+        let initial_series = single_series_episode(&self.settings, &url, context.as_ref());
+        let initial_episode = initial_series
+            .as_ref()
+            .map(|(_, episode)| episode.episode)
+            .unwrap_or(1);
+        let series_from_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(initial_episode.to_string())
+                .min(1.0)
+                .max(9999.0)
+                .step(1.0)
+        });
+        let series_to_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(initial_episode.to_string())
+                .min(1.0)
+                .max(9999.0)
+                .step(1.0)
+        });
+        let series_from_subscription = cx.subscribe_in(
+            &series_from_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, window, cx| {
+                if !matches!(event, InputEvent::Change) {
+                    return;
+                }
+                if let Ok(parsed) = state.read(cx).value().trim().parse::<f64>() {
+                    let next = parsed.round().clamp(1.0, 9999.0) as u32;
+                    this.change_series_range(true, next, window, cx);
+                }
+            },
+        );
+        let series_to_subscription = cx.subscribe_in(
+            &series_to_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, window, cx| {
+                if !matches!(event, InputEvent::Change) {
+                    return;
+                }
+                if let Ok(parsed) = state.read(cx).value().trim().parse::<f64>() {
+                    let next = parsed.round().clamp(1.0, 9999.0) as u32;
+                    this.change_series_range(false, next, window, cx);
+                }
+            },
+        );
+        self.surfaces._add_series_from_subscription = Some(series_from_subscription);
+        self.surfaces._add_series_to_subscription = Some(series_to_subscription);
 
         // The folder and the file name in two boxes (#3127): the Save to box
         // takes a path typed or pasted, and Browse fills it in. A single plain
@@ -1018,6 +1114,15 @@ impl Shell {
             dir: dir.clone(),
             dir_auto: true,
             dir_input,
+            series_from_input,
+            series_to_input,
+            series_range: initial_series.map(|(link, episode)| SeriesRange {
+                base_link: link,
+                from: episode.episode,
+                to: episode.episode,
+                episode,
+                generated: None,
+            }),
             error,
             notice,
             quality_index: None,
@@ -3124,6 +3229,117 @@ impl Shell {
         column.into_any_element()
     }
 
+    /// A series range number changed: keep From ≤ To, rebuild the wildcard
+    /// link from the original single link and write it into the link box.
+    fn change_series_range(
+        &mut self,
+        from_changed: bool,
+        next: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(sheet) = &mut self.surfaces.add else {
+            return;
+        };
+        let link_box = sheet.input.clone();
+        let from_input = sheet.series_from_input.clone();
+        let to_input = sheet.series_to_input.clone();
+        let Some(range) = &mut sheet.series_range else {
+            return;
+        };
+        if from_changed {
+            if range.from == next {
+                return;
+            }
+            range.from = next;
+            if range.to < range.from {
+                range.to = range.from;
+                let to = range.to;
+                to_input.update(cx, |state, cx| {
+                    state.set_value(to.to_string(), window, cx);
+                });
+            }
+        } else {
+            if range.to == next {
+                return;
+            }
+            range.to = next;
+            if range.from > range.to {
+                range.from = range.to;
+                let from = range.from;
+                from_input.update(cx, |state, cx| {
+                    state.set_value(from.to_string(), window, cx);
+                });
+            }
+        }
+        if let Some(pattern) =
+            mdm_core::smart_folder::link_with_episode_range(&range.base_link, range.from, range.to)
+        {
+            range.generated = Some(pattern.clone());
+            sheet.url = pattern.clone();
+            link_box.update(cx, |state, cx| {
+                state.set_value(pattern, window, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    /// Re-runs series recognition when the link box is edited to something
+    /// other than the wildcard range this sheet itself wrote.
+    fn sync_series_control(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(sheet) = &self.surfaces.add else {
+            return;
+        };
+        if sheet
+            .series_range
+            .as_ref()
+            .is_some_and(|range| range.generated.as_deref() == Some(sheet.url.as_str()))
+        {
+            return;
+        }
+        let url = sheet.url.clone();
+        let context = sheet.context.clone();
+        let detected = single_series_episode(&self.settings, &url, context.as_ref());
+        let Some(sheet) = &mut self.surfaces.add else {
+            return;
+        };
+        match detected {
+            Some((link, episode)) => {
+                let default = episode.episode;
+                let unchanged = sheet.series_range.as_ref().is_some_and(|range| {
+                    range.base_link == link
+                        && range.episode == episode
+                        && range.from == default
+                        && range.to == default
+                        && range.generated.is_none()
+                });
+                if unchanged {
+                    return;
+                }
+                let from_input = sheet.series_from_input.clone();
+                let to_input = sheet.series_to_input.clone();
+                sheet.series_range = Some(SeriesRange {
+                    base_link: link,
+                    episode,
+                    from: default,
+                    to: default,
+                    generated: None,
+                });
+                from_input.update(cx, |state, cx| {
+                    state.set_value(default.to_string(), window, cx);
+                });
+                to_input.update(cx, |state, cx| {
+                    state.set_value(default.to_string(), window, cx);
+                });
+            }
+            None => {
+                if sheet.series_range.take().is_some() {
+                    cx.notify();
+                }
+            }
+        }
+    }
+
     /// Keeps the new-task dialog's folder in step with the file name while
     /// the person has not typed or picked a folder themselves: Video's smart
     /// series subfolder when the name matches, else the default folder.
@@ -3518,6 +3734,37 @@ impl Shell {
                 .bg(t.surface)
                 .child(Textarea::new(&sheet.input).w_full().h_full()),
         );
+        let has_series_range = sheet.series_range.is_some();
+        if has_series_range {
+            let template = tr("Download episodes {from} to {to}");
+            let (before, rest) = template.split_once("{from}").unwrap_or((template, ""));
+            let (middle, after) = rest.split_once("{to}").unwrap_or((rest, ""));
+            column = column.child(
+                h_flex()
+                    .w_full()
+                    .h(px(30.))
+                    .mt(px(10.))
+                    .items_center()
+                    .gap(px(8.))
+                    .text_size(rems(0.8125))
+                    .text_color(t.text_primary)
+                    .child(div().whitespace_nowrap().child(before.to_owned()))
+                    .child(
+                        NumberInput::new(&sheet.series_from_input)
+                            .small()
+                            .w(px(88.))
+                            .accessibility_label(tr("From episode")),
+                    )
+                    .child(div().whitespace_nowrap().child(middle.to_owned()))
+                    .child(
+                        NumberInput::new(&sheet.series_to_input)
+                            .small()
+                            .w(px(88.))
+                            .accessibility_label(tr("To episode")),
+                    )
+                    .child(div().whitespace_nowrap().child(after.to_owned())),
+            );
+        }
         let plain: Vec<(usize, &String)> = links
             .iter()
             .enumerate()
@@ -3667,7 +3914,7 @@ impl Shell {
                 .w_full()
                 .h(px(240.))
                 .flex_shrink_0()
-                .mt(px(16.))
+                .mt(if has_series_range { px(10.) } else { px(16.) })
                 .rounded(px(4.))
                 .border_1()
                 .border_color(t.dialog_border)
@@ -4228,7 +4475,11 @@ impl Shell {
             let has_table = add_link_list(&sheet.url).iter().any(|link| {
                 !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
             });
-            let height = if has_table { 586. } else { 330. };
+            let height = if has_table {
+                if sheet.series_range.is_some() { 620. } else { 586. }
+            } else {
+                330.
+            };
             return (596., height);
         }
         (596., 330.)
@@ -6984,8 +7235,31 @@ impl Shell {
 mod tests {
     use super::{
         Shell, add_auto_dir, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
-        shorten_suggested_name, video_picker_name,
+        shorten_suggested_name, single_series_episode, video_picker_name,
     };
+
+    #[test]
+    fn a_single_series_link_exposes_its_episode_for_the_range_row() {
+        let mut settings = mdm_core::settings::Settings::default();
+        settings.save_to = std::path::PathBuf::from("/tmp/all");
+        settings.set_rule(mdm_core::Category::Video, Some(std::path::PathBuf::from("/tmp/video")));
+        settings.video_series_folders = true;
+        let link = "https://ftp.smbd.me:8989/Silo.S03E02.Its.All.Good.2160p.Apple.TV+.WEB-DL.DDP.5.1.Atmos.H.265-CHDWEB.mkv";
+        let (base, episode) = single_series_episode(&settings, link, None).expect("series link");
+        assert_eq!(base, link);
+        assert_eq!(episode.episode, 2);
+        assert_eq!(episode.series, "Silo");
+        assert_eq!(
+            mdm_core::smart_folder::link_with_episode_range(&base, 2, 5).as_deref(),
+            Some("https://ftp.smbd.me:8989/Silo.S03E{02-05}.Its.All.Good.2160p.Apple.TV+.WEB-DL.DDP.5.1.Atmos.H.265-CHDWEB.mkv")
+        );
+        // Multi-link or unmatched links have no single episode row.
+        let multi = format!("{link}\nhttps://example.test/a.zip");
+        assert!(single_series_episode(&settings, &multi, None).is_none());
+        assert!(single_series_episode(&settings, "https://example.test/a.zip", None).is_none());
+        settings.video_series_folders = false;
+        assert!(single_series_episode(&settings, link, None).is_none());
+    }
 
     #[test]
     fn a_long_release_file_name_keeps_its_extension_and_series_folder() {

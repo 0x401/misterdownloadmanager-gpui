@@ -228,7 +228,8 @@
     const n = Number(bytes);
     if (!Number.isFinite(n) || n <= 0) return "";
     const units = [["gigabyte", 2 ** 30], ["megabyte", 2 ** 20], ["kilobyte", 2 ** 10]];
-    const [unit, per] = units.find(([, u]) => n >= u) || ["byte", 1];
+    // From what the unit below would round to 1,024 of (as popup-ui.js).
+    const [unit, per] = units.find(([, u]) => n >= u * (1023.95 / 1024)) || ["byte", 1];
     try {
       return new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(n / per);
     } catch {

@@ -85,11 +85,14 @@ function icon(name, size = 16) {
 
 // ---- numbers in the browser's language ------------------------------------------------------
 
+// The part of a unit from which a number is written in it: the unit below would round to 1,024.
+const NEXT_UNIT = 1023.95 / 1024;
+
 // A size in the browser's language (its own unit names): "48.7 MB".
 function sizeText(bytes, lang = uiLang()) {
   const n = Math.max(0, Number(bytes) || 0);
   const units = [["gigabyte", 1 << 30], ["megabyte", 1 << 20], ["kilobyte", 1 << 10]];
-  const [unit, per] = units.find(([, u]) => n >= u) || ["byte", 1];
+  const [unit, per] = units.find(([, u]) => n >= u * NEXT_UNIT) || ["byte", 1];
   try {
     return new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(n / per);
   } catch {
@@ -101,7 +104,7 @@ function sizeText(bytes, lang = uiLang()) {
 function speedText(bps, lang = uiLang()) {
   const n = Math.max(0, Number(bps) || 0);
   const units = [["gigabyte-per-second", 1 << 30], ["megabyte-per-second", 1 << 20], ["kilobyte-per-second", 1 << 10]];
-  const [unit, per] = units.find(([, u]) => n >= u) || ["byte-per-second", 1];
+  const [unit, per] = units.find(([, u]) => n >= u * NEXT_UNIT) || ["byte-per-second", 1];
   try {
     return new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(n / per);
   } catch {

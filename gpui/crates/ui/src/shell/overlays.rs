@@ -98,6 +98,47 @@ fn add_dir_host(url: &str, context: Option<&mdm_ipc::Command>) -> Option<String>
     mdm_core::custom_categories::site_host(None, referer, url)
 }
 
+/// The full file name the link (or the browser's own name for it) suggests,
+/// before the dialog shortens it for display.
+fn add_full_hint(url: &str, context: Option<&mdm_ipc::Command>) -> String {
+    let browser_name = context
+        .and_then(|cmd| cmd.name.clone())
+        .map(|name| mdm_engine::naming::sanitize(&name))
+        .filter(|name| !name.trim().is_empty());
+    match browser_name {
+        Some(name) => name,
+        None => file_hint(url),
+    }
+}
+
+/// Shortens a suggested name for the file-name box while keeping its
+/// extension and the beginning (where a series/episode marker sits).
+fn shorten_suggested_name(name: &str) -> String {
+    let limit = SUGGESTED_STEM_MAX + 8;
+    if name.chars().count() <= limit {
+        return name.to_owned();
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext))
+            if !stem.is_empty()
+                && !ext.is_empty()
+                && ext.chars().count() <= 8
+                && ext.chars().all(|c| c.is_ascii_alphanumeric()) =>
+        {
+            (stem, Some(ext))
+        }
+        _ => (name, None),
+    };
+    let ext_len = ext.map(|e| e.chars().count() + 1).unwrap_or(0);
+    let stem_limit = limit.saturating_sub(ext_len).max(1);
+    let short: String = stem.chars().take(stem_limit).collect();
+    let short = short.trim_end_matches(|c| c == '.' || c == ' ');
+    match ext {
+        Some(ext) if !short.is_empty() => format!("{short}.{ext}"),
+        _ => name.chars().take(limit).collect(),
+    }
+}
+
 /// The folder the new-task dialog fills in for a file name and link: Video's
 /// smart series subfolder when it applies, else the default folder.
 fn add_auto_dir(
@@ -775,16 +816,8 @@ impl Shell {
         // The browser's own name for the file it was downloading wins over the
         // one the address suggests: a link ending in `download?id=7` names
         // nothing, while the browser already knew what the server sent.
-        let browser_name = context
-            .as_ref()
-            .and_then(|cmd| cmd.name.clone())
-            .map(|name| mdm_engine::naming::sanitize(&name))
-            .filter(|name| !name.trim().is_empty());
-        let raw_hint = match browser_name {
-            Some(name) => name,
-            None => file_hint(&url),
-        };
-        let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
+        let raw_hint = add_full_hint(&url, context.as_ref());
+        let filename = shorten_suggested_name(&raw_hint);
         let filename_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("File name"))
@@ -846,7 +879,7 @@ impl Shell {
                     if !add.filename_dirty && single {
                         let hint = file_hint(&primary);
                         if !hint.is_empty() && hint != "download" {
-                            let name: String = hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
+                            let name = shorten_suggested_name(&hint);
                             add.filename_auto = name.clone();
                             add.filename = name.clone();
                             auto_name = Some(name);
@@ -885,7 +918,7 @@ impl Shell {
         // The folder and the file name in two boxes (#3127): the Save to box
         // takes a path typed or pasted, and Browse fills it in. A single plain
         // file that Video's smart subfolder recognises starts there.
-        let dir = add_auto_dir(&self.settings, &filename, &url, context.as_ref());
+        let dir = add_auto_dir(&self.settings, &raw_hint, &url, context.as_ref());
         let dir_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Save to"))
@@ -3067,9 +3100,14 @@ impl Shell {
         if !sheet.dir_auto {
             return;
         }
+        let name = if sheet.filename_dirty {
+            sheet.filename.clone()
+        } else {
+            add_full_hint(&sheet.url, sheet.context.as_ref())
+        };
         let dir = add_auto_dir(
             &self.settings,
-            &sheet.filename,
+            &name,
             &sheet.url,
             sheet.context.as_ref(),
         );
@@ -6912,8 +6950,26 @@ impl Shell {
 mod tests {
     use super::{
         Shell, add_auto_dir, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
-        video_picker_name,
+        shorten_suggested_name, video_picker_name,
     };
+
+    #[test]
+    fn a_long_release_file_name_keeps_its_extension_and_series_folder() {
+        let url = "https://ftp.smbd.me:8989/Silo.S03E02.Its.All.Good.2160p.Apple.TV+.WEB-DL.DDP.5.1.Atmos.H.265-CHDWEB.mkv";
+        let full = "Silo.S03E02.Its.All.Good.2160p.Apple.TV+.WEB-DL.DDP.5.1.Atmos.H.265-CHDWEB.mkv";
+        let mut settings = mdm_core::settings::Settings::default();
+        settings.save_to = std::path::PathBuf::from("/tmp/all");
+        settings.set_rule(mdm_core::Category::Video, Some(std::path::PathBuf::from("/tmp/video")));
+        settings.video_series_folders = true;
+        let short = shorten_suggested_name(full);
+        assert!(short.ends_with(".mkv"), "{short}");
+        assert!(short.contains("S03E02"), "{short}");
+        assert_eq!(settings.category_of_site(&short, None), mdm_core::Category::Video);
+        assert_eq!(
+            add_auto_dir(&settings, full, url, None),
+            std::path::PathBuf::from("/tmp/video/Silo")
+        );
+    }
 
     #[test]
     fn new_task_dir_uses_videos_series_subfolder_for_one_plain_file() {

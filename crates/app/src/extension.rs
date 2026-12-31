@@ -376,15 +376,14 @@ impl Extension {
         });
 
         // One row per browser: its name, and the button that opens the extension's page in it:
-        // Firefox's on addons.mozilla.org, the Chrome Web Store's for the others (the tutorial
-        // while STORE_ID is a placeholder, as in a build of its own).
-        let store = mdm_ipc::extension::store_page();
+        // Firefox's on addons.mozilla.org, Edge's in its own store, the Chrome Web Store's for
+        // the others (the tutorial while STORE_ID is a placeholder, as in a build of its own).
         for (k, (name, program)) in self.browsers.iter().enumerate() {
             let y = top + k as f32 * ROW;
             let page = if is_gecko(name) {
                 Some(mdm_ipc::extension::FIREFOX_PAGE.to_owned())
             } else {
-                store.clone()
+                mdm_ipc::extension::store_page(name)
             };
             let shown_name = if name.is_empty() {
                 // i18n: a row of the browser extension's window when no browser was found by name
@@ -599,7 +598,7 @@ const PAGE_TOP: f32 = 12.0;
 /// The fallback, when a store can't be used (a managed browser, a store turned off): the link to
 /// the tutorial that adds it by hand, at English `x` and `baseline`.
 fn by_hand(ui: &Ui, p: &egui::Painter, x: f32, baseline: f32) {
-    if mdm_ipc::extension::store_page().is_some()
+    if mdm_ipc::extension::store_id().is_some()
         && winui::link(
             ui,
             p,

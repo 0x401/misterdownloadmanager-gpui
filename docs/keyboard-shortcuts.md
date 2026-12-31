@@ -44,6 +44,7 @@ of sliding. Turn it back on and they slide again within 2 seconds, without resta
 |---|---|
 | **Enter** | Open the selected download (a double-click follows right-click → **On Double click**) |
 | **Alt+Enter** | **Properties** of the selected download |
+| **Alt+P** | Show or hide the [preview pane](download-list.md#the-preview-pane) (in a language whose menu bar uses P, it opens that menu instead) |
 | **Space** | On a Mac: look at the selected finished download in [Quick Look](download-list.md#quick-look); **Space** or **Esc** closes it |
 | **Ctrl+M** or **F2** | Move or rename the selected download |
 | **Shift+F10** or the **Menu** key | Open the selected download's menu |

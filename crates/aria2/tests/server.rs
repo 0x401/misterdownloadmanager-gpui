@@ -4,8 +4,8 @@
 //! limits (size, bodies at once, idle connections), and a WebSocket with its answers, its
 //! notifications (once it gave the secret) and its limits. The app is played by a list of rows.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use futures::{SinkExt, StreamExt};
@@ -27,6 +27,10 @@ struct App {
     /// The lists asked for so far (each a snapshot of the downloads).
     lists: AtomicUsize,
     slow: Option<Duration>,
+    /// The first list is answered only once a download runs (`moved`), 2 s later at most: a busy
+    /// app, whose first look at the downloads would come after a start.
+    late: AtomicBool,
+    moved: Condvar,
 }
 
 impl mdm_aria2::rpc::Backend for App {
@@ -37,6 +41,12 @@ impl mdm_aria2::rpc::Backend for App {
             std::thread::sleep(d);
         }
         self.now.fetch_sub(1, Ordering::SeqCst);
+        if ask == Ask::List && self.late.swap(false, Ordering::SeqCst) {
+            let idle = |rows: &mut Vec<Row>| rows.iter().all(|r| r.status != "active");
+            let rows = self.rows.lock().unwrap();
+            let wait = Duration::from_secs(2);
+            drop(self.moved.wait_timeout_while(rows, wait, idle).unwrap());
+        }
         if let Ask::Add(a) = &ask {
             self.locals.lock().unwrap().push(a.local);
         }
@@ -537,6 +547,40 @@ async fn a_websocket_answers_and_is_told() {
             break;
         }
     }
+    s.server.stop();
+}
+
+/// A download added and started the moment the WebSocket opens, the app slow to answer the
+/// server's first look: its start is told all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_right_after_the_websocket_opens_is_told() {
+    let app = App {
+        late: AtomicBool::new(true),
+        ..Default::default()
+    };
+    let s = start_with(&tokio::runtime::Handle::current(), app, Config::default());
+    let mut ws = socket(s.port).await;
+    let add = call("aria2.addUri", SECRET, json!([["https://a.example/f.bin"]]));
+    ws.send(Message::text(add.to_string())).await.unwrap();
+    let told = async {
+        loop {
+            let Message::Text(t) = ws.next().await.unwrap().unwrap() else {
+                continue;
+            };
+            let v: Value = serde_json::from_str(t.as_str()).unwrap();
+            if v["id"] == "t" {
+                // The app starts the download it was given.
+                s.app.rows.lock().unwrap()[0].status = "active".into();
+                s.app.moved.notify_all();
+            } else {
+                break v;
+            }
+        }
+    };
+    let told = tokio::time::timeout(Duration::from_secs(20), told)
+        .await
+        .expect("the start was never told");
+    assert_eq!(told["method"], "aria2.onDownloadStart", "{told}");
     s.server.stop();
 }
 

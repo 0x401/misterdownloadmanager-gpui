@@ -1541,6 +1541,93 @@ async fn a_cdn_ignoring_one_range_in_three_stays_segmented() {
     a_cdn_ignoring_ranges_now_and_then(3, 45).await;
 }
 
+/// #4108: neither edge advertises ranges. The faster one ignores the request, but the
+/// other one sends exactly the part asked for. Hold back the probe until both have answered.
+#[tokio::test]
+async fn a_confirmed_range_counts_after_an_ignored_one() {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::{TcpListener, TcpStream};
+
+    async fn request(server: &TcpListener) -> (TcpStream, Option<(usize, usize)>) {
+        let (mut stream, _) = server.accept().await.unwrap();
+        let mut lines = BufReader::new(&mut stream).lines();
+        let mut part = None;
+        while let Some(line) = lines.next_line().await.unwrap() {
+            if line.is_empty() {
+                break;
+            }
+            if let Some(range) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                let (from, to) = range.split_once('-').unwrap();
+                part = Some((from.parse().unwrap(), to.parse().unwrap()));
+            }
+        }
+        (stream, part)
+    }
+
+    async fn answer(stream: &mut TcpStream, (from, to): (usize, usize), data: &[u8]) {
+        let part = &data[from..=to];
+        let head = format!(
+            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {from}-{to}/{}\r\n\
+             Content-Length: {}\r\nETag: \"v1\"\r\nConnection: close\r\n\r\n",
+            data.len(),
+            part.len()
+        );
+        stream.write_all(head.as_bytes()).await.unwrap();
+        stream.write_all(part).await.unwrap();
+    }
+
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let req = Request {
+        url: format!("http://{}/download.php", server.local_addr().unwrap())
+            .parse()
+            .unwrap(),
+        headers: Default::default(),
+        dest: Destination::File(dir.path().join("file.txt")),
+    };
+    let mut dl = Download::start(
+        req,
+        Options {
+            max_connections: 3,
+            ..fast_opts()
+        },
+    );
+    let mut data = vec![0; 3 * 65536];
+    content::fill(53, 0, &mut data);
+    let size = data.len();
+    let whole = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {size}\r\nETag: \"v1\"\r\nConnection: close\r\n\r\n"
+    );
+    let out = tokio::time::timeout(SETTLE, async {
+        let (mut probe, range) = request(&server).await;
+        assert_eq!(range, None);
+        probe.write_all(whole.as_bytes()).await.unwrap();
+        let mut parts = [request(&server).await, request(&server).await];
+        parts.sort_by_key(|(_, range)| *range);
+        let [(mut ignored, middle), (mut last, tail)] = parts;
+        assert!(middle.is_some());
+        ignored.write_all(whole.as_bytes()).await.unwrap();
+        // The engine drops a 200 to a range request at its headers.
+        assert_eq!(ignored.read(&mut [0]).await.unwrap(), 0);
+        answer(&mut last, tail.unwrap(), &data).await;
+        assert_eq!(last.read(&mut [0]).await.unwrap(), 0);
+        // With ranges, the probe closes after its share and the middle is asked for again.
+        let _ = probe.write_all(&data).await;
+        loop {
+            tokio::select! {
+                done = dl.wait_mut() => break done.unwrap(),
+                (mut stream, range) = request(&server) => {
+                    answer(&mut stream, range.unwrap(), &data).await;
+                }
+            }
+        }
+    })
+    .await
+    .expect("the probe and both range answers finish");
+    assert_eq!(content_len(&out.path, 53), Some(size as u64));
+    assert_eq!(dl.snapshot().resumable, Some(true));
+}
+
 #[tokio::test]
 async fn probe_is_a_plain_get() {
     let s = server("rate=4M").await;

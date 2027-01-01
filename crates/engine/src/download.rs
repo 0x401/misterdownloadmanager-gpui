@@ -9297,7 +9297,7 @@ async fn request_part(
     conn: Option<WorkerId>,
 ) -> Result<PartAnswer, Error> {
     let asked = std::time::Instant::now();
-    let _asking = Asking::new(ctx, target);
+    let asking = Asking::new(ctx, target);
     if let Some(site) = &ctx.ftp {
         return match cancellable(&ctx.cancel, site.open_at(from, Some(ctx.size))).await {
             Ok(t) => {
@@ -9420,10 +9420,7 @@ async fn request_part(
         StatusCode::PARTIAL_CONTENT if !digest_agrees(ctx, validated, &head) => {
             return Err(Error::FileChanged);
         }
-        StatusCode::PARTIAL_CONTENT => {
-            ctx.learn_ranges(true);
-            ctx.range_answered.notify_one();
-        }
+        StatusCode::PARTIAL_CONTENT => {}
         // The same file under another ETag (each CDN node has its own): go on with the date.
         StatusCode::OK if per_node_etag(ctx, target, if_range.as_ref(), &head) => {
             return Err(Error::RangesUnavailable);
@@ -9466,7 +9463,27 @@ async fn request_part(
             return Err(Error::NoRanges);
         }
         StatusCode::OK => {
-            ctx.learn_ranges(false);
+            // One edge ignored the range, but another may already be sending its part
+            // (#4108). Drop the whole body and stop counting this request before waiting
+            // for the others, so two whole answers never wait for each other.
+            drop(body);
+            drop(asking);
+            let same = same_file(ctx, &head);
+            if same && ctx.gave_a_part(target.generation).await {
+                return Err(Error::RangesUnavailable);
+            }
+            // Pausing while another answer is pending says nothing about range support.
+            if ctx.cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            if !ctx.learn_ranges(false) && ctx.ranges.load(Ordering::SeqCst) == RANGES_YES {
+                // The part arrived just as the wait ended.
+                return Err(if same {
+                    Error::RangesUnavailable
+                } else {
+                    Error::FileChanged
+                });
+            }
             return Err(Error::NoRanges);
         }
         s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
@@ -9481,6 +9498,8 @@ async fn request_part(
             to - 1
         )));
     }
+    ctx.learn_ranges(true);
+    ctx.range_answered.notify_one();
     ctx.answered
         .fetch_max(target.generation + 1, Ordering::SeqCst);
     // The answer's own time: a comparison before it (`compare_kept`) isn't the server's.

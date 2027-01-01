@@ -1,14 +1,16 @@
 # MDM's windows on macOS, checked with real clicks (area issue #2735): sourced by verify.sh, with
 # the lab server running. A menu opened at the window's bottom stays on the screen; an open menu
-# goes when another app comes in front, and one opened then stays; a drawn title bar has its
-# buttons on the left in Aqua, and they work; the window moves by it and resizes from its corner; a
-# minimized window comes back. Pictures: <out>/windows-*.png.
+# goes when another app comes in front, and one opened then stays; dialogs stay above the main
+# window; a drawn title bar has its buttons on the left in Aqua, and they work; the window moves
+# by it and resizes from its corner; a minimized window comes back. Pictures: <out>/windows-*.png.
 
 # MDM's menus on the screen (windows of its own at the floating level): "x y w h" a line.
 wn_menus() { mt windows "$PID" | awk -F'\t' '$3 == 3 {print $4, $5, $6, $7}'; }
 wn_is() { # <what was found> <what should be> <text>
   if [ "$1" = "$2" ]; then check PASS "windows: $3"; else check FAIL "windows: $3 (found: '$1', not '$2')"; fi
 }
+# Which of two of MDM's windows is in front ("mt windows" lists them front to back).
+wn_front() { mt windows "$PID" | awk -F'\t' -v a="$1" -v b="$2" '$1 == a {print "first"; exit} $1 == b {print "second"; exit}'; }
 wn_front_app() { mt activate "$PID" >/dev/null; sleep 1; }
 
 # How many windows MDM has on the screen at any level (a menu, and mini mode, is one more), and
@@ -91,6 +93,43 @@ wn_menus_check() {
     wn_front_app
     [ -n "$(wn_menus)" ] && { mt key 53; sleep 1; }
   done
+}
+
+wn_dialog_check() {
+  local about x y w h
+  wn_front_app
+  about=$(opened mdm /show about) || { check FAIL "windows: About opened"; return; }
+  sleep 2
+  read -r x y w h < <(bounds "$MAIN")
+  # The main window's status bar, away from the dialog in its middle.
+  mt click "$((x + 60))" "$((y + h - 12))"; sleep 1.5
+  screen "$OUT/windows-dialog.png"
+  mt windows "$PID" >"$OUT/windows-dialog.txt"
+  wn_is "$(wn_front "$about" "$MAIN")" first "a dialog stays above the main window when that is clicked"
+  # Again and again, then the button held down, then macOS's own title bar soon after a click in
+  # the window (the pointer still from then on).
+  for _ in 1 2 3 4 5; do mt click "$((x + 60))" "$((y + h - 12))"; sleep 1; done
+  sleep 0.5
+  wn_is "$(wn_front "$about" "$MAIN")" first "it is still above it after five more clicks"
+  mt press "$((x + 60))" "$((y + h - 12))" 2; sleep 1.5
+  wn_is "$(wn_front "$about" "$MAIN")" first "it is still above it after the button was held for 2 s"
+  mt click "$((x + 60))" "$((y + h - 12))"; sleep 0.4
+  mt click "$((x + w - 60))" "$((y + 14))"; sleep 2
+  wn_is "$(wn_front "$about" "$MAIN")" first "it is still above it after a click on macOS's title bar"
+  # The main window has the keys: Cmd+N opens Add URL from it.
+  local add
+  if add=$(opened mt key 45 cmd); then
+    check PASS "windows: the clicked main window takes the keys with a dialog above it"
+    mt click "$(bounds "$add" | awk '{print $1 + $3 / 2}')" "$(bounds "$add" | awk '{print $2 + 12}')"; sleep 0.5; mt key 53; sleep 1
+  else
+    check FAIL "windows: the clicked main window takes the keys with a dialog above it"
+  fi
+  # Another app in front, then MDM's main window clicked: the dialog comes with it.
+  mt cover 3 & sleep 5
+  wn_front_app
+  wn_is "$(wn_front "$about" "$MAIN")" first "it is still above it after another app was in front"
+  mt click "$(bounds "$about" | awk '{print $1 + $3 / 2}')" "$(bounds "$about" | awk '{print $2 + 12}')"; sleep 0.5; mt key 53; sleep 1
+  wn_is "$(bounds "$about")" "" "Esc closed the dialog"
 }
 
 wn_title_bars() {
@@ -181,6 +220,75 @@ wn_back() { # <start|dock> <text>
   sleep 1
 }
 
+# Which app is the active one, for the log: MDM's process id when it is MDM.
+wn_active() { log "$1: the active app is $(lsappinfo info -only pid,name "$(lsappinfo front)" 2>&1 | tr '\n' ' '), MDM is $PID"; }
+# MDM's log with each dialog that opens (whether it is the main window's, and why) and each look at
+# the windows' order.
+WN_LOG="warn,mdm_app=info,mdm_app::dialogs=debug"
+
+# Ten dialogs, in a copy of its own (they cover the main window's buttons): the main window
+# clicked, all of them above it, in the order they had.
+wn_many() {
+  local DATA="$WORK/wm-data" DL="$WORK/wm-Downloads" i x y w h before right order t0 ms
+  mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,320,940,640]'
+  MDM_LOG="$WN_LOG" mdm_start "$OUT/mdm-stdout-many.log" || { check FAIL "windows: MDM started for ten dialogs"; return; }
+  log "$(mt activate "$PID")"; sleep 1
+  wn_active "before the first of ten dialogs"
+  for i in options about find columns scheduler addurl statistics video-page rss extension; do mdm /show "$i"; sleep 1; done
+  # Until they are all there: an Intel runner had seven of them after 11 s.
+  for i in $(seq 30); do
+    before=$(mine | grep -vx "$MAIN")
+    [ "$(echo "$before" | wc -l)" -ge 10 ] && break
+    sleep 0.5
+  done
+  wn_is "$(echo "$before" | wc -l | tr -d ' ')" 10 "ten dialogs opened"
+  read -r x y w h < <(bounds "$MAIN")
+  right=$(printf '%s\n%s\n' "$before" "$MAIN" | tr '\n' ' ')
+  mt click "$((x + 60))" "$((y + h - 12))"
+  t0=$(perl -MTime::HiRes=time -e 'printf "%.0f", time*1000')
+  # The order is right before the click too: first the time the click takes to arrive. Then until
+  # it is right, 5 s after the click at most: a slow runner's window server still had the main
+  # window in front 1.1 s after MDM had put the ten back.
+  sleep 1.5
+  while :; do
+    ms=$(perl -MTime::HiRes=time -e "printf '%.0f', time*1000 - $t0")
+    order=$(mine | tr '\n' ' ')
+    { [ "$order" = "$right" ] || [ "$ms" -ge 5000 ]; } && break
+    log "$ms ms after the click, front to back: $order(main $MAIN)"
+    sleep 0.2
+  done
+  log "the windows' order $ms ms after the click: $order(main $MAIN)"
+  screen "$OUT/windows-many.png"
+  mt windows "$PID" >"$OUT/windows-many.txt"
+  wn_is "$order" "$right" "ten dialogs stay above the clicked main window, in their order"
+  if mdm_exit; then check PASS "windows: /exit quit MDM with ten dialogs in $EXIT_SECONDS s"; else check FAIL "windows: /exit quit MDM with ten dialogs: $EXIT_SECONDS"; fi
+  cp -R "$DATA/logs" "$OUT/logs-many" 2>/dev/null
+  rm -rf "$DL"
+}
+
+# A dialog asked for with /show while another app is in front: /show brings the main window up with
+# it, and a click there leaves the dialog above it.
+wn_behind() {
+  local DATA="$WORK/wb-data" DL="$WORK/wb-Downloads" about x y w h
+  mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,320,940,640]'
+  MDM_LOG="$WN_LOG" mdm_start "$OUT/mdm-stdout-behind.log" || { check FAIL "windows: MDM started to open a dialog from behind"; return; }
+  mt activate "$(pgrep -x Finder | head -1)" >/dev/null; sleep 1.5
+  wn_active "before /show from behind"
+  if about=$(opened mdm /show about); then
+    sleep 2
+    wn_active "after /show from behind"
+    read -r x y w h < <(bounds "$MAIN")
+    mt click "$((x + 60))" "$((y + h - 12))"; sleep 2.5
+    screen "$OUT/windows-behind.png"
+    wn_is "$(wn_front "$about" "$MAIN")" first "a dialog opened with /show from behind another app stays above the clicked main window"
+  else
+    check FAIL "windows: About opened from behind another app"
+  fi
+  mdm_exit || check FAIL "windows: /exit quit MDM after a dialog from behind: $EXIT_SECONDS"
+  cp -R "$DATA/logs" "$OUT/logs-behind" 2>/dev/null
+  rm -rf "$DL"
+}
+
 wn_main() {
   local DATA="$WORK/wn-data" DL="$WORK/wn-Downloads" i
   mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,320,940,640]'
@@ -190,6 +298,7 @@ wn_main() {
   shoot "$MAIN" "$OUT/windows-main.png"
   wn_menus_check
   wn_menus_elsewhere
+  wn_dialog_check
   wn_title_bars
   if mdm_exit; then check PASS "windows: /exit quit MDM in $EXIT_SECONDS s"; else check FAIL "windows: /exit quit MDM: $EXIT_SECONDS"; fi
   cp -R "$DATA/logs" "$OUT/logs-windows" 2>/dev/null
@@ -197,3 +306,5 @@ wn_main() {
 }
 
 wn_main
+wn_many
+wn_behind

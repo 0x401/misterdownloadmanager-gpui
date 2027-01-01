@@ -376,7 +376,7 @@ fn scheme_start(lower: &str, sep: usize) -> usize {
         .find(|(_, c)| !c.is_ascii_alphabetic())
         .map_or(0, |(i, c)| i + c.len_utf8());
     let word = &lower[start..sep];
-    ["https", "http", "ftps", "ftp"]
+    ["https", "http", "ftps", "ftpes", "ftp"]
         .iter()
         .find(|s| word.len() > s.len() && word.ends_with(*s))
         .map_or(start, |s| sep - s.len())
@@ -652,6 +652,15 @@ mod tests {
         );
         assert_eq!(found(""), Vec::<String>::new());
         assert_eq!(found("no links here, only words."), Vec::<String>::new());
+    }
+
+    /// An address stuck to the word before it is found, whichever way MDM downloads it.
+    #[test]
+    fn an_address_glued_to_a_word_is_found() {
+        for scheme in ["http", "https", "ftp", "ftps", "ftpes"] {
+            let url = format!("{scheme}://files.example/a.iso");
+            assert_eq!(found(&format!("Link{url}")), [url]);
+        }
     }
 
     /// #3043: an apostrophe inside an address is part of it, so a list exported as text comes back

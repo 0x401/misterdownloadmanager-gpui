@@ -157,10 +157,12 @@ Browser integration is set up by MDM itself at each start (the browsers installe
 3. Choose whether to install for you only or for everyone on the computer. For you only needs no administrator rights and goes to `%LOCALAPPDATA%\Programs\Mister Download Manager`. For everyone goes to `Program Files`.
 4. Pick what the setup should do:
    - **Set up browser integration (Chrome, Edge, Brave, Firefox)**
-   - **Open .torrent files and magnet links with Mister Download Manager**
+   - **Open .torrent files and magnet links with Mister Download Manager** (off unless you tick it, including when you run setup again)
    - **Start Mister Download Manager when Windows starts**
    - **Create a desktop shortcut** (off unless you tick it)
 5. Click **Install**, then **Finish** to start MDM.
+
+Leaving the torrent box clear keeps your current associations. To change them after installation, use [Torrent settings](torrent-settings.md#open-magnets).
 
 If MDM is already running, the setup asks it to save and close first. To update, use **Help → Check for updates → Update now**, or run the setup of the new version (or update with [WinGet](#with-winget)); your list and settings stay.
 

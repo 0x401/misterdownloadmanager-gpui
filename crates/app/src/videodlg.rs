@@ -1718,9 +1718,23 @@ impl VideoDialog {
             let info = InfoSlot::new(std::time::Instant::now());
             self.info = Some(info.clone());
             std::thread::spawn(move || {
+                // A stream MDM reads itself is listed at once, as in the browser's menu; yt-dlp's
+                // look-up goes on for the download.
+                let reading = rt.spawn({
+                    let read = crate::videolookup::own_reading(page.clone(), browser.clone());
+                    let (out, ctx) = (out.clone(), ctx.clone());
+                    async move {
+                        let v = read.await?;
+                        *out.lock().unwrap() = Some(Ok((Looked::Video(v), None)));
+                        ctx.request_repaint();
+                        Some(())
+                    }
+                });
                 let res = look_up(&exe, &page, &browser, &rt, Some(&info));
-                *out.lock().unwrap() = Some(res);
-                ctx.request_repaint();
+                if !matches!(rt.block_on(reading), Ok(Some(()))) {
+                    *out.lock().unwrap() = Some(res);
+                    ctx.request_repaint();
+                }
             });
             self.lookup = Some(slot);
             self.looked_up = self.page.trim().to_owned();

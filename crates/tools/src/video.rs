@@ -3012,7 +3012,7 @@ fn merged_streams(dir: &Path, stem: &str, ids: &[&str]) -> Vec<(PathBuf, u64)> {
 
 /// A private file for the looked-up page (its links are signed; removed when the run ends), in
 /// the helpers' temporary folder ([`crate::workdir::temp_dir`]).
-fn info_file() -> PathBuf {
+pub(crate) fn info_file() -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     crate::workdir::temp_dir().join(format!(
@@ -5463,7 +5463,7 @@ fn english(r: &SubReason) -> String {
 }
 
 /// Removes a file when dropped.
-struct Remove(PathBuf);
+pub(crate) struct Remove(pub(crate) PathBuf);
 
 impl Drop for Remove {
     fn drop(&mut self) {

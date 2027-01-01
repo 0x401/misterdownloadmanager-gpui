@@ -528,6 +528,48 @@ async fn a_websocket_answers_and_is_told() {
     s.server.stop();
 }
 
+/// A change in Options while it listens: the port stays MDM's, with the new settings. A move or
+/// off lets go of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_keeps_the_port() {
+    let rt = tokio::runtime::Handle::current();
+    let s = start(&rt, false);
+    let (listening, tasks) = (s.server.status(), rt.metrics().num_alive_tasks());
+    let new = "another-long-secret";
+    let config = |port, pages, secret: &str| Config {
+        on: true,
+        port,
+        secret: secret.into(),
+        pages,
+        ..Default::default()
+    };
+    for (pages, secret) in [(false, SECRET), (true, SECRET), (true, new)].repeat(10) {
+        s.server.apply(config(s.port, pages, secret));
+        assert_eq!(s.server.status(), listening);
+    }
+    // The listeners stopped on the way end; then the last settings answer.
+    let until = Instant::now() + Duration::from_secs(10);
+    while rt.metrics().num_alive_tasks() > tasks {
+        assert!(Instant::now() < until, "a stopped listener goes on");
+        tokio::task::yield_now().await;
+    }
+    let page = [("origin", "https://ariang.example")];
+    let version = call("aria2.getVersion", new, json!([]));
+    let (_, r) = post(s.port, &version, &page).await;
+    assert!(r["result"].is_object(), "{r}");
+    // Another port, then off: each lets go of the one before.
+    for next in [config(0, true, new), Config::default()] {
+        let Status::Listening(addrs) = s.server.status() else {
+            panic!("{:?}", s.server.status());
+        };
+        s.server.apply(next);
+        while std::net::TcpListener::bind(addrs[0]).is_err() {
+            assert!(Instant::now() < until, "it still holds {addrs:?}");
+            tokio::task::yield_now().await;
+        }
+    }
+}
+
 #[test]
 fn a_taken_port_says_so() {
     mdm_remote::loopback_only(true);

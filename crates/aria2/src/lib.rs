@@ -229,6 +229,9 @@ mod server {
         pub(crate) config: Config,
         pub(crate) status: Option<Status>,
         tasks: Vec<tokio::task::JoinHandle<()>>,
+        /// The sockets of `tasks`. A stopped task lets go of its port only a moment later, so a
+        /// restart on the same address goes on with the socket it has.
+        sockets: Vec<std::net::TcpListener>,
         /// Counts the restarts: a connection (a WebSocket) still open from before one is closed.
         pub(crate) generation: u64,
     }
@@ -335,6 +338,7 @@ mod server {
             for t in st.tasks.drain(..) {
                 t.abort();
             }
+            let old = std::mem::take(&mut st.sockets);
             st.generation += 1;
             this.paced.lock().unwrap().clear();
             if !st.config.on {
@@ -353,11 +357,17 @@ mod server {
             }
             let mut failure = None;
             let mut addrs = Vec::new();
+            let mut sockets = Vec::new();
             for ip in ips {
                 if !mdm_remote::may_bind(ip) {
                     continue;
                 }
-                let l = match std::net::TcpListener::bind((ip, st.config.port)) {
+                let at = SocketAddr::new(ip, st.config.port);
+                let bound = match old.iter().find(|s| s.local_addr().is_ok_and(|a| a == at)) {
+                    Some(s) => s.try_clone(),
+                    None => std::net::TcpListener::bind(at),
+                };
+                let (l, socket) = match bound.and_then(|s| Ok((s.try_clone()?, s))) {
                     Ok(l) => l,
                     Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
                         failure = Some(Status::PortInUse(st.config.port));
@@ -398,6 +408,7 @@ mod server {
                     }
                 }));
                 addrs.push(addr);
+                sockets.push(socket);
             }
             {
                 let mut info = this.info.lock().unwrap();
@@ -415,6 +426,7 @@ mod server {
                 return;
             }
             tracing::info!("aria2 RPC: listening on {addrs:?}");
+            st.sockets = sockets;
             st.status = Some(Status::Listening(addrs));
         }
 

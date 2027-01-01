@@ -978,6 +978,9 @@ pub struct Item {
     /// Saved with the list, so a resume after a restart does the same.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub from_package: bool,
+    /// The current list saved this download running. The desktop takes this once at startup.
+    #[serde(skip)]
+    pub resume_at_start: bool,
     #[serde(skip)]
     pub live: Option<Live>,
     /// The session's temporary view while a torrent is being checked; never saved.
@@ -2175,6 +2178,7 @@ impl Item {
             own: OwnRequest::default(),
             aria2: None,
             from_package: false,
+            resume_at_start: false,
             live: None,
             torrent_check: None,
             sharing: Default::default(),

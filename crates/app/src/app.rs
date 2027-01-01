@@ -2746,8 +2746,7 @@ pub struct App {
     theme_files_seen: u64,
     /// When `logic`'s every-2-seconds work last ran (crash state, torrents, #174).
     ticked: Option<Instant>,
-    /// The downloads the last copy ran when it started this one again after its graphics device
-    /// was lost (#2278, `crate::interrupted`): they go on at the first tick.
+    /// Downloads running when the last copy ended (#3979, #2278) go on at the first tick.
     interrupted: Vec<u64>,
     /// The main window's caption matches the mode.
     caption_set: bool,
@@ -24434,7 +24433,7 @@ impl App {
         self.limit_restart_tick();
         self.debrid_tick();
         crate::crash::step(crate::crash::Step::Downloads);
-        // What the last copy ran when its graphics device was lost goes on (#2278).
+        // Continue the last copy's running downloads after the network and limits are ready.
         self.resume_pending();
         // What runs now, for a copy that ends to start again (renderer.rs `start_again`): the
         // downloads aren't the window's, and go on in the next copy.
@@ -24832,6 +24831,10 @@ impl App {
         let exit_us = model::awake_us();
         for item in &mut self.items {
             item.freeze_active(exit_us);
+            // A pause just before Exit can still be waiting for the job's last snapshot.
+            if item.status == Status::Downloading && self.stopped_by_hand.contains(&item.id) {
+                item.status = Status::Stopped;
+            }
         }
         // Android ends the app itself (the activity closed, the app swiped away, the app without
         // a screen a queue's alarm started, opened): the queues running go on at the next start
@@ -24966,9 +24969,18 @@ impl App {
         }
     }
 
-    /// The downloads the last copy ran as it started this one again (lib.rs, after a lost
-    /// graphics device: `crate::interrupted`), to resume at the first tick.
-    pub fn resume_at_start(&mut self, ids: Vec<u64>) {
+    /// Resume only the downloads saved running (#3979). After a graphics device loss the
+    /// previous copy left a more recent snapshot than the list (#2278); use that one instead.
+    pub fn resume_at_start(&mut self, mut ids: Vec<u64>) {
+        if ids.is_empty() {
+            for item in &mut self.items {
+                if std::mem::take(&mut item.resume_at_start) {
+                    ids.push(item.id);
+                }
+            }
+        }
+        // A graphics reset before the first tick can hand these on again.
+        crate::interrupted::share_running(ids.iter().copied());
         self.interrupted = ids;
     }
 
@@ -24980,9 +24992,7 @@ impl App {
         }
     }
 
-    /// The downloads that were running when MDM last ended without stopping them
-    /// (`crate::interrupted`: Android's ends, a lost graphics device's start again) start again
-    /// (a start reads its own resume state, as Resume's does).
+    /// A start reads its own resume state, as Resume does.
     pub(crate) fn resume_interrupted(&mut self, ids: &[u64]) {
         let mut over = Vec::new();
         for &id in ids {
@@ -33594,6 +33604,56 @@ mod killed_tests {
         assert_eq!(untouched, saved, "the first row's state is as it was");
     }
 
+    pub(super) fn saved_list(p: &std::path::Path, items: &[Item]) -> store::Loaded {
+        let layout = list::ListState::default().layout();
+        store::save_to(p, 10, items, &layout, &Settings::default(), &[]).unwrap();
+        store::load_from(
+            p,
+            store::Loaded {
+                next_id: 1,
+                items: Vec::new(),
+                columns: None,
+                settings: Settings::default(),
+                queues: Vec::new(),
+            },
+        )
+    }
+
+    /// #3979: an ordinary restart has no separate list of ids from the graphics driver.
+    #[test]
+    fn an_ordinary_restart_continues_a_download_and_leaves_a_paused_one_alone() {
+        let rt = &runtime();
+        let (s, url) = server(rt);
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("data.bin");
+        let saved = cut_off(rt, &s, &url, &dest);
+        let mut running = Item::new(1, url.clone(), dest.clone(), Category::General);
+        running.downloaded = saved.downloaded();
+        running.size = Some(SIZE);
+        running.status = Status::Downloading;
+        let mut paused = as_added(2, &url, &dir.path().join("paused.bin"));
+        paused.status = Status::Stopped;
+        let p = dir.path().join("downloads.json");
+        let loaded = saved_list(&p, &[running, paused]);
+        let mut app = TestApp::on(rt, loaded, crate::Start::Shown);
+        s.clear_log();
+        app.resume_at_start(Vec::new());
+        app.resume_pending();
+        assert_eq!(get(&app, 1).status, Status::Downloading);
+        assert_eq!(get(&app, 2).status, Status::Stopped);
+        finish(&mut app, 1);
+        assert_eq!(std::fs::metadata(&dest).unwrap().len(), SIZE);
+        settled(rt, &s);
+        for e in &s.log() {
+            assert!(
+                on_disk(e.range.as_deref(), &saved) <= Options::default().verify_overlap,
+                "{:?}",
+                e.range
+            );
+        }
+        assert!(!dir.path().join("paused.bin").exists());
+    }
+
     /// #2278: a copy that ended to start again after its graphics device was lost (a driver
     /// reset) left its running download as the list saved it, stopped at the next start; the new
     /// copy carries it on from where it was, and leaves the others as they were.
@@ -33641,6 +33701,23 @@ mod killed_tests {
         // Once: a later tick starts nothing again.
         app.resume_pending();
         assert_eq!(get(&app, 2).status, Status::Stopped);
+    }
+
+    #[test]
+    fn an_ordinary_restart_does_not_start_a_stale_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let url = "http://127.0.0.1:9/data.bin".parse().unwrap();
+        let mut running = as_added(1, &url, &dir.path().join("data.bin"));
+        running.status = Status::Downloading;
+        let mut empty = saved_list(&p, &[running]);
+        empty.items.clear();
+        std::fs::rename(&p, p.with_extension("json.bak")).unwrap();
+        let loaded = store::load_from(&p, empty);
+        assert_eq!(loaded.items.len(), 1);
+        let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+        app.resume_at_start(Vec::new());
+        assert!(app.interrupted.is_empty(), "{:?}", app.interrupted);
     }
 }
 
@@ -36699,6 +36776,42 @@ mod finished_torrent_files_tests {
 
     fn one(app: &App) -> &Item {
         app.items.iter().find(|i| i.id == 1).unwrap()
+    }
+
+    /// #3979, #3940: downloading at exit is different from sharing a finished torrent.
+    #[test]
+    fn an_ordinary_restart_only_resumes_running_torrents_and_respects_the_share_ratio() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("downloads.json");
+        let row = |id, status, uploaded| {
+            let mut i = finished(dir.path());
+            i.id = id;
+            i.status = status;
+            if status != Status::Complete {
+                i.downloaded = 50;
+            }
+            let t = i.torrent.as_mut().unwrap();
+            t.hash = format!("{id:040x}");
+            t.uploaded = uploaded;
+            i
+        };
+        let loaded = super::killed_tests::saved_list(
+            &p,
+            &[
+                row(1, Status::Downloading, 0),
+                row(2, Status::Stopped, 0),
+                row(3, Status::Queued, 0),
+                row(4, Status::Complete, 99),
+                row(5, Status::Complete, 100),
+                row(6, Status::Complete, 101),
+            ],
+        );
+        let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+        app.resume_at_start(Vec::new());
+        assert_eq!(app.interrupted, [1]);
+        app.settings.torrent_share_asked = true;
+        let seeds: Vec<_> = app.complete_torrents().iter().map(|t| t.id).collect();
+        assert_eq!(seeds, [4]);
     }
 
     /// The Source column (#3707) says Magnet for a torrent added from a magnet link, Torrent for

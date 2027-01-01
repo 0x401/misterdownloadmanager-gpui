@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use zip::result::ZipError;
 
+use crate::external::UTF8;
 use crate::volumes::{MultiFile, OnDisk, VolumeKind, on_disk, volume_key};
 use crate::{Error, Format, Limits};
 
@@ -195,7 +196,7 @@ fn run_7zip(
     let archive = std::path::absolute(archive).unwrap_or_else(|_| archive.to_owned());
     let dir = archive.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut cmd = Command::new(tool);
-    cmd.args(["t", "-y", "-bso0", "-bse2", "-bsp1", "-p", "--"])
+    cmd.args(["t", "-y", "-bso0", "-bse2", "-bsp1", UTF8, "-p", "--"])
         .arg(&archive)
         // Its own folder: never the one MDM was started in (its install folder, #834).
         .current_dir(&dir);
@@ -1085,6 +1086,31 @@ mod tests {
                 panic!("damaged ({tool:?})")
             };
             assert_eq!(d.ranges, Some(vec![(heads[1].1, dir)]), "{tool:?}");
+        }
+    }
+
+    /// A damaged entry named beyond English is named and placed as well, by 7-Zip as by MDM.
+    #[test]
+    fn a_damaged_zip_entry_keeps_its_name() {
+        use std::io::Write;
+        let name = "Übung отчёт 第205集.bin";
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("names.zip");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+        z.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(&noise(50_000, 5)).unwrap();
+        z.finish().unwrap();
+        let dir = zip::ZipArchive::new(std::fs::File::open(&p).unwrap())
+            .unwrap()
+            .central_directory_start();
+        spoil(&p, 5_000, 64);
+        for tool in [None, crate::find_7zip()] {
+            let Verdict::Damaged(d) = tested(&p, tool.as_deref()).unwrap() else {
+                panic!("damaged ({tool:?})")
+            };
+            assert_eq!(d.entries, [name], "{tool:?}");
+            assert_eq!(d.ranges, Some(vec![(0, dir)]), "{tool:?}");
         }
     }
 

@@ -60,6 +60,11 @@ fn candidates(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Vec<PathBuf> 
     candidates
 }
 
+/// What MDM writes to 7-Zip (a password) and reads from it (names) is UTF-8. On Windows 7-Zip
+/// takes it for the system's OEM code page unless told: a password with other letters was wrong, a
+/// name with them garbled. Every 7-Zip that knows `-bso0` (15.05) knows this one (9.04).
+pub(crate) const UTF8: &str = "-sccUTF-8";
+
 /// 7-Zip extracts `archive` into the writer's staging folder, watched while it runs
 /// ([`supervise::run`]): a cancel stops it (or keeps it from starting), and so does more in the
 /// staging folder than the writer's limits allow, bytes or entries. Then what it wrote is checked
@@ -75,7 +80,7 @@ pub fn extract(
     let full = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_owned());
     let (root, archive) = (full(w.root()), full(archive));
     let mut cmd = Command::new(tool);
-    cmd.arg("x").arg("-y").arg("-bso0").arg("-bsp0");
+    cmd.arg("x").arg("-y").arg("-bso0").arg("-bsp0").arg(UTF8);
     // A password goes in on 7-Zip's standard input, where it asks for one when the archive is
     // encrypted, never on its command line, which other programs can read. Without one, an
     // empty `-p`: 7-Zip then fails at once on an encrypted archive instead of waiting for an

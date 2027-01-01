@@ -475,6 +475,36 @@ fn sevenz_plain_encrypted_and_split_through_7zip() {
     no_staging(&dest);
 }
 
+/// A password with letters beyond English opens a 7z, its names encrypted or not; a wrong one is
+/// still wrong. No old code page of Windows has the letters of both. Windows only: elsewhere 7-Zip
+/// reads its input as UTF-8 by itself.
+#[cfg(windows)]
+#[test]
+fn sevenz_passwords_beyond_english_fit() {
+    let Some(tool) = find_7zip() else {
+        eprintln!("7-Zip not found: skipped");
+        return;
+    };
+    let t = tempfile::tempdir().unwrap();
+    let src = t.path().join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("a.txt"), b"alpha").unwrap();
+    for (n, pw) in ["Straße", "пароль密码"].into_iter().enumerate() {
+        for hidden in ["-mhe=off", "-mhe=on"] {
+            let a = t.path().join(format!("{n}{hidden}.7z"));
+            seven_of(&tool, &src, &a, &[&format!("-p{pw}"), hidden]);
+            let dest = t.path().join("out");
+            let r = run(&a, &dest, Some("пароль密"), Subfolder::Smart).0;
+            assert!(
+                matches!(r, Err(Error::WrongPassword)),
+                "{pw} {hidden}: {r:?}"
+            );
+            let r = run(&a, &dest, Some(pw), Subfolder::Smart).0;
+            assert!(r.is_ok(), "{pw} {hidden}: {r:?}");
+        }
+    }
+}
+
 /// #3448: an archive another program holds open for writing isn't called damaged: the system's
 /// reason is given. Windows only: elsewhere an open file can be read by anyone.
 #[cfg(windows)]

@@ -7,6 +7,7 @@
 //! fails (or starts over), as it would for a download stopped halfway.
 
 use std::io;
+use std::path::Path;
 use std::time::SystemTime;
 
 use crate::naming;
@@ -157,12 +158,29 @@ pub fn segments_repaired(
 /// downloaded any more (another size, or modified since `modified`), or a part file or state is
 /// at its place already.
 ///
-/// The state is written before the file is renamed: stopped in between (a crash, a power cut),
-/// the file is still in place, whole, and a resume finds it so and completes.
+/// Stopped at any point (a crash, a power cut), a resume completes with the file as it was: the
+/// state says every byte is in until the file is a part file again. Only then does it say what is
+/// missing (one that says so beside the finished file is refused as unfinished, #4100).
 pub fn reopen(
     state: &ResumeState,
     bad: &[(u64, u64)],
     modified: Option<SystemTime>,
+) -> io::Result<u64> {
+    reopen_with(state, bad, modified, |from, to| {
+        // Antivirus scanners and indexers briefly lock files on Windows: retried, as the final
+        // rename is.
+        craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
+            std::fs::rename(from, to)
+        })
+    })
+}
+
+/// [`reopen`] with its rename given (a test looks at the disk as it runs).
+fn reopen_with(
+    state: &ResumeState,
+    bad: &[(u64, u64)],
+    modified: Option<SystemTime>,
+    rename: impl Fn(&Path, &Path) -> io::Result<()>,
 ) -> io::Result<u64> {
     let dest = &state.dest;
     let meta = std::fs::metadata(dest)?;
@@ -187,14 +205,16 @@ pub fn reopen(
     let mut reopened = state.clone();
     reopened.segments = segments;
     let missing = reopened.size - reopened.downloaded();
-    reopened.write(&saved)?;
-    // Antivirus scanners and indexers briefly lock files on Windows: retried, as the final
-    // rename is.
-    let renamed = craft_atomic::retry_rename(craft_atomic::RenameRetry::platform(), || {
-        std::fs::rename(dest, &part)
-    });
-    if let Err(e) = renamed {
+    state.write(&saved)?;
+    if let Err(e) = rename(dest, &part) {
         let _ = std::fs::remove_file(&saved);
+        return Err(e);
+    }
+    if let Err(e) = reopened.write(&saved) {
+        // The finished file back at its place; where that fails, the state stays with its part.
+        if !dest.exists() && rename(&part, dest).is_ok() {
+            let _ = std::fs::remove_file(&saved);
+        }
         return Err(e);
     }
     Ok(missing)
@@ -205,7 +225,6 @@ mod tests {
     use super::*;
     use crate::planner::Planner;
     use crate::state::Validators;
-    use std::path::Path;
 
     fn seg(start: u64, cursor: u64, end: u64) -> SavedSegment {
         SavedSegment { start, cursor, end }
@@ -305,6 +324,25 @@ mod tests {
             io::ErrorKind::AlreadyExists
         );
         assert!(dest.exists() && part.exists());
+    }
+
+    /// A crash as the finished file becomes a part file again: until it is one, the state beside
+    /// it says it is whole, so a resume completes it (`Download::resume`) instead of refusing it.
+    #[test]
+    fn a_file_being_reopened_still_counts_as_finished() {
+        let t = tempfile::tempdir().unwrap();
+        let dest = t.path().join("a.zip");
+        std::fs::write(&dest, vec![7u8; 1000]).unwrap();
+        let state = state_of(&dest, 1000);
+        let missing = reopen_with(&state, &[(400, 500)], None, |from, to| {
+            let now = ResumeState::load(&state_path(&dest)).unwrap();
+            let p = Planner::resume(now.size, 1, &now.segments).unwrap();
+            assert!(p.is_complete(), "{:?}", now.segments);
+            std::fs::rename(from, to)
+        });
+        assert_eq!(missing.unwrap(), 100);
+        let now = ResumeState::load(&state_path(&dest)).unwrap();
+        assert_eq!(now.downloaded(), 900);
     }
 
     #[test]

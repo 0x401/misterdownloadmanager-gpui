@@ -5027,14 +5027,28 @@ async fn run_resume_inner(
     let _reservation =
         naming::reserve(&saved.dest).ok_or_else(|| Error::InUse(saved.dest.clone()))?;
     let part = naming::part_path(&saved.dest);
-    // A crash between the final rename and removing the state file: the download is complete.
-    if !crate::docs::exists(&part) && crate::docs::len(&saved.dest).is_ok_and(|n| n == saved.size) {
+    let mut planner = Planner::resume(saved.size, opts.min_split, &saved.segments)
+        .map_err(|_| bad("segments do not cover the file"))?;
+    let checksum = opts.checksum.clone().or_else(|| saved.checksum.clone());
+    // A crash between the final rename and removing the state leaves every segment committed.
+    // Size alone also fits an old file or a preallocated part renamed before it was finished.
+    if planner.is_complete()
+        && !crate::docs::exists(&part)
+        && crate::docs::len(&saved.dest).is_ok_and(|n| n == saved.size)
+    {
+        {
+            // How far the check is, is shown of the size (`Shared::snapshot`).
+            let mut v = shared.view.lock().unwrap();
+            v.file = Some(saved.dest.clone());
+            v.size = Some(saved.size);
+        }
+        check_file(&shared, saved.dest.clone(), checksum.as_ref()).await?;
         let _ = std::fs::remove_file(&state_file);
         shared.set_state(State::Completing);
         return Ok(Outcome {
-            path: saved.dest.clone(),
+            path: saved.dest,
             size: saved.size,
-            checksum_warning: None,
+            checksum_warning: shared.view.lock().unwrap().checksum_warning,
             size_unchecked: false,
         });
     }
@@ -5151,8 +5165,6 @@ async fn run_resume_inner(
         disk::human(saved.size),
         url.host_str().unwrap_or("?"),
     ));
-    let mut planner = Planner::resume(saved.size, opts.min_split, &saved.segments)
-        .map_err(|_| bad("segments do not cover the file"))?;
     // Until the first answer says how long the server takes (`Ctx::answered_in`).
     planner.set_preempt_after(PREEMPT_MIN);
     planner.set_sequential(shared.sequential.load(Ordering::Relaxed));
@@ -5166,7 +5178,6 @@ async fn run_resume_inner(
     }
     let file = Arc::new(file);
     let (dest, size) = (saved.dest.clone(), saved.size);
-    let checksum = opts.checksum.clone().or_else(|| saved.checksum.clone());
     // Given again by whoever resumes, as the headers are: not in the resume state.
     let replace = opts.replace_existing;
     let web_page_ok = expects_web_page(&dest, saved.content_type.as_deref());
@@ -5302,7 +5313,7 @@ pub enum RepairMode {
 const REPAIR_NEEDS_CHECKSUM: &str = "a repair that doesn't compare every byte needs the file's checksum, to prove the finished file is whole; give one, or repair it by downloading every byte again (safe)";
 
 /// Whether `hash` can prove a repaired file: one the user gave or the site published, which a
-/// file must match to complete. The server's own only warns (`check_part`).
+/// file must match to complete. The server's own only warns (`check_file`).
 fn proves(hash: Option<&crate::verify::Hash>) -> bool {
     hash.is_some_and(crate::verify::Hash::binding)
 }
@@ -5478,7 +5489,7 @@ async fn refresh_final_url(
     Some((url, headers))
 }
 
-/// Check the finished part file against `hash`, as [`check_part`] does. A file sent compressed
+/// Check the finished part file against `hash`, as [`check_file`] does. A file sent compressed
 /// (#2643) is checked now against the server's own hash only, which is of the bytes as sent; the
 /// user's or a published one is of the file itself, checked once it is uncompressed
 /// ([`decode_part`]).
@@ -5494,16 +5505,16 @@ async fn verify_part(
         shared.every_byte_in();
         return Ok(());
     }
-    check_part(shared, dest, hash).await
+    check_file(shared, naming::part_path(dest), hash).await
 }
 
-/// Check the finished part file against `hash` (at most two files at once: it reads them
+/// Check the finished file against `hash` (at most two files at once: it reads them
 /// whole). No hash, nothing to do. A file that doesn't match a hash the user gave or the site
 /// published fails ([`Error::ChecksumMismatch`]); one that doesn't match the server's own
 /// announcement goes on to complete, with a warning (#2064, [`Snapshot::checksum_warning`]).
-async fn check_part(
+async fn check_file(
     shared: &Shared,
-    dest: &Path,
+    path: PathBuf,
     hash: Option<&crate::verify::Hash>,
 ) -> Result<(), Error> {
     static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
@@ -5519,13 +5530,12 @@ async fn check_part(
     }
     shared.set_state(State::Verifying);
     let _slot = SLOTS.acquire().await.map_err(|_| Error::Cancelled)?;
-    let part = naming::part_path(dest);
     let (algo, binding) = (hash.algo, hash.binding());
     // Counted as it reads (#736): the progress window and the list show how far it is.
     let checked = shared.checked.clone();
     checked.store(0, Ordering::Relaxed);
     let ok =
-        tokio::task::spawn_blocking(move || crate::verify::matches_counted(&part, &hash, &checked))
+        tokio::task::spawn_blocking(move || crate::verify::matches_counted(&path, &hash, &checked))
             .await
             .expect("verifier panicked")?;
     if ok {
@@ -5700,7 +5710,7 @@ async fn decode_part(
         v.segments.clear();
     }
     if let Some(hash) = hash.filter(|h| h.binding()) {
-        check_part(shared, dest, Some(hash)).await?;
+        check_file(shared, part, Some(hash)).await?;
     }
     Ok((Arc::new(file), decoded.size))
 }

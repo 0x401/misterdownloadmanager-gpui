@@ -3401,13 +3401,33 @@ async fn a_download_completing_during_a_progress_save_finishes() {
     );
 }
 
+// The state just before the rename, with all the bytes committed. Putting it back beside
+// the finished file simulates a crash before the state was removed.
+async fn renamed_file(dir: &std::path::Path) -> mdm_engine::state::ResumeState {
+    let s = server("").await;
+    let mut dl = Download::start(
+        Request {
+            url: s.url("/gen/2M/f.bin?seed=13").parse().unwrap(),
+            headers: Default::default(),
+            dest: Destination::Dir(dir.to_owned()),
+        },
+        Options {
+            keep_state: true,
+            ..fast_opts()
+        },
+    );
+    dl.wait_mut().await.unwrap();
+    let saved = dl.snapshot().kept.unwrap();
+    assert_eq!(saved.downloaded(), saved.size);
+    (*saved).clone()
+}
+
 #[tokio::test]
 async fn crash_after_the_final_rename_completes_on_resume() {
-    let s = server("rate=1M").await;
-    let (_dir, state) = paused(&s, "/gen/8M/f.bin?seed=13").await;
-    // Simulate a crash right after the part file was renamed, before the state was removed.
-    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
-    std::fs::rename(mdm_engine::naming::part_path(&saved.dest), &saved.dest).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let saved = renamed_file(dir.path()).await;
+    let state = mdm_engine::state::state_path(&saved.dest);
+    saved.write(&state).unwrap();
     let out = Download::resume(state.clone(), Default::default(), fast_opts())
         .unwrap()
         .wait()
@@ -3415,6 +3435,56 @@ async fn crash_after_the_final_rename_completes_on_resume() {
         .expect("recognised as complete");
     assert_eq!(out.path, saved.dest);
     assert!(!state.exists(), "state removed");
+}
+
+#[tokio::test]
+async fn a_same_size_file_does_not_prove_the_final_rename_happened() {
+    let s = server("rate=1M").await;
+    let (_dir, state) = paused(&s, "/gen/8M/f.bin?seed=13").await;
+    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    assert!(saved.downloaded() < saved.size);
+    // A part is allocated at its final size from the start. Giving it the final name
+    // outside MDM doesn't make the missing bytes appear.
+    std::fs::rename(mdm_engine::naming::part_path(&saved.dest), &saved.dest).unwrap();
+    let before = std::fs::read(&saved.dest).unwrap();
+    assert_eq!(before.len() as u64, saved.size);
+    let err = Download::resume(state.clone(), Default::default(), fast_opts())
+        .unwrap()
+        .wait()
+        .await
+        .unwrap_err();
+    assert!(matches!(err, mdm_engine::Error::BadState(_)), "{err}");
+    assert!(state.exists());
+    assert!(std::fs::read(&saved.dest).unwrap() == before);
+}
+
+#[tokio::test]
+async fn resume_after_the_final_rename_checks_the_checksum_before_removing_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut saved = renamed_file(dir.path()).await;
+    let state = mdm_engine::state::state_path(&saved.dest);
+    saved.checksum = Some(sha256_of(13, 2 << 20));
+    saved.write(&state).unwrap();
+    std::fs::write(&saved.dest, generated(14, 2 << 20)).unwrap();
+    let mut dl = Download::resume(state.clone(), Default::default(), fast_opts()).unwrap();
+    let err = dl.wait_mut().await.unwrap_err();
+    assert!(
+        matches!(err, mdm_engine::Error::ChecksumMismatch(_)),
+        "{err}"
+    );
+    // The check's progress is shown of this size.
+    assert_eq!(dl.snapshot().size, Some(saved.size));
+    assert!(state.exists());
+    assert_eq!(content_len(&saved.dest, 14), Some(saved.size));
+
+    std::fs::write(&saved.dest, generated(13, 2 << 20)).unwrap();
+    let out = Download::resume(state.clone(), Default::default(), fast_opts())
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
+    assert_eq!(out.path, saved.dest);
+    assert!(!state.exists());
 }
 
 #[tokio::test]

@@ -17,6 +17,8 @@ If it gives up and shows **Error**:
 
 MDM saves each download's progress as it goes, so a Windows crash, a power cut or closing MDM loses at most the last moments.
 
+If MDM already gave the file its final name before the crash, **Resume** checks that every part was saved and the size is right. It also checks any saved checksum. Giving an unfinished file its final name by hand won't complete the download.
+
 1. Start MDM. The download is in the list under **Unfinished**.
 2. Select it and click **Resume**.
 

@@ -440,9 +440,9 @@ right-to-left window.
   a long list of 10,000 downloads still scrolls smoothly; and it runs **without its tray icon** if
   you'd rather ([how](docs/options-general.md#tray-icon)).
 - **Day and dark mode, and themes**: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna,
-  Aero, Aqua and Emerald, or your own in a text file ([how](docs/themes.md)). 87 languages, laid out
-  right to left or left to right [as you choose](docs/languages.md#right-to-left-languages), and a
-  portable version for USB sticks.
+  Aero, Aqua, Emerald and Glass, or your own in a text file ([how](docs/themes.md)). 87 languages,
+  laid out right to left or left to right
+  [as you choose](docs/languages.md#right-to-left-languages), and a portable version for USB sticks.
 - **A graphics driver that draws MDM wrongly, or no graphics card**: **View → Draw with →
   Software** ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
 - **Works from the keyboard and with screen readers** (Narrator, NVDA)

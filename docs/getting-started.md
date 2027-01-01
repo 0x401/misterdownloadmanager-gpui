@@ -295,8 +295,11 @@ MDM follows your system: when Windows (or your desktop's light/dark preference o
 - **Emerald**: a white canvas with one near-black ink and a ladder of
   neutral greys for structure, emerald fills that always carry near-black text rather than white,
   6-point corners on every control, and Metro's one-colour icons.
+- **Glass**: frosted panes over a deep, cool canvas (a pale one in light mode), hairline borders
+  and hover shades in translucent tints, one soft periwinkle accent, 8-point corners, and Metro's
+  one-colour icons. The main text keeps 4.5:1 or more on every pane.
 
-![View → Theme open: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua and Emerald, and Open themes folder](images/help/view-theme.webp)
+![View → Theme open: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua, Emerald and Glass, and Open themes folder](images/help/view-theme.webp)
 *View → Theme switches at once, keeping the layout.*
 
 <!-- pictures -->

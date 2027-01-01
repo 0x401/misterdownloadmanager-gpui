@@ -55,7 +55,7 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Options: Regional](options-regional.md)** — date and time formats, speeds in Mbit/s, and a dubbed video's language.
 - **[Options: Archives](options-archives.md)** — testing and extracting archives, 7-Zip, passwords and Link grabber.
 - **[Options: Remote](options-remote.md)** — control MDM from your phone, send downloads to another MDM, aria2 RPC.
-- **[Themes](themes.md)** — the built-in looks (Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua, Emerald), and how to make your own in a text file.
+- **[Themes](themes.md)** — the built-in looks (Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua, Emerald, Glass), and how to make your own in a text file.
 - **[Languages](languages.md)** — the 87 interface languages, numbers and dates, right-to-left layouts, and how to help translate.
 - **[Portable mode](portable.md)** — run MDM from a folder or a USB stick without installing it.
 - **[Windows 7](windows-7.md)** — the build for Windows 7 SP1: its files, what it needs and what differs there.

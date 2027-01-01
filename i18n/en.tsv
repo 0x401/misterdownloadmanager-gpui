@@ -11170,6 +11170,9 @@ menu	From &IDM export file...	From &IDM export file...
 #. the trailing ... means it opens a window: keep it
 menu	From &text file...	From &text file...
 #. menu command in the main window
+#. View → Theme: a style theme's name (frosted panes, translucent hairlines, 8-point corners), a name: keep "Glass" unless your language writes it otherwise
+menu	Glass	Glass
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	H&elp contents	H&elp contents
 #. menu command in the main window

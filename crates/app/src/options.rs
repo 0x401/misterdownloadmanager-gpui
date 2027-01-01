@@ -2507,7 +2507,15 @@ impl OptionsDialog {
         let typed = self.cat_dir.trim();
         let own = (!typed.is_empty()
             && typed.trim_end_matches(['\\', '/']) != default.trim_end_matches(['\\', '/']))
-        .then(|| typed.to_owned());
+        .then(|| {
+            // Windows reads D: as the drive's current folder. Store its root, leaving the
+            // box alone while the user may still be typing a longer path.
+            if cfg!(windows) && matches!(typed.as_bytes(), [d, b':'] if d.is_ascii_alphabetic()) {
+                format!("{typed}\\")
+            } else {
+                typed.to_owned()
+            }
+        });
         self.s.set_category_dir(cat, own);
     }
 
@@ -9147,6 +9155,34 @@ mod tests {
         assert_eq!(rule_rows(&s).len(), 2);
     }
     use super::*;
+
+    #[test]
+    fn save_to_keeps_a_drive_root_without_changing_the_edit_box() {
+        let downloads = std::path::Path::new("Downloads");
+        let mut dlg = OptionsDialog::new(&Settings::default(), downloads, Vec::new());
+        for (typed, expected) in [
+            ("D:", if cfg!(windows) { r"D:\" } else { "D:" }),
+            (" d: ", if cfg!(windows) { r"d:\" } else { "d:" }),
+            (r"D:\", r"D:\"),
+            ("D:folder", "D:folder"),
+            ("1:", "1:"),
+            ("/", "/"),
+        ] {
+            dlg.cat_dir = typed.into();
+            dlg.commit_cat_dir(downloads);
+            // Check the stored spelling. Looking up the folder also resolves relative paths.
+            assert_eq!(
+                dlg.s.category_dirs,
+                [(Category::General.key().into_owned(), expected.to_owned())]
+            );
+            assert_eq!(dlg.cat_dir, typed, "the user can still be typing a path");
+        }
+        for default in ["", "Downloads/"] {
+            dlg.cat_dir = default.into();
+            dlg.commit_cat_dir(downloads);
+            assert!(dlg.s.category_dirs.is_empty());
+        }
+    }
 
     /// Sites Logins' Password column: the same mask for every saved password, nothing without
     /// one.

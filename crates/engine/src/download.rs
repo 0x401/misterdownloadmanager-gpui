@@ -7175,9 +7175,25 @@ async fn get(
                     form = Some(Bytes::from(body));
                     (pause, action)
                 }
+                PageSays::TimedForm { action, body, wait } if posts < MAX_FORM_POSTS => {
+                    if posts > 0 {
+                        hops -= 1;
+                    }
+                    let pause = form_repost_pause(posts).max(wait.min(Duration::from_secs(65)));
+                    posts += 1;
+                    form = Some(Bytes::from(body));
+                    if !pause.is_zero() {
+                        cancellable(cancel, async {
+                            tokio::time::sleep(pause).await;
+                            Ok(())
+                        })
+                        .await?;
+                    }
+                    (Duration::ZERO, action)
+                }
                 // Still the form after its last post: the site didn't take it this time, said in
                 // its name where it has one (`sites::form_refused`).
-                PageSays::Form { .. } => {
+                PageSays::Form { .. } | PageSays::TimedForm { .. } => {
                     return Err(
                         sites::form_refused(&from).map_or(Error::GotWebPage, Error::Refused)
                     );

@@ -69,7 +69,9 @@ use tokio::task::JoinHandle;
 
 use crate::content;
 use crate::faults::{CLEARANCE, Faults, challenge_page, every, has_cookie, parse_flag};
-use crate::{debrid, drive, itch, lulustream, mediafire, pages, rapidgator, streams, wetransfer};
+use crate::{
+    debrid, drive, filekeeper, itch, lulustream, mediafire, pages, rapidgator, streams, wetransfer,
+};
 
 const CHUNK: u64 = 64 * 1024;
 
@@ -839,6 +841,10 @@ async fn by_host(
     if lulustream::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
         return lulustream::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
+    }
+    if filekeeper::HOSTS.contains(&name) {
+        let (name, port) = (name.to_owned(), port.to_owned());
+        return filekeeper::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
     }
     if wetransfer::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());

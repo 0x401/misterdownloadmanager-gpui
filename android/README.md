@@ -115,7 +115,9 @@ the workspace's own already says `0.6.0-pre.1` between releases). Each edition's
 the minutes from 2026-01-01 to the commit's time ([RELEASING.md](RELEASING.md#the-version)).
 
 CI builds both editions' debug APKs and runs them in an Android 14 emulator at a Pixel 6's
-density, then in an Android 16 one (`.github/workflows/android.yml`, `tools/android/smoke.sh`):
+density, then in an Android 16 one (`.github/workflows/android.yml`, `tools/android/smoke.sh`;
+a pull request that changes only code shared with the desktop runs in the Android 16 one alone,
+and main runs everything every four hours):
 the app starts, freshly installed, on the phone's own language page (never the desktop's setup
 window), comes back when Android starts its screen again, downloads a file from the lab
 server while it is in the background and its notification moves, turns and takes a tablet's

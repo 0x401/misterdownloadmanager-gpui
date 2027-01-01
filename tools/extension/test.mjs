@@ -1518,6 +1518,15 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   assert.equal(own.nameGuessed, undefined, "a name of its own stays");
   assert.equal(own.title, undefined, "no title needed");
   assert.equal(own.filename, "Real Film (2024).mkv");
+  // A canonical UUID (8-4-4-4-12 hex digits) is a random token too (#3949).
+  const uuid = "f87443ad-d031-48e2-8944-f532e6acd05f";
+  const uuidOffered = await offered({ url: urlOf(uuid), finalUrl: urlOf(uuid), filename: `${uuid}.mkv`, mime: "video/x-matroska", tabId: 5 });
+  assert.equal(uuidOffered.nameGuessed, true, "a UUID is only the address's guess");
+  assert.equal(uuidOffered.title, "The Real Film", "the page's title goes with a UUID");
+  const nearUuid = "f87443ad-d031-48e2-8944-f532e6acd05g";
+  const nearOffered = await offered({ url: "https://cdn.test/v/get/8.mkv", finalUrl: "https://cdn.test/v/get/8.mkv", filename: `${nearUuid}.mkv`, mime: "video/x-matroska", tabId: 5 });
+  assert.equal(nearOffered.nameGuessed, undefined, "non-hex hyphenated name stays a name");
+  assert.equal(nearOffered.title, undefined, "no title for a non-UUID name");
   ok("#2715 a hash-named browser download is named by its page's title");
 }
 

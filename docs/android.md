@@ -45,7 +45,8 @@ Google Play only.
 - **Home**, the dashboard: the speed of everything running with **Pause all**, four counts that
   open the downloads they count (**Downloading**, **Unfinished**, **Finished**, **Failed**), the
   free space where downloads are saved, the connection (metered or not) and when the next
-  scheduled queue starts.
+  scheduled queue starts. If Android hides the available space on an SD card or USB drive,
+  MDM leaves it unknown and skips the space check for that folder.
 - **Downloads**: the list with each file's type, name, source, progress and its own Pause, Resume
   or folder button. **Add link** rises from the bottom with the address, **Paste**, the file name
   and where it goes. A long press picks several downloads. Deleting can be undone.

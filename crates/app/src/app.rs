@@ -13821,14 +13821,7 @@ impl App {
                 .category_dir(Category::General, &self.downloads);
             let slot = self.free_space.clone();
             self.rt.spawn_blocking(move || {
-                // The folder may not exist yet: its nearest existing parent's volume.
-                let at = dir
-                    .ancestors()
-                    .find(|d| d.is_dir())
-                    .map(std::path::Path::to_owned);
-                let free = at
-                    .and_then(|d| mdm_engine::disk::volume_of(&d))
-                    .map(|v| v.free);
+                let free = mdm_engine::disk::volume_of(&dir).map(|v| v.free);
                 slot.lock().unwrap().1 = free;
             });
         }

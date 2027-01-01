@@ -767,10 +767,7 @@ async fn file_start(
     };
     let room = tokio::task::spawn_blocking({
         let dir = dir.clone();
-        move || {
-            let at = dir.ancestors().find(|d| d.is_dir()).map(Path::to_owned)?;
-            mdm_engine::disk::volume_of(&at).map(|v| v.free)
-        }
+        move || mdm_engine::disk::volume_of(&dir).map(|v| v.free)
     })
     .await
     .ok()

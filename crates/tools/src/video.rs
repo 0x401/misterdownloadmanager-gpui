@@ -3410,7 +3410,7 @@ fn supervise(
                         ),
                     );
                     tracing::info!(
-                        "YouTube refused a video's streams with the browser's cookies ({error}); trying without them"
+                        "YouTube refused a video's streams with the browser's cookies ({error:?}); trying without them"
                     );
                 } else if servers::format_unavailable(&error) && rerouted && !looked_again {
                     looked_again = true;

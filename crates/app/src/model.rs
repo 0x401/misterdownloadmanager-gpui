@@ -2466,7 +2466,7 @@ impl Item {
                 // tokens.
                 if let Some(reason) = reason {
                     tracing::warn!(
-                        "download {} failed ({}{}): {reason}",
+                        "download {} failed ({}{}): {reason:?}",
                         self.id,
                         if self.video.is_some() {
                             "a video, "

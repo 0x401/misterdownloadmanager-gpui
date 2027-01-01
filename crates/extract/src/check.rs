@@ -134,7 +134,9 @@ pub fn test(archive: &Path, how: &Test<'_>) -> Result<Verdict, Error> {
                     // site's own ZIP writer): every file of it reads back with its own CRC, and
                     // extracts, so it is no damage (#3448).
                     Ok(found) if found.reads_whole() && !ended => {
-                        tracing::info!("archive test: every file reads back whole, though: {said}");
+                        tracing::info!(
+                            "archive test: every file reads back whole, though: {said:?}"
+                        );
                         return Ok(Verdict::Whole);
                     }
                     Ok(found) if covers(&found.bad, &entries) => found.ranges(),

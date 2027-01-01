@@ -228,13 +228,13 @@ fn what_is_left_to_the_browser_is_logged() {
     assert!(
         lines[1].contains("INFO nmhost")
             && lines[1].contains(
-                "Google Chrome keeps p.png from x.test: its type isn't in Options > File types"
+                r#"Google Chrome keeps "p.png" from "x.test": its type isn't in Options > File types"#
             ),
         "{log}"
     );
     assert!(
         lines[2].contains(
-            "kb.zip from dl.update.microsoft.com: its site, or the page it came from, is in"
+            r#""kb.zip" from "dl.update.microsoft.com": its site, or the page it came from, is in"#
         ),
         "{log}"
     );
@@ -243,8 +243,9 @@ fn what_is_left_to_the_browser_is_logged() {
         "{log}"
     );
     assert!(
-        lines[4]
-            .contains("b.zip from y.test: the browser doesn't let the extension read this site"),
+        lines[4].contains(
+            r#""b.zip" from "y.test": the browser doesn't let the extension read this site"#
+        ),
         "{log}"
     );
     let _ = std::fs::remove_dir_all(&dir);

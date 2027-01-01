@@ -654,7 +654,7 @@ pub(crate) fn reason(name: &str, e: &Error) -> String {
             &[("n", &crate::i18n::integer(u64::from(*n)))],
         ),
         Error::Damaged(why) => {
-            tracing::info!("extract: {name}: {why}");
+            tracing::info!("extract: {name:?}: {why:?}");
             // i18n: why an archive wasn't extracted (after "Couldn't extract {name}: ")
             crate::i18n::t("it is damaged, or not the archive its name says").to_owned()
         }

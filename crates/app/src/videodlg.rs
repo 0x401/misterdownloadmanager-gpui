@@ -2788,7 +2788,7 @@ impl VideoDialog {
             .cloned()
             .unwrap_or_default();
         // What yt-dlp said, as it said it: the line shown is in plain words.
-        tracing::info!("video look-up failed: {}", plain_tool_error(e));
+        tracing::info!("video look-up failed: {:?}", plain_tool_error(e));
         self.runtime_failed = mdm_tools::proc::runtime_missing_failure(e);
         self.outdated_failed = !self.runtime_failed
             && mdm_tools::autoupdate::outdated(mdm_tools::autoupdate::Tool::YtDlp, e);

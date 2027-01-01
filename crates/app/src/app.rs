@@ -12624,7 +12624,7 @@ impl App {
                             }
                         }
                         Err(e) => {
-                            tracing::warn!("rss: feed {id}: {e}");
+                            tracing::warn!("rss: feed {id}: {e:?}");
                             self.rss.failed(id, e, now);
                         }
                     }
@@ -12757,7 +12757,7 @@ impl App {
         let meta = match res {
             Ok(m) => m,
             Err(e) => {
-                tracing::warn!("rss: rule {:?}: {title}: {e}", r.name);
+                tracing::warn!("rss: rule {:?}: {title:?}: {e:?}", r.name);
                 self.rss.note(
                     now,
                     crate::i18n::fmt(
@@ -12789,7 +12789,7 @@ impl App {
         };
         if !meta.existing_in(&dir).is_empty() {
             tracing::warn!(
-                "rss: rule {:?}: {title}: its files are already in {}",
+                "rss: rule {:?}: {title:?}: its files are already in {}",
                 r.name,
                 dir.display()
             );
@@ -12813,7 +12813,7 @@ impl App {
         let Some((files, left_out)) =
             crate::excludednames::Taken::of(&self.settings.torrent_excluded, &meta.files).files()
         else {
-            tracing::info!("rss: rule {:?}: {title}: every file excluded", r.name);
+            tracing::info!("rss: rule {:?}: {title:?}: every file excluded", r.name);
             self.rss.note(
                 now,
                 crate::i18n::fmt(
@@ -14235,7 +14235,7 @@ impl App {
                 Ok(meta) => meta,
                 Err(e) => {
                     looked(self, Err(e.clone()));
-                    tracing::warn!("remote control: a torrent could not be read: {e}");
+                    tracing::warn!("remote control: a torrent could not be read: {e:?}");
                     if tell {
                         self.notice = Some((
                             crate::i18n::mark("Link grabber"),
@@ -14252,7 +14252,7 @@ impl App {
                 }
             };
             if self.torrent_hashes().contains(&meta.info_hash) {
-                tracing::info!("{}: this torrent is in the list already", meta.name);
+                tracing::info!("{:?}: this torrent is in the list already", meta.name);
                 looked(self, Err("this torrent is in MDM's list already".into()));
                 continue;
             }
@@ -14260,7 +14260,7 @@ impl App {
             let dir = dir.unwrap_or_else(|| self.settings.save_dir(category, &self.downloads));
             if !meta.existing_in(&dir).is_empty() {
                 tracing::warn!(
-                    "remote control: {}: its files are already in {}",
+                    "remote control: {:?}: its files are already in {}",
                     meta.name,
                     dir.display()
                 );
@@ -14287,7 +14287,7 @@ impl App {
                     match taken.files() {
                         Some(t) => t,
                         None => {
-                            tracing::warn!("{}: not added: every file excluded", meta.name);
+                            tracing::warn!("{:?}: not added: every file excluded", meta.name);
                             looked(self, Err("every file of it is an excluded name".into()));
                             if tell {
                                 self.notice = Some((
@@ -20908,7 +20908,7 @@ impl App {
 
     /// The watched folder's `name` wasn't added: said with the others of its kind.
     fn watch_problem(&mut self, name: &str, why: &str) {
-        tracing::warn!("watched folder: a .torrent was not added: {why}");
+        tracing::warn!("watched folder: a .torrent was not added: {why:?}");
         self.watch_problems.push(crate::i18n::fmt(
             // i18n: a .torrent from the watched folder wasn't added; {file} its name, {error} why
             crate::i18n::t("{file} was not added: {error}"),
@@ -21621,7 +21621,7 @@ impl App {
                         }
                     }
                     Err(e) => {
-                        tracing::info!("link grabber: a page couldn't be read: {e}");
+                        tracing::info!("link grabber: a page couldn't be read: {e:?}");
                         Default::default()
                     }
                 };

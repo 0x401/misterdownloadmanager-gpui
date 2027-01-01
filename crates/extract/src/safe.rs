@@ -179,7 +179,7 @@ impl<'a> Writer<'a> {
 
     /// Left out, with why (kept for the download's log).
     pub fn skip(&mut self, name: &str, why: &'static str) {
-        tracing::info!("extract: skipped {name}: {why}");
+        tracing::info!("extract: skipped {name:?}: {why}");
         self.skipped.push((name.to_owned(), why));
     }
 

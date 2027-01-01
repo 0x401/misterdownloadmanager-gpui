@@ -665,7 +665,8 @@ fn clean(s: &str, max: usize) -> String {
 }
 
 /// The log line for a download left to the browser. A private window's site and file name are
-/// left out: the log outlives the window.
+/// left out: the log outlives the window. The others are in quotes: a crash report leaves out
+/// what is (crates/crash/src/report.rs).
 fn left_line(browser: &str, site: &str, name: &str, reason: &str, private: bool) -> String {
     let browser = if browser.is_empty() {
         "a browser"
@@ -677,9 +678,9 @@ fn left_line(browser: &str, site: &str, name: &str, reason: &str, private: bool)
     } else {
         match (clean(name, 200), clean(site, 200)) {
             (n, s) if n.trim().is_empty() && s.trim().is_empty() => "a download".to_owned(),
-            (n, s) if s.trim().is_empty() => n,
-            (n, s) if n.trim().is_empty() => format!("a download from {s}"),
-            (n, s) => format!("{n} from {s}"),
+            (n, s) if s.trim().is_empty() => format!("{n:?}"),
+            (n, s) if n.trim().is_empty() => format!("a download from {s:?}"),
+            (n, s) => format!("{n:?} from {s:?}"),
         }
     };
     format!("browser integration: {browser} keeps {what}: {reason}")
@@ -3332,7 +3333,7 @@ mod tests {
         let reason = mdm_ipc::capture::Declined::FileType.reason();
         assert_eq!(
             left_line("Waterfox", "x.test", "p.png", reason, false),
-            "browser integration: Waterfox keeps p.png from x.test: its type isn't in Options > File types"
+            r#"browser integration: Waterfox keeps "p.png" from "x.test": its type isn't in Options > File types"#
         );
         // A private window's download is never named; nor can a name break the line.
         let private = left_line("Google Chrome", "secret.test", "s.zip", reason, true);

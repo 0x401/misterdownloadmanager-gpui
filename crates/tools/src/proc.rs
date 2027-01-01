@@ -247,7 +247,7 @@ pub fn look_up(
     // A page cut short on its way (Instagram's `IncompleteRead`, #2205) is read once more.
     let run = |args: &[String]| match once(args) {
         Err(e) if cut_short(&e.to_string()) => {
-            tracing::info!("yt-dlp's look-up was cut short ({e}): once more");
+            tracing::info!("yt-dlp's look-up was cut short ({e:?}): once more");
             once(args)
         }
         done => done,
@@ -271,7 +271,7 @@ pub fn look_up(
             match run(&impersonating(ours)) {
                 Ok((json, warnings)) => {
                     tracing::info!(
-                        "yt-dlp's look-up met Cloudflare's bot check ({first}); impersonating a browser, it worked"
+                        "yt-dlp's look-up met Cloudflare's bot check ({first:?}); impersonating a browser, it worked"
                     );
                     Ok(LookedUp {
                         json,
@@ -282,7 +282,7 @@ pub fn look_up(
                 }
                 Err(e) => {
                     tracing::info!(
-                        "yt-dlp's look-up met Cloudflare's bot check ({first}), and impersonating a browser too ({e})"
+                        "yt-dlp's look-up met Cloudflare's bot check ({first:?}), and impersonating a browser too ({e:?})"
                     );
                     Err(first)
                 }
@@ -291,7 +291,7 @@ pub fn look_up(
         Err(first) if retry_without_cookies(&first) => match run(&without_cookies(ours)) {
             Ok((json, warnings)) => {
                 tracing::info!(
-                    "yt-dlp's look-up failed with the browser's cookies ({first}); without them, it worked"
+                    "yt-dlp's look-up failed with the browser's cookies ({first:?}); without them, it worked"
                 );
                 Ok(LookedUp {
                     json,
@@ -302,7 +302,7 @@ pub fn look_up(
             }
             Err(e) => {
                 tracing::info!(
-                    "yt-dlp's look-up failed with the browser's cookies ({first}), and without them ({e})"
+                    "yt-dlp's look-up failed with the browser's cookies ({first:?}), and without them ({e:?})"
                 );
                 Err(first)
             }
@@ -397,7 +397,7 @@ fn with_system_certs<T>(
         done => return done,
     };
     tracing::info!(
-        "yt-dlp didn't trust the site's certificate: asking with the system's ({first})"
+        "yt-dlp didn't trust the site's certificate: asking with the system's ({first:?})"
     );
     system.store(true, Ordering::Relaxed);
     match run() {

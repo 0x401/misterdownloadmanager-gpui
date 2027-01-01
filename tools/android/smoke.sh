@@ -170,6 +170,14 @@ in_downloads() {
   grep -q "/$name\$" <<< "$files"
 }
 
+# Whether Android's media library has a file named `$1` in `$2` (`file`: any; `video/media`: the
+# gallery's videos): what the gallery and the photo picker show (#2736).
+in_library() {
+  local rows
+  rows=$(adb shell content query --uri "content://media/external/$2" --projection _display_name 2>/dev/null | tr -d '\r')
+  grep -qF "_display_name=$1" <<< "$rows"
+}
+
 # The resume states the app keeps in its own storage (files/mdm/states), one per line: none is
 # left once its download is done.
 states() { as_app ls "$APPDATA/states" 2>/dev/null | tr -d '\r' || true; }
@@ -562,6 +570,7 @@ dl_files > "$OUT/full-download-folder.txt"
 cat "$OUT/full-download-folder.txt"
 for n in $(seq "$QUEUE_FILES"); do
   in_downloads "queue$n.bin" || fail "queue$n.bin isn't in the Download folder under its name"
+  wait_for 10 in_library "queue$n.bin" file || fail "Android's media library doesn't know queue$n.bin, finished in the background"
 done
 left=$(leftovers)
 [ -z "$left" ] || fail "a finished download left its files in the Download folder: $left"
@@ -1080,6 +1089,7 @@ video_pick merge audio:false
 wait_for 180 merged_there \
   || { dl_files > "$OUT/video-download-folder.txt"; fail "the merged video wasn't in the Download folder alone, its parts gone, in 180 s (video-download-folder.txt)"; }
 merged=$(video_file "smoke video merge" mp4)
+wait_for 10 in_library "$(basename "$merged")" video/media || fail "the merged video isn't in the gallery's videos 10 s after it was done"
 dl_files > "$OUT/video-download-folder.txt"
 adb pull "$merged" "$OUT/video-merged.mp4" > /dev/null
 got=$(codecs_of "$OUT/video-merged.mp4")

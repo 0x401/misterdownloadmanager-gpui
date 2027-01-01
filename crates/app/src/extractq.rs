@@ -387,6 +387,8 @@ impl Extracts {
         {
             self.to_vault.push(pw.clone());
         }
+        #[cfg(target_os = "android")]
+        crate::android::media::changed(std::slice::from_ref(&report.folder));
         let folder = crate::i18n::ltr(&report.folder.display().to_string());
         note(
             items,

@@ -4063,6 +4063,15 @@ impl App {
             .collect()
     }
 
+    /// The finished downloads' files, for Android's media library (android.rs `media`).
+    #[cfg(target_os = "android")]
+    pub(crate) fn finished_files(&self) -> impl Iterator<Item = (u64, &std::path::Path)> {
+        self.items
+            .iter()
+            .filter(|i| i.status == model::Status::Complete && i.live.is_none())
+            .map(|i| (i.id, i.dest.as_path()))
+    }
+
     /// The downloads running now, for the notifications' thread (android.rs `notices`), which
     /// reads their jobs while the window draws nothing.
     #[cfg(any(target_os = "android", feature = "android-core"))]

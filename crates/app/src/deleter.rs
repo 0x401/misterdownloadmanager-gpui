@@ -723,6 +723,15 @@ pub struct Deleter {
     batches: std::cell::Cell<u64>,
 }
 
+/// `file` gone by `remove`; on Android the media library is told, so the gallery doesn't keep a
+/// picture of it (#2736).
+fn told(file: &Path, remove: fn(&Path) -> io::Result<()>) -> io::Result<()> {
+    remove(file)?;
+    #[cfg(target_os = "android")]
+    crate::android::media::changed(&[file.to_owned()]);
+    Ok(())
+}
+
 impl Deleter {
     /// Deleting from the disk; a batch's failures told in the main window's notice
     /// (`dialogs::tell`), which `wake` has drawn.
@@ -730,8 +739,8 @@ impl Deleter {
         Deleter::recording_in(
             undeleted::folder(),
             // Through a folder's grant on a removable drive (#3243), else by path.
-            mdm_engine::docs::remove_file,
-            crate::trash::to_bin,
+            |p| told(p, mdm_engine::docs::remove_file),
+            |p| told(p, crate::trash::to_bin),
             move |failures| {
                 if let Some(text) = failures_text(&failures) {
                     crate::dialogs::tell(crate::i18n::mark("Delete"), text);

@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -127,6 +128,12 @@ object Platform {
                 it.askNotifications()
                 "ok:"
             } ?: "err:no activity"
+            // Files or folders (`a`, one a line) that came, changed or went: the gallery and the
+            // photo picker know at once, not at Android's next scan (#2736).
+            "mediaChanged" -> {
+                MediaLibrary.look(app, a.orEmpty().lines().filter { it.isNotEmpty() })
+                "ok:"
+            }
             // A network that reaches the internet: 1, else 0.
             "online" -> "ok:" + if (Notify.online(app)) "1" else "0"
             // The active network: metered (1) or not (0), and its kind, "1,mobile" / "0,wifi"
@@ -222,6 +229,27 @@ object Platform {
             "list" -> "ok:" + secrets.list(service).joinToString("\n")
             else -> "err:unknown keychain op $op"
         }
+    }
+}
+
+/** Android's media library, asked to look at files now. */
+object MediaLibrary {
+    /** As many of a folder's files as are named one by one before Android 10. */
+    private const val MOST = 2000
+
+    /** [paths]: files, gone ones too, or folders with all they hold. */
+    fun look(context: Context, paths: List<String>) {
+        if (paths.isEmpty()) return
+        // Android 10 and later go through a folder themselves.
+        val files = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) paths else paths.flatMap(::filesOf)
+        if (files.isNotEmpty()) MediaScannerConnection.scanFile(context, files.toTypedArray(), null, null)
+    }
+
+    /** The files in the folder [path], or [path] itself when it is none. */
+    internal fun filesOf(path: String): List<String> {
+        val at = File(path)
+        if (!at.isDirectory) return listOf(path)
+        return at.walkTopDown().filter { it.isFile }.take(MOST).map { it.path }.toList()
     }
 }
 

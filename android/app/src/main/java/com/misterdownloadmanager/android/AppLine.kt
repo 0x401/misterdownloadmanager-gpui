@@ -30,6 +30,7 @@ class AppLine : LineProvider() {
         return when (op) {
             "hello" -> if (BrowserLink.staysClosed) AppLink.CLOSED else ""
             "texts" -> BrowserNative.nativeTexts()
+            "times" -> BrowserNative.nativeWhen(first)
             "openedAgain" -> BrowserLink.takeNotice()
             "notice" -> BrowserNative.nativeNotice()
             "refused" -> BrowserNative.nativeRefused(first)

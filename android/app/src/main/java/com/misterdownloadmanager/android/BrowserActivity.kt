@@ -17,7 +17,6 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
-import android.text.format.DateUtils
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -1312,8 +1311,9 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         if (list.isEmpty()) {
             body.addView(k.label(tr("No pages yet"), 16f, k.muted).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(64), 0, 0) }, k.matchWrap())
         }
-        for (e in list.take(300)) {
-            body.addView(k.row(Glyph.Kind.HISTORY, e.title.ifBlank { e.url }, DateUtils.getRelativeTimeSpanString(e.at).toString() + "  " + (Browser.host(e.url) ?: "")) {
+        val shown = list.take(300)
+        for ((e, at) in shown.zip(Browser.times(shown.map { it.at }))) {
+            body.addView(k.row(Glyph.Kind.HISTORY, e.title.ifBlank { e.url }, at + "  " + (Browser.host(e.url) ?: "")) {
                 closeOverlay(back = true)
                 val t = BrowserTabs.current
                 if (t == null || t.private) show(openTab(e.url, false, null)) else load(t, e.url)
@@ -1343,7 +1343,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             Browser.Lists.updating -> tr("Updating…")
             // Blocking is off (above): nothing tries again until it is on, or Update now.
             Browser.Lists.status == "failed" -> tr("The block lists couldn't be downloaded.")
-            updated != null -> tr("Updated {when}, {n} rules", "when" to DateUtils.getRelativeTimeSpanString(updated * 1000), "n" to (rules ?: "0"))
+            updated != null -> tr("Updated {when}, {n} rules", "when" to Browser.times(listOf(updated * 1000)).first(), "n" to (rules ?: "0"))
             else -> tr("Not downloaded yet")
         }
         val now = if (Browser.Lists.updating) null else pillButton(tr("Update now"), k.grid, k.text) { Browser.Lists.update(force = true) }

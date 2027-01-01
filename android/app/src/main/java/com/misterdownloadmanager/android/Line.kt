@@ -11,6 +11,8 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 
 /** What one of MDM's processes got when it asked the other ([Line]). */
 sealed interface Answer {
@@ -110,5 +112,17 @@ class Line(private val name: String, private val process: String) {
         } else {
             client.close()
         }
+    }
+}
+
+/** What `ask` gives on `thread`, or null when that takes longer than `ms` or fails. */
+internal fun <T> answerWithin(ms: Long, thread: ExecutorService, ask: () -> T?): T? {
+    val asked = thread.submit<T?> { ask() }
+    return try {
+        asked.get(ms, TimeUnit.MILLISECONDS)
+    } catch (e: Exception) {
+        // Not asked at all any more, if it still waits for its turn.
+        asked.cancel(false)
+        null
     }
 }

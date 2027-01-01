@@ -10,6 +10,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -55,15 +56,13 @@ object Picker {
     /**
      * A folder picked on a removable drive: its grant kept across restarts, as MDM writes there
      * through it (Android refuses writing there by path, [Docs]). The phone's own storage is
-     * written by path and needs none.
+     * written by path and needs none. Given back at a later start of MDM once nothing uses it
+     * (`release` in [Docs.call]).
      */
     private fun keep(activity: Activity, tree: Uri) {
         if (!Docs.removable(tree)) return
         try {
-            activity.contentResolver.takePersistableUriPermission(
-                tree,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            Docs.keep(activity, tree)
         } catch (e: SecurityException) {
             Log.w("mdm", "folder grant not kept", e)
         }
@@ -82,7 +81,7 @@ object Picker {
             val d = android.app.TimePickerDialog(
                 activity,
                 R.style.Theme_Mdm_TimePicker,
-                { _, hour, minute -> queue.offer("%02d:%02d".format(hour, minute)) },
+                { _, hour, minute -> queue.offer(clock(hour, minute)) },
                 h, m, true,
             )
             d.setOnDismissListener { queue.offer("") }
@@ -91,6 +90,12 @@ object Picker {
         val picked = queue.poll(30, TimeUnit.MINUTES).orEmpty()
         return picked.ifEmpty { null }
     }
+
+    /**
+     * "HH:MM" as the app reads it back: Latin digits whatever the phone's language, whose own
+     * (Arabic, Persian, Bengali, ...) the app can't read.
+     */
+    internal fun clock(hour: Int, minute: Int): String = "%02d:%02d".format(Locale.ROOT, hour, minute)
 
     /** The activity's result: true when it was the picker's. */
     fun result(requestCode: Int, resultCode: Int, data: Intent?): Boolean {

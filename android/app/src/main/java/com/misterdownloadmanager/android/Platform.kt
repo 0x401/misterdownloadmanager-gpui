@@ -22,6 +22,7 @@ import android.util.Base64
 import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import org.json.JSONArray
 import java.io.File
 import java.lang.ref.WeakReference
 import java.security.KeyStore
@@ -350,7 +351,8 @@ object Locks {
 /**
  * A page, a file or a folder handed to the app Android picks for it (`Platform.call("open")`):
  * `url` a web page, `view` a file by the app set for its type, `chooser` a file with the
- * system's choice of apps (Open with), `folder` the system's Downloads (Android has no folder
+ * system's choice of apps (Open with), `share` a file and `share-many` several (a JSON list of
+ * paths) to the share sheet, `folder` the system's Downloads (Android has no folder
  * view to give a file to). Files go as content: addresses (the manifest's FileProvider).
  */
 object Opener {
@@ -371,6 +373,16 @@ object Opener {
     } catch (e: IllegalArgumentException) {
         // Outside the folders the FileProvider serves.
         null
+    }
+
+    /**
+     * The one type that covers `types`, for sharing files together: theirs when they are the
+     * same, `image/&#42;` for pictures of several kinds, else any.
+     */
+    fun commonType(types: List<String>): String {
+        types.distinct().singleOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val kind = types.map { it.substringBefore('/') }.distinct().singleOrNull()
+        return if (kind.isNullOrEmpty()) "*/*" else "$kind/*"
     }
 
     fun open(context: Context, asked: String, path: String) {
@@ -410,6 +422,17 @@ object Opener {
                 val send = Intent(Intent.ACTION_SEND)
                     .setType(view.type)
                     .putExtra(Intent.EXTRA_STREAM, view.data)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                Intent.createChooser(send, null)
+            }
+            // Several finished downloads' files at once (`target`: a JSON list of their paths).
+            "share-many" -> {
+                val paths = JSONArray(target)
+                val views = (0 until paths.length()).mapNotNull { viewIntent(context, paths.getString(it)) }
+                if (views.isEmpty()) throw IllegalStateException("no app on this phone opens it")
+                val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+                    .setType(commonType(views.map { it.type.orEmpty() }))
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(views.mapNotNull { it.data }))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 Intent.createChooser(send, null)
             }

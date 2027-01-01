@@ -29,6 +29,13 @@ object AppLink {
     /** The browser's words and the Look (phonebrowser.rs `texts_json`); null while MDM doesn't run. */
     fun texts(): String? = said("texts")
 
+    /**
+     * Times (a JSON array) in MDM's words ([Browser.times]); null while MDM doesn't run or is
+     * busy. Asked as a page is made, on the main thread, which never waits longer for it:
+     * [BrowserWatch] would take that for a browser standing still.
+     */
+    fun times(times: String): String? = answerWithin(300, later) { said("times", times) }
+
     /** What the browser says once it was opened again after it stood still; else null. */
     fun openedAgain(): String? = said("openedAgain")
 

@@ -118,6 +118,8 @@ If the phone stopped MDM's notifications, the downloads still run, without them.
 
 Hang up, Exit and Turn off wait until no download is running or finishing any more, the ones outside the queue too, so nothing is cut off halfway. Finishing counts every step MDM takes after the last byte: the file written and named, its archive tested or extracted, the file moved. Until then MDM shows **Waiting for 2 downloads to finish** (the number goes down as they finish), and **Cancel** stops it all. The 30-second countdown starts once the last one is done; a download that starts during it (a queue's next file) makes MDM wait again. A download that fails or that you stop counts as done, and downloads waiting in a queue that isn't running don't count.
 
+A queue that runs because MDM started (**Start download on Mister Download Manager startup**) does these only if it finished a download since. With nothing left to download, MDM simply stays open.
+
 ## Files in the queue
 
 - **Download [N] files at the same time** — how many of the queue's downloads run together once the queue is started. The rest wait their turn. Downloads you start yourself, with **Resume** or **Start Download**, run at once, whatever the number; one that is in the queue takes one of its places while it runs. A torrent that gets no data for 5 minutes (it finds no peers, or none that send) doesn't hold its place: it keeps running and looking for peers, and the next download starts meanwhile. Once data comes again it counts again (the queue starts nothing new until one of its downloads is done). Its event log says when it stalled.

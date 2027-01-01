@@ -27,6 +27,12 @@ object BrowserNative {
     /** Why this edition doesn't offer `url` (the Play edition: YouTube), or null when it does. */
     external fun nativeRefused(url: String): String?
 
+    /**
+     * Times (a JSON array of ms since 1970) as MDM's own pages say them, in the interface's language
+     * ("Today 10:42", "30 November"): a JSON array of texts, in their order ([Browser.times]).
+     */
+    external fun nativeWhen(times: String): String
+
     /** What to say as the browser comes to the front (a video Download video added), once; null: nothing. */
     external fun nativeNotice(): String?
 

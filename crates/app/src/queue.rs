@@ -145,6 +145,10 @@ pub struct Queue {
     pub schedule: Schedule,
     #[serde(skip)]
     pub running: bool,
+    /// While it runs because MDM started ("Start download on MDM startup"): the downloads seen
+    /// unfinished in it since ([`Queue::start_with_app`]). `None` for every other run.
+    #[serde(skip)]
+    pub launch_run: Option<Vec<u64>>,
 }
 
 impl Queue {
@@ -157,7 +161,37 @@ impl Queue {
             sync,
             schedule: Schedule::default(),
             running: false,
+            launch_run: None,
         }
+    }
+
+    /// MDM starts: the queue runs if it is set to start with it.
+    pub fn start_with_app(&mut self) {
+        self.running = self.schedule.start_on_startup;
+        self.launch_run = self.running.then(Vec::new);
+    }
+
+    /// Notes the downloads still unfinished in a run that began with MDM (a finished one leaves
+    /// a download queue).
+    pub fn note_launch_run(&mut self, member: impl Fn(u64) -> Member) {
+        let Some(seen) = &mut self.launch_run else {
+            return;
+        };
+        for &id in &self.items {
+            if member(id) != Member::Complete && !seen.contains(&id) {
+                seen.push(id);
+            }
+        }
+    }
+
+    /// Whether the end of this run does the queue's "when done". A run that began with MDM does
+    /// only if it finished a download (`complete`): with nothing left to download, or only
+    /// downloads that fail, Exit when done closed MDM at every start, on a phone before anyone
+    /// could change the setting (#3890).
+    pub fn acts_when_done(&self, complete: impl Fn(u64) -> bool) -> bool {
+        self.launch_run
+            .as_ref()
+            .is_none_or(|seen| seen.iter().any(|&id| complete(id)))
     }
 }
 
@@ -358,6 +392,43 @@ mod tests {
         assert!(to_start(&q(1, &[1, 2, 3]), st, now).is_empty());
         assert_eq!(to_start(&q(2, &[1, 2, 3, 4]), st, now), vec![3]);
         assert!(!finished(&q(1, &[1]), st));
+    }
+
+    /// #3890: a queue that starts with MDM does its "when done" only after it finished a
+    /// download: not when it is empty, holds only finished files or only ones that fail.
+    #[test]
+    fn a_run_from_mdms_start_acts_only_after_a_download() {
+        let run = |items: &[u64]| {
+            let mut q = q(1, items);
+            q.schedule.start_on_startup = true;
+            q.start_with_app();
+            assert!(q.running);
+            q
+        };
+        let mut empty = run(&[]);
+        empty.note_launch_run(|_| Member::Waiting);
+        assert!(!empty.acts_when_done(|_| true));
+        let mut over = run(&[1, 2]);
+        over.note_launch_run(|_| Member::Complete);
+        assert!(!over.acts_when_done(|_| true));
+        let mut worked = run(&[1, 2]);
+        worked.note_launch_run(|id| {
+            if id == 1 {
+                Member::Complete
+            } else {
+                Member::Waiting
+            }
+        });
+        // Download 2 finished and left the queue; or it failed for good.
+        worked.items.clear();
+        assert!(worked.acts_when_done(|id| id == 2));
+        assert!(!worked.acts_when_done(|id| id == 1));
+        // Started by hand or on its schedule: as before.
+        assert!(q(1, &[]).acts_when_done(|_| false));
+        // Not set to start with MDM.
+        let mut other = q(1, &[1]);
+        other.start_with_app();
+        assert!(!other.running && other.launch_run.is_none());
     }
 
     /// #341: Stop in a running queue is left alone, and the queue isn't over because of it.

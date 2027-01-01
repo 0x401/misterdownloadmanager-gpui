@@ -67,6 +67,9 @@ folder: video downloads (they need yt-dlp and ffmpeg), torrents, moving or renam
 download, and **Repair**; and **Replace existing** saves a numbered copy there instead of replacing
 the file.
 
+MDM gives that permission back the next time it starts after nothing uses the folder any more: no
+setting and no download in the list.
+
 Downloads go on in the background. The notification says how they are going ("2 downloading,
 1.25 MB/sec") and has **Stop All**; each finished or failed download gets one that says what
 happened. **Back** on the list sends MDM to the background, as Android's apps do. TalkBack reads

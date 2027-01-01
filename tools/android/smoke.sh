@@ -626,9 +626,14 @@ echo "browser settings: shown alone, WebView not started; Back returned to MDM"
 # started, after the screen has drawn. Fails if the library was loaded on the main thread as the
 # browser opened, if a page was made before the start, or on an ANR.
 echo "== the browser in a new process: WebView starts out of the screen's way"
+# Each start asks Android to give back the folders nothing uses (#2736), and says how many.
+folders_asked() { app_log | grep -cE "folder access: [0-9]+ given back" || true; }
+asked_before=$(folders_asked)
 adb shell am force-stop "$PKG"
 adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
 wait_for 30 app_on || fail "MDM's screen didn't come back after a force-stop"
+folders_asked_again() { [ "$(folders_asked)" -gt "$asked_before" ]; }
+wait_for 20 folders_asked_again || fail "this start didn't ask Android about the folders nothing uses"
 # Its first frame, then WebView's background part (2 s after it).
 sleep 8
 adb logcat -c

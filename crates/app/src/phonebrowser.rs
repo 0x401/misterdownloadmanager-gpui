@@ -209,6 +209,22 @@ pub fn refused(address: &str) -> Option<String> {
     crate::edition::refused(address)
 }
 
+/// A time the browser shows (a page of its history, the block lists' update), in milliseconds
+/// since 1970, as the app's own pages say it: in the interface's language and the region's
+/// formats. Android's own words for it are in the phone's language, whatever MDM's is (#2736).
+/// Empty for a time no calendar has.
+fn when(ms: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(ms).map_or_else(String::new, |at| {
+        crate::app::phone::phone_when(crate::clock::local(at).naive_local())
+    })
+}
+
+/// [`when`] of each time of `asked` (a JSON array), in their order: a JSON array of texts.
+pub fn when_json(asked: &str) -> String {
+    let times: Vec<i64> = serde_json::from_str(asked).unwrap_or_default();
+    serde_json::Value::from_iter(times.into_iter().map(when)).to_string()
+}
+
 /// MDM's Look as the app last said it ([`note_look`]): 0 as the phone is, 1 light, 2 dark.
 static LOOK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
@@ -1214,5 +1230,52 @@ mod tests {
         assert_eq!(look_now(), "light");
         note_look(Look::Phone);
         assert_eq!(look_now(), "system");
+    }
+}
+
+/// Tests in a module named so run in CI's "Android core tests" (android.yml): its filter is
+/// `android::`, which takes no other test of this file.
+#[cfg(test)]
+mod times_on_android {
+    use super::*;
+
+    /// #2736: the browser's times are the app's words. Android's own (`DateUtils`) follow the
+    /// phone's language: "Updated 5 minutes ago" in an MDM set to German or Arabic.
+    #[test]
+    fn the_browsers_times_are_the_apps_words() {
+        let now = crate::clock::now().timestamp_millis();
+        let said = when(now);
+        assert!(said.starts_with("Today "), "{said:?}");
+        assert_eq!(when(i64::MAX), "");
+        let both: Vec<String> =
+            serde_json::from_str(&when_json(&format!("[{now},{}]", i64::MAX))).unwrap();
+        assert!(both.len() == 2 && both[0].starts_with("Today ") && both[1].is_empty());
+        assert_eq!(when_json("[]"), "[]");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../android/app/src/main/java/com/misterdownloadmanager/android");
+        // With the browser in a process of its own (`AppLine.kt` answers it in MDM's), only MDM's
+        // has the language: asked of its own copy, the library would say English.
+        let apart = dir.join("AppLine.kt").exists();
+        let mut phones = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if !name.starts_with("Browser") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            phones.extend(
+                source
+                    .lines()
+                    .filter(|l| {
+                        l.contains("DateUtils.") || apart && l.contains("BrowserNative.nativeWhen(")
+                    })
+                    .map(|l| format!("{name}: {}", l.trim())),
+            );
+        }
+        assert!(
+            phones.is_empty(),
+            "times not in MDM's language (Browser.times says them, in MDM's process): {phones:#?}"
+        );
     }
 }

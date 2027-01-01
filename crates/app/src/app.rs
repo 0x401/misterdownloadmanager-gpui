@@ -3679,7 +3679,7 @@ impl App {
             ];
         }
         for q in &mut queues {
-            q.running = q.schedule.start_on_startup;
+            q.start_with_app();
         }
         let (next_id, mut items) = (loaded.next_id, loaded.items);
         // D-021: torrents are a category of their own (lists from before had them by file
@@ -4580,6 +4580,16 @@ impl App {
     /// extracted and then removed (Open opens its folder; nothing else has a file).
     fn has_no_file(&self, it: &Item) -> bool {
         it.status == Status::Complete && !it.moved_away && self.missing.no_file(&it.dest)
+    }
+
+    /// What Share hands over of downloads `ids` (#2736: every one picked, not only a single one):
+    /// the finished ones' files, in their order, each with whether it was moved away.
+    fn to_share(&self, ids: &[u64]) -> Vec<(PathBuf, bool)> {
+        ids.iter()
+            .filter_map(|id| self.items.iter().find(|i| i.id == *id))
+            .filter(|i| i.status == Status::Complete)
+            .map(|i| (i.dest.clone(), i.moved_away))
+            .collect()
     }
 
     /// The files of the downloads a menu on `target` acts on (the selection's, with None), looked
@@ -10858,6 +10868,11 @@ impl App {
 
     /// Moves that are done beside the window (`mover.rs`): each applied ([`Self::apply_move`]).
     fn poll_moves(&mut self) {
+        #[cfg(target_os = "android")]
+        for closed in crate::android::closed_folders() {
+            (self.settings.folder_history).retain(|d| *d != closed);
+            self.dirty = true;
+        }
         for out in self.mover.take() {
             self.apply_move(out);
         }
@@ -14856,6 +14871,7 @@ impl App {
                     && crate::wake::next_start(&sch, prev).is_some_and(|at| at <= now)
                 {
                     self.queues[q].running = true;
+                    self.queues[q].launch_run = None;
                 }
                 if let Some(t) = sch.stop_at
                     && queue::crossed(t, prev_s, now_s, moved)
@@ -14867,6 +14883,7 @@ impl App {
         let now = Instant::now();
         for q in 0..self.queues.len() {
             if !self.queues[q].running {
+                self.queues[q].launch_run = None;
                 continue;
             }
             // Each download's standing, looked up once (a linear search per queued id before).
@@ -14876,9 +14893,18 @@ impl App {
                 self.start(id, false);
             }
             let members = self.members(now);
+            self.queues[q].note_launch_run(|id| member_in(&members, id));
             if queue::finished(&self.queues[q], |id| member_in(&members, id)) {
                 self.queues[q].running = false;
-                self.queue_done(q);
+                // A download deleted meanwhile isn't one it finished.
+                let complete = |id| members.get(&id) == Some(&Member::Complete);
+                let acts = self.queues[q].acts_when_done(complete);
+                self.queues[q].launch_run = None;
+                if acts {
+                    self.queue_done(q);
+                } else {
+                    tracing::info!("a queue started with MDM and downloaded nothing: no when done");
+                }
             }
         }
         // The next wake follows the schedules (set again when they change). The computer is
@@ -15216,7 +15242,7 @@ impl App {
         }
     }
 
-    /// `target`: the right-clicked download, if any. Stop, Resume, Remove and the queue
+    /// `target`: the right-clicked download, if any. Stop, Resume, Remove, Share and the queue
     /// commands act on every selected download (or the right-clicked one outside the
     /// selection); the others on one download.
     fn run(&mut self, cmd: Cmd, target: Option<u64>, ctx: &egui::Context) {
@@ -15577,11 +15603,7 @@ impl App {
                     dialogs::preview_download(&file, link.is_some());
                 }
             }
-            Cmd::ShareFile => {
-                if let Some(d) = dest {
-                    dialogs::share_download(&d, moved_away);
-                }
-            }
+            Cmd::ShareFile => dialogs::share_downloads(self.to_share(&many)),
             Cmd::OpenFolder => {
                 if let Some(d) = dest {
                     dialogs::show_download_in_folder(&d, moved_away);
@@ -30222,6 +30244,51 @@ mod start_disk_tests {
         TestApp::new(TestRuntime::idle(), loaded, start)
     }
 
+    /// #3890: Start on startup with Exit when done, and nothing left to download, closed MDM at
+    /// every start. It closes only once a download of that run finished.
+    #[test]
+    fn a_queue_that_starts_with_mdm_exits_only_after_a_download() {
+        let start = |status| {
+            let mut main = Queue::new("Main download queue", false);
+            main.schedule.start_on_startup = true;
+            main.schedule.exit_when_done = true;
+            main.items = vec![1];
+            let mut item = Item::new(
+                1,
+                address("a.bin"),
+                std::path::PathBuf::from("a.bin"),
+                Category::General,
+            );
+            item.status = Status::Complete;
+            let loaded = store::Loaded {
+                next_id: 100,
+                items: vec![item],
+                columns: None,
+                settings: Settings::default(),
+                queues: vec![main, Queue::new("Synchronization queue", true)],
+            };
+            let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+            app.items[0].status = status;
+            assert!(app.queues[0].running);
+            app.tick_queues();
+            app
+        };
+        let mut over = start(Status::Complete);
+        assert!(!over.queues[0].running);
+        assert!(over.turn_off.is_none(), "nothing was downloaded: MDM stays");
+        // Started again by hand, it acts as before.
+        over.queues[0].running = true;
+        over.tick_queues();
+        assert!(over.turn_off.is_some());
+
+        let mut app = start(Status::Downloading);
+        assert!(app.queues[0].running && app.turn_off.is_none());
+        app.items[0].status = Status::Complete;
+        app.tick_queues();
+        assert!(!app.queues[0].running);
+        assert!(app.turn_off.is_some(), "a download finished: Exit");
+    }
+
     fn address(name: &str) -> url::Url {
         url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap()
     }
@@ -34718,6 +34785,39 @@ mod delete_missing_tests {
             !app.settings.confirm_delete,
             "confirm_delete setting unchanged"
         );
+    }
+
+    /// #2736: Share with several downloads picked did nothing: it took the picked one only when
+    /// there was exactly one. It hands over every finished one's file that is there.
+    #[test]
+    fn share_takes_every_finished_download_picked() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name);
+        for name in ["a.jpg", "b.jpg", "moved-back.mp4", "half.bin"] {
+            std::fs::write(at(name), b"ok").unwrap();
+        }
+        std::fs::create_dir(at("torrent")).unwrap();
+        let mut app = app_with_items(
+            vec![
+                make_item(1, at("a.jpg"), Status::Complete, false),
+                make_item(2, at("gone.jpg"), Status::Complete, false),
+                make_item(3, at("half.bin"), Status::Stopped, false),
+                make_item(4, at("b.jpg"), Status::Complete, false),
+                make_item(5, at("moved-back.mp4"), Status::Complete, true),
+                make_item(6, at("torrent"), Status::Complete, false),
+            ],
+            true,
+        );
+        app.selection.set_many(&[1, 2, 3, 4, 5, 6]);
+        let picked = app.to_share(&app.targets(None));
+        assert_eq!(
+            dialogs::shareable(&picked),
+            [at("a.jpg"), at("b.jpg"), at("moved-back.mp4")]
+        );
+        // One picked, or a menu on a download outside the selection: that one.
+        app.selection.set(4);
+        assert_eq!(app.to_share(&app.targets(None)), [(at("b.jpg"), false)]);
+        assert_eq!(app.to_share(&app.targets(Some(1))), [(at("a.jpg"), false)]);
     }
 
     #[test]

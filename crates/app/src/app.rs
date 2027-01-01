@@ -559,6 +559,10 @@ impl LeftoverSearch {
     fn among(places: &Places, item: &Item, outputs: bool, turn: usize) -> Option<LeftoverSearch> {
         let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
         item.video.as_ref()?;
+        // A separate picture or subtitle job has no media parts beside its file (#4010).
+        if video_companion(item) {
+            return None;
+        }
         let (dir, stem) = (item.dest.parent()?, item.dest.file_stem()?);
         let folder = low(dir);
         let stem = stem.to_string_lossy().into_owned();
@@ -1573,6 +1577,15 @@ fn place_to_take(item: &Item, items: &[Item]) -> Option<PathBuf> {
     }
 }
 
+/// A thumbnail or subtitles chosen on their own. Only the final file names matter for
+/// these jobs: the helper works in its own temporary folder (#4010).
+fn video_companion(item: &Item) -> bool {
+    item.video.as_ref().is_some_and(|v| {
+        mdm_tools::resolve::thumbnail_only(&v.selector)
+            || mdm_tools::resolve::subtitles_only(&v.selector)
+    })
+}
+
 /// Where video `item` goes as it starts, given copies of it and of the other rows in its folder:
 /// on the disk, so beside the window (videoplace.rs). A name given before its folder was looked
 /// at (`number_at_start`: Download video's) is numbered on past what the folder holds and the
@@ -1593,6 +1606,11 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
         if item.video.is_some() {
             let _ = std::fs::create_dir_all(dir);
         }
+    }
+    // Only the helper knows the final type and subtitle languages. It claims each complete
+    // name without overwriting a file when saving it, including after a restart (#4010).
+    if video_companion(item) {
+        return None;
     }
     let dir = item.dest.parent();
     if !item.number_at_start {
@@ -1615,6 +1633,7 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
         items.iter().any(|o| {
             o.id != item.id
                 && !o.number_at_start
+                && !video_companion(o)
                 && o.dest.parent() == Some(dir)
                 && o.dest
                     .file_stem()
@@ -7686,7 +7705,9 @@ impl App {
             }
             let target = a.place.unwrap_or_else(|| item.dest.clone());
             let named_now = item.number_at_start;
-            let taken = if item.video.is_some() {
+            let taken = if video_companion(item) {
+                false
+            } else if item.video.is_some() {
                 self.stem_taken(a.id, &target, named_now)
             } else {
                 self.place_taken(a.id, &target)
@@ -7735,6 +7756,7 @@ impl App {
         self.items.iter().any(|o| {
             o.id != id
                 && o.dest.parent() == target.parent()
+                && !video_companion(o)
                 && lower(&o.dest) == stem
                 && (o.live.is_some() || (settled && !o.number_at_start))
         })
@@ -11511,7 +11533,7 @@ impl App {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "video".into());
-        // yt-dlp takes any `<stem>.*` there as its own: a stem no file and no other download
+        // For media, yt-dlp takes any `<stem>.*` there as its own: a stem no file and no other download
         // in the folder has, whatever the extension (#32). The page's title is shortened to
         // fit the path limits with the files the video has beside it; a name the user typed is
         // kept as typed (#1102). The folder is read beside the window (`video_place`): the row
@@ -30451,6 +30473,42 @@ mod start_disk_tests {
             // A Redownload of it, chosen: it replaces the file.
             item.replace_file = Some(item.dest.clone());
             assert_eq!(place(&item), None);
+        }
+    }
+
+    /// #4010: a separate thumbnail and a separate language track belong beside the video.
+    /// Check both a video already on disk and three requests made together.
+    #[test]
+    fn video_companions_keep_the_title() {
+        use mdm_tools::resolve::{SUBS_ONLY, THUMB_ONLY};
+        for saved in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_with(Vec::new());
+            if saved {
+                std::fs::write(dir.path().join("Talk.mp4"), b"film").unwrap();
+            } else {
+                app.add_video(add(dir.path(), "Talk.mp4"), true);
+            }
+            for (name, selector) in [("Talk.jpg", THUMB_ONLY), ("Talk.srt", SUBS_ONLY)] {
+                let mut pick = add(dir.path(), name);
+                pick.selector = selector.into();
+                if selector == SUBS_ONLY {
+                    pick.subs.langs.push("zh".into());
+                }
+                app.add_video(pick, true);
+            }
+            until(&mut app, App::apply_video_places, |app| {
+                app.items.iter().all(|i| !i.number_at_start)
+            });
+            let names: Vec<_> = app.items.iter().map(|i| i.file_name.as_str()).collect();
+            assert_eq!(&names[names.len() - 2..], ["Talk.jpg", "Talk.srt"]);
+            if saved {
+                for item in &app.items {
+                    assert!(video_leftovers(&app.items, item.id, true).is_empty());
+                }
+            } else {
+                assert_eq!(names[0], "Talk.mp4");
+            }
         }
     }
 

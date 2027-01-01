@@ -124,6 +124,22 @@ fn mode(dir: &Path) -> String {
     std::fs::read_to_string(dir.join("mode.txt")).unwrap_or_default()
 }
 
+/// Where the fake finds its mode and leaves its notes: the output's folder, or the one named in
+/// `notes-in.txt` beside the fake. Subtitles alone are saved in a folder of the job's own first,
+/// gone when it ends (#4010).
+fn notes_dir(template: &str) -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|me| std::fs::read_to_string(me.with_file_name("notes-in.txt")).ok())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(template).parent().expect("a folder").to_owned())
+}
+
+/// Tells the fake in `tools` that its mode and its notes are in `out`.
+fn notes_in(tools: &Path, out: &Path) {
+    std::fs::write(tools.join("notes-in.txt"), out.to_str().expect("UTF-8")).unwrap();
+}
+
 /// A process the fake leaves behind (as yt-dlp's launcher leaves its child, and ffmpeg): it
 /// writes to `file` every 100 ms for `secs` (30 s unless said), unless ended.
 fn linger(file: &Path, secs: Option<&str>) -> ExitCode {
@@ -394,8 +410,7 @@ fn fake_ytdlp() -> ExitCode {
         let template = after("-o").expect("-o").replace("%%", "%");
         let selector = after("-f").unwrap_or_default();
         // #94, #1240: the chosen height isn't offered, for the engine's choice too.
-        let dir = Path::new(&template).parent().expect("a folder");
-        if mode(dir) == "unavailable" && selector.contains("[height=") {
+        if mode(&notes_dir(&template)) == "unavailable" && selector.contains("[height=") {
             eprintln!(
                 "ERROR: [youtube] talk: Requested format is not available. Use --list-formats for a list of available formats"
             );
@@ -422,7 +437,7 @@ fn fake_ytdlp() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let template = after("-o").expect("-o");
-    let dir = Path::new(&template).parent().expect("a folder").to_owned();
+    let dir = notes_dir(&template);
     let mode = mode(&dir);
     // The page it was given to download from, kept for the checks to read.
     if let Some(info) = after("--load-info-json") {
@@ -2015,6 +2030,7 @@ fn download_page(
         std::fs::write(tools.path().join("page.json"), page).unwrap();
     }
     std::fs::write(out.path().join("mode.txt"), mode).unwrap();
+    notes_in(tools.path(), out.path());
     let exe = fake_in(me, tools.path());
     // A site that asks for hours is one of its own: every later check would wait for it.
     let page_address = if mode == "refuse-for:7200" {
@@ -2537,11 +2553,13 @@ fn thumbnail_only_checks(me: &Path) {
 }
 
 /// The subtitles are refused, and asked for again after a pause: a file of the same name that
-/// another program saved meanwhile is neither written over nor said to be this download's.
+/// another program saved meanwhile is neither written over nor said to be this download's,
+/// which gets a number (#4010).
 fn name_taken_check(me: &Path) {
     let tools = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();
     std::fs::write(out.path().join("mode.txt"), "refuse-once").unwrap();
+    notes_in(tools.path(), out.path());
     let job = VideoJob::start(
         &fake_in(me, tools.path()),
         "https://video.example/talk",
@@ -2574,10 +2592,12 @@ fn name_taken_check(me: &Path) {
         assert!(Instant::now() < end, "still running: {p:?}");
         std::thread::sleep(Duration::from_millis(20)); // sleep-ok: polls the job
     };
-    assert_eq!(
-        p.state,
-        State::Failed(mdm_tools::ownfiles::NAME_TAKEN.into())
-    );
+    let ours = out.path().join("Talk (1).en.srt");
+    match &p.state {
+        State::Done(f) => assert_eq!(f.file_name(), ours.file_name()),
+        other => panic!("a name taken meanwhile: {other:?}"),
+    }
+    assert!(std::fs::read_to_string(&ours).unwrap().contains("Hello"));
     assert_eq!(
         std::fs::read_to_string(&theirs).unwrap(),
         "another program's"

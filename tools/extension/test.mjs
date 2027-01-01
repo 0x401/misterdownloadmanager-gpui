@@ -2154,6 +2154,27 @@ ok("a pre-release add-on nudges only an app older than the latest release");
     assert.equal((await roomLookup({ url: "https://other.test/watch?v=SzIaCersLFQ", embed: true })).page, "https://room.test/live/1", "not YouTube's");
     assert.equal((await roomLookup({ url: `${watch}&list=PL1`, embed: true })).page, "https://room.test/live/1", "not one video's");
   }
+  // #3877: the tab's title and the stream of its main player aren't the preview's. The same
+  // preview goes to the button's look-up and to the full Download video window.
+  {
+    const { api, calls, listeners } = fakeApi({ firefox: true, rules: { videoLookup: true }, lookup: () => ({ ok: true, lookup: { state: "pending", token: "preview" } }) });
+    load(api, true);
+    await settle();
+    const page = "https://www.youtube.com/watch?v=mdmWatched1&list=PL123";
+    const tab = { id: 7, url: page, title: "The main video" };
+    const sender = { id: "ours", url: page, frameId: 0, tab };
+    const preview = { url: "https://www.youtube.com/watch?v=mdmPreview1", title: tab.title, preview: true };
+    listeners.responseStarted({ tabId: tab.id, frameId: 0, type: "media", url: "https://cdn.test/main.m3u8", statusCode: 200, responseHeaders: [{ name: "content-type", value: "application/vnd.apple.mpegurl" }] });
+    await ask(listeners, { type: "video-lookup", ...preview }, sender);
+    assert.deepEqual(natives(calls).find((m) => m.videoLookup).videoLookup, { page: preview.url, referrer: page, silent: true });
+    await ask(listeners, { type: "video", ...preview }, sender);
+    const sent = natives(calls).find((m) => m.video);
+    assert.deepEqual([sent.url, sent.title, sent.src], [preview.url, "", undefined]);
+    await ask(listeners, { type: "video", url: "https://www.youtube.com/watch?v=mdmWatched1", title: tab.title }, sender);
+    const main = natives(calls).filter((m) => m.video).at(-1);
+    assert.deepEqual([main.title, main.src], [tab.title, "https://cdn.test/main.m3u8"]);
+    ok("#3877: the add-on looks up a YouTube recommendation apart from the main video");
+  }
   // An app whose rules say nothing of it (an older one): the click as it was, no lookup sent.
   {
     const { api, calls, listeners, store } = fakeApi({ firefox: false });
@@ -3562,6 +3583,33 @@ function samplePage(html) {
   const page = doc.querySelector('meta[name="mdm-page"]').getAttribute("content");
   base = page;
   return { document: doc, page, videos: [...all(doc)].filter((e) => e.localName === "video") };
+}
+
+// #3877: the main video and every preview on one watch page need separate look-ups,
+// including with a playlist. An unnamed card must not pick up the next one's link.
+{
+  const { document, page, videos } = samplePage(readText("youtube-watch.html"));
+  assert.equal(videos.length, 5);
+  const source = readText("../../extension/video.js");
+  const resolver = source.slice(source.indexOf("function videoPage(v) {"), source.indexOf("// ---- the video's own address: end."));
+  const at = source.indexOf("  function describe(v, r) {");
+  const describe = new Function("location", "document", `
+    const host = location.hostname, mediaOf = (v) => v, playedFacts = () => ({ alone: false });
+    ${resolver}
+    ${source.slice(at, source.indexOf("\n  }\n", at) + 4)}
+    return describe;
+  `)(new URL(page), document);
+  videos[2].currentSrc = "https://cdn.test/preview-clip.mp4";
+  const d = describe(videos[2], { left: 10, top: 20, width: 300, height: 180 });
+  assert.deepEqual([d.url, d.preview, d.src], [videos[2].getAttribute("data-expect"), true, ""], "look up the full video, not the preview clip");
+  for (const href of [page, page.split("&")[0]]) {
+    const resolve = videoPageOn(new URL(href), document);
+    for (const [index, video] of videos.entries()) {
+      const want = video.getAttribute("data-expect");
+      assert.equal(resolve(video), want === "none" ? null : want, `${href}: video ${index + 1}`);
+    }
+  }
+  ok("#3877: watch-page recommendations use their own video or none");
 }
 
 // #689, #643: a video in a feed names the post it sits in, never the feed. Each sample page (our

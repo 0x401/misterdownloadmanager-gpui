@@ -5012,7 +5012,9 @@ async function videoTarget(m, page, sender) {
   // (a webinar room's own is its presenter's camera).
   const embedded = !youtube && embeddedVideo(m, named);
   const post = !youtube && !embedded && Boolean(named) && named !== page;
-  const feed = !youtube && m.url === null;
+  // A YouTube recommendation (#3877) also has a feed's problem: the tab's title and
+  // streams belong to the main video. Keep its card's own address and the page as referrer.
+  const feed = youtube ? m.preview === true : m.url === null;
   // The video's own file (video.js leaves it out beside a post a big site's reader knows), or a
   // stream it plays, still goes as `src`, with the page for its Referer.
   const file = typeof m.src === "string" && /^https?:/i.test(m.src) ? m.src : "";

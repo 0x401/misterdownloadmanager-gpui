@@ -44,6 +44,10 @@ EXTENSION = ROOT / "extension" / "_locales" / "en" / "messages.json"
 
 LIT = r'"((?:[^"\\]|\\.)*)"'
 LITERAL = re.compile(r"^\s*" + LIT + r"\s*$")
+# A string or a comment, whichever comes first: the `//` in a text (`https://`) starts no comment.
+LIT_OR_COMMENT = re.compile(LIT + r"|//[^\n]*")
+# An address and nothing else: data (the tests' downloads), not a text to translate.
+ADDRESS = re.compile(r"\w+://\S*")
 
 # Calls whose n-th argument (0-based) is a label: (index, context; None = the first argument).
 SINKS = {
@@ -171,8 +175,10 @@ def unesc_rust(s):
 
 
 def literal(s, span):
-    m = LITERAL.match(re.sub(r"//[^\n]*", "", s[span[0]:span[1]]))
-    return unesc_rust(m.group(1)) if m else None
+    arg = LIT_OR_COMMENT.sub(lambda m: "" if m.group(1) is None else m.group(0),
+                             s[span[0]:span[1]])
+    m = LITERAL.match(arg)
+    return unesc_rust(m.group(1)) if m and not ADDRESS.fullmatch(m.group(1)) else None
 
 
 def code_note(lines, *line_nos):

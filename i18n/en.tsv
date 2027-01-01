@@ -508,6 +508,9 @@
 #. message or event log entry in the main window
 #. the phone's empty Failed filter: under its title
 	A download that fails shows here, with Retry.	A download that fails shows here, with Retry.
+#. text in rssdlg.rs
+#. RSS feeds window: what was typed as a feed's address isn't an http(s) address
+	A feed's address starts with http:// or https://	A feed's address starts with http:// or https://
 #. text in phoneforms.rs
 #. Move/Rename on a phone: a file name typed with a slash in it
 	A file name can't hold / or \\	A file name can't hold / or \\
@@ -7242,6 +7245,9 @@
 	the .torrent file kept for it is gone	the .torrent file kept for it is gone
 #. text in a download's Properties window
 	The address must be an http(s) or ftp(s) address	The address must be an http(s) or ftp(s) address
+#. text in the Batch download window
+#. why Batch download's OK is greyed
+	The address must start with http://, https:// or ftp://	The address must start with http://, https:// or ftp://
 #. text in phonesystem.rs
 #. the phone's first start: under "Copy a link, tap Add link"
 	The address you copied is filled in for you.	The address you copied is filled in for you.
@@ -8508,6 +8514,9 @@
 #. text in the Scheduler window
 #. why OK is greyed when naming a new queue
 	Type the queue's name	Type the queue's name
+#. text in the settings
+#. Options → DNS over HTTPS: the address typed isn't a valid https:// address
+	Type the server's https:// address.	Type the server's https:// address.
 #. text in the Download video window
 #. why Download Now is greyed in Download video: a Part box holds something that isn't a time
 	Type the times as 1:30 or 1:02:03	Type the times as 1:30 or 1:02:03

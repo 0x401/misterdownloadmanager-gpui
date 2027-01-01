@@ -3551,7 +3551,7 @@ fn edit_text_laid(
         });
     }
     let before = selection_now(ui.ctx(), edit_id);
-    let resp = ui.put(inner, |ui: &mut Ui| {
+    let mut resp = ui.put(inner, |ui: &mut Ui| {
         // The caret in the box's own ink: egui's default (a pale blue in its dark style) was
         // all but invisible on a light box.
         ui.visuals_mut().text_cursor.stroke.color = color;
@@ -3569,7 +3569,7 @@ fn edit_text_laid(
         ui.data_mut(|d| d.insert_temp(was_empty, true));
     }
     if enabled {
-        edit_menu(&resp, value, masked, false);
+        edit_menu(&mut resp, value, masked, false);
     }
     resp
 }
@@ -4363,7 +4363,7 @@ fn select_fit_shown(
     (rect, cut)
 }
 
-pub fn edit_menu(resp: &Response, value: &mut String, masked: bool, multiline: bool) {
+fn edit_menu(resp: &mut Response, value: &mut String, masked: bool, multiline: bool) {
     use crate::chrome::PopupResult;
     use egui::text::{CCursor, CCursorRange};
     use egui::text_edit::TextEditState;
@@ -4439,7 +4439,10 @@ pub fn edit_menu(resp: &Response, value: &mut String, masked: bool, multiline: b
             let Some((range, text)) = undoer.undo(&now).cloned() else {
                 return;
             };
-            *value = text;
+            if text != *value {
+                *value = text;
+                resp.mark_changed();
+            }
             state.set_undoer(undoer);
             state.cursor.set_char_range(Some(range));
             state.store(&ctx, id);
@@ -4477,6 +4480,11 @@ pub fn edit_menu(resp: &Response, value: &mut String, masked: bool, multiline: b
         }
         EditCmd::SelectAll => (0, value.chars().count()),
     };
+    // The menu runs after TextEdit. Let dialogs see its edits too, so Download File
+    // Info saves the same name the box shows (#4012). Copy and Select all keep it.
+    if *value != now.1 {
+        resp.mark_changed();
+    }
     state.cursor.set_char_range(Some(CCursorRange::two(
         CCursor::new(caret.0),
         CCursor::new(caret.1),
@@ -5775,9 +5783,9 @@ pub fn multiline_light(
             .desired_width(width)
             .desired_rows(3);
         let before = selection_now(ui.ctx(), text_id);
-        let resp = without_alt_text(ui, |ui| ui.add(te));
+        let mut resp = without_alt_text(ui, |ui| ui.add(te));
         keep_selection_on_right_click(&resp, false, before);
-        edit_menu(&resp, value, false, true);
+        edit_menu(&mut resp, value, false, true);
         // Enter here is a new line, not the dialog's OK.
         if resp.has_focus() {
             take_key(ui, egui::Key::Enter);
@@ -12712,6 +12720,8 @@ mod tests {
         t: f64,
         /// A multi-line box ([`multiline_light`]) instead.
         lines: bool,
+        /// Edits a dialog listening for Response::changed() receives.
+        edits: Vec<String>,
         /// A dialog's access letter after the box (a button's "&Start"): Alt+it presses it; how
         /// many times it has.
         access: Option<(char, u32)>,
@@ -12743,6 +12753,7 @@ mod tests {
                 id: None,
                 t: 0.0,
                 lines,
+                edits: Vec::new(),
                 access: None,
                 rtl: false,
                 text_span: None,
@@ -12765,11 +12776,15 @@ mod tests {
             let rtl = self.rtl;
             let mut out = self.ctx.run_ui(raw, |ui| {
                 let _s = Surface::enter_if(rtl, 0.0, 600.0);
-                *id = Some(if lines {
-                    multiline_light(ui, rc, value, "t1084", true).id
+                let response = if lines {
+                    multiline_light(ui, rc, value, "t1084", true)
                 } else {
-                    edit(ui, rc, value, true, false).id
-                });
+                    edit(ui, rc, value, true, false)
+                };
+                *id = Some(response.id);
+                if response.changed() {
+                    self.edits.push(value.clone());
+                }
                 if let Some((letter, presses)) = access
                     && mnemonic_pressed(ui, *letter)
                 {
@@ -12972,6 +12987,37 @@ mod tests {
         b.click(pos2(rc.left() + 60.0, mid), Secondary);
         assert_eq!(b.choose(egui::Key::T), [text]);
         assert_eq!(b.value, "");
+    }
+
+    /// #4012: Download File Info rebuilds the destination only when File name says it
+    /// changed. The menu edits the text after egui has already drawn the box.
+    #[test]
+    fn edit_menu_reports_changes_to_the_dialog() {
+        use egui::PointerButton::Secondary;
+        let name = "FluentCleaner-win-x64.zip";
+        for lines in [false, true] {
+            let mut b = TextBoxRun::with(name, lines);
+            let at = b.rc.left_top() + egui::vec2(30.0, 8.0);
+            for key in [egui::Key::A, egui::Key::C] {
+                b.click(at, Secondary);
+                b.choose(key);
+            }
+            assert!(b.edits.is_empty(), "selecting and copying: {:?}", b.edits);
+            b.click(at, Secondary);
+            b.choose(egui::Key::T);
+            assert_eq!(b.value, "");
+            assert_eq!(b.edits, [""]);
+            b.click(at, Secondary);
+            b.choose(egui::Key::U);
+            assert_eq!(b.value, name);
+            assert_eq!(b.edits, ["", name]);
+            b.click(at, Secondary);
+            b.choose(egui::Key::A);
+            b.click(at, Secondary);
+            b.choose(egui::Key::D);
+            assert_eq!(b.value, "");
+            assert_eq!(b.edits, ["", name, ""]);
+        }
     }
 
     /// #1084: the same in a multi-line box (a list of sites).

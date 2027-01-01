@@ -1248,8 +1248,10 @@ fn keyboard<C: Clone>(
                 let n = step(level, None, if key == egui::Key::Home { 1 } else { -1 });
                 if in_sub { hl1 = n } else { hl0 = n }
             }
-            egui::Key::Escape if in_sub => {
-                open_sub = None;
+            // Hover can open a submenu without lighting a child. Return to its parent row
+            // so the resting pointer doesn't open it again on the next pass.
+            egui::Key::Escape if children.is_some() => {
+                hl0 = open_sub.take();
                 hl1 = None;
             }
             egui::Key::Escape => out = Some(PopupResult::Dismissed),
@@ -4835,6 +4837,45 @@ mod tests {
                 [Some(4), None, None, None]
             );
         }
+    }
+
+    #[test]
+    fn escape_closes_a_hovered_submenu_before_its_parent() {
+        let ctx = egui::Context::default();
+        let sub_key = egui::Id::unique(("popup-sub", "t3950"));
+        let [import, file] = ["Import", "From a file"];
+        let entries = [MenuEntry::Sub(
+            import,
+            true,
+            vec![MenuEntry::Item(file, 1, true, false)],
+        )];
+        let press = |k| {
+            let mut result = None;
+            let input = egui::RawInput {
+                events: vec![key(k, egui::Modifiers::NONE)],
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                result = super::keyboard(ui.ctx(), &entries, sub_key, true);
+            });
+            out.textures_delta.clear();
+            result
+        };
+        let open = || ctx.data(|d| d.get_temp::<usize>(sub_key));
+
+        // Hovering Import opens it without a keyboard selection.
+        ctx.data_mut(|d| d.insert_temp(sub_key, 0usize));
+        assert!(press(egui::Key::Escape).is_none());
+        assert_eq!(open(), None);
+        // Enter on the parent opens it again. Two Escapes now close the two levels.
+        assert!(press(egui::Key::Enter).is_none());
+        assert_eq!(open(), Some(0));
+        assert!(press(egui::Key::Escape).is_none());
+        assert_eq!(open(), None);
+        assert!(matches!(
+            press(egui::Key::Escape),
+            Some(super::PopupResult::Dismissed)
+        ));
     }
 
     /// #579: Tasks with Export's submenu open to the right (menu 200 wide, Export's slot at

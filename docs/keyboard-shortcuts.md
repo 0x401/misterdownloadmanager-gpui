@@ -92,7 +92,7 @@ a branch, and **Home** / **End** go to the first / last node.
 | **Home** / **End** | The first / last item of an open menu |
 | **Left** / **Right** | The menu before / after; in a submenu, **Left** closes it |
 | **Enter**, or an item's underlined letter | Run the highlighted item |
-| **Esc** | Close a menu or dialog (an open drop-down list first) |
+| **Esc** | Close the open submenu or drop-down list first, then the menu or dialog |
 | **⌘W** | On a Mac: close the current dialog, or close the main window to the menu bar (follows **Keep running when closing the window** and **Hide the Dock icon when closing the main window**) |
 | **Enter** | In **Download File Info**: **Start Download** |
 | **Tab** | Move between the toolbar, the **Categories** pane and the download list |

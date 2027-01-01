@@ -174,6 +174,10 @@
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
 @plural	{n} download complete|{n} downloads complete	{n} download complete|{n} downloads complete
+#. count in the main window
+#. a screen reader announces that several downloads failed at once; {n} = how many
+#. {n} = a number (keep the braces as they are)
+@plural	{n} download failed|{n} downloads failed	{n} download failed|{n} downloads failed
 #. count in a dialog box
 #. the summary of downloads added together (the Downloads complete window; the tip of the tray icon): {n} of them finished
 #. {n} = a number (keep the braces as they are)
@@ -9629,9 +9633,17 @@
 #. {name} = a file name (keep the braces as they are)
 	{name} could not be sent to {device}: {why}	{name} could not be sent to {device}: {why}
 #. message or event log entry in the main window
+#. a screen reader announces that a download failed; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+	{name} failed	{name} failed
+#. message or event log entry in the main window
 #. Send to device: the download failed here, so its file can't be sent; {name} = its file name
 #. {name} = a file name (keep the braces as they are)
 	{name} failed here, so it was not sent.	{name} failed here, so it was not sent.
+#. message or event log entry in the main window
+#. a screen reader announces that a download finished; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+	{name} finished	{name} finished
 #. message or event log entry in the main window
 #. "Keep sharing?" window, its headline: a torrent finished downloading; {name} = the torrent's name
 #. {name} = a file name (keep the braces as they are)

@@ -14910,3 +14910,35 @@ pub fn bar_chart(ui: &Ui, rc: Rect, values: &[u64], tips: &[String], id: &str) {
     );
     readable(ui, rc, (id, "all"), &tips.join(", "));
 }
+
+#[cfg(test)]
+mod live_region_tests {
+    use super::*;
+    use egui::accesskit::{Live, Role};
+
+    /// #1406: the polite live region is a Label whose words are its value and whose Live is
+    /// Polite, so a screen reader speaks them as they change without the focus.
+    #[test]
+    fn a_live_region_is_a_polite_label_with_its_words() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let rc = Rect::from_min_size(pos2(0.0, 0.0), vec2(1.0, 1.0));
+            readable_live(ui, rc, ("announce", "test"), "one.zip finished");
+        });
+        out.textures_delta.clear();
+        let tree = out
+            .platform_output
+            .accesskit_update
+            .expect("AccessKit is on");
+        let node = tree
+            .nodes
+            .iter()
+            .map(|(_, n)| n)
+            .find(|n| n.value() == Some("one.zip finished"))
+            .expect("the live region's node");
+        assert_eq!(node.role(), Role::Label);
+        assert_eq!(node.live(), Some(Live::Polite));
+        assert_eq!(node.label(), None, "a Label is named by its value");
+    }
+}

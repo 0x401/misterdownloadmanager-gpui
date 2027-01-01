@@ -2187,6 +2187,14 @@ pub struct App {
     ui_ctx: egui::Context,
     /// The language screen readers were last told.
     a11y_lang: &'static str,
+    /// What the main window's live region tells a screen reader next, and what it shows now
+    /// (#1406): a download that finished or failed, by name. `pending` is said at the next
+    /// frame.
+    announce_pending: Vec<(bool, String)>,
+    /// When `announce_pending` waited for the main window to be in front (see
+    /// [`Self::take_announce`]): the moment it first waited.
+    announce_since: Option<std::time::Instant>,
+    announce_shown: String,
     /// Maximized as last seen (the saved size is the restored window's, not the screen's).
     maximized: Option<bool>,
     /// Linux, X11 and XWayland: the main window was left maximized; it is maximized again at the
@@ -3740,6 +3748,9 @@ impl App {
             #[cfg(target_os = "linux")]
             remaximize_seen: false,
             a11y_lang: "",
+            announce_pending: Vec::new(),
+            announce_since: None,
+            announce_shown: String::new(),
             ui_ctx: ctx.clone(),
             tree_keys: false,
             preview_keys: false,
@@ -4913,8 +4924,21 @@ impl App {
                 self.early_later.push(id);
             }
         } else if now {
-            let live = self.item(id).is_some_and(|i| i.live.is_some());
-            if !live {
+            let (live, complete) = self.item(id).map_or((false, false), |i| {
+                (i.live.is_some(), i.status == Status::Complete)
+            });
+            if complete {
+                // It finished behind the dialog: said and its box shown now.
+                if !self.headless
+                    && let Some(name) = self.item(id).map(|i| i.file_name.clone())
+                {
+                    let ctx = self.ui_ctx.clone();
+                    self.announce(&ctx, vec![(true, name)]);
+                }
+                if self.settings.show_complete {
+                    self.complete_window(id);
+                }
+            } else if !live {
                 self.start(id, true);
             } else if self.settings.show_progress && !self.progress.iter().any(|p| p.id == id) {
                 self.progress.push(
@@ -16105,6 +16129,7 @@ impl App {
             }
         }
         self.record_stats(&finished, &failed);
+        self.announce_ends(ctx, &finished, &failed);
         for id in &finished {
             self.heal_retry.remove(id);
             self.interactive_starts.remove(id);
@@ -16333,6 +16358,118 @@ impl App {
         if let Some(outcome) = self.saver.outcome() {
             self.report_save(outcome);
         }
+    }
+
+    /// A download ended: a polite live region tells a screen reader its name and how it
+    /// ended (#1406). Finished and failed are said; a stop isn't, the person did that
+    /// themselves. The main window says it, so it's heard whether Download complete shows or
+    /// not; a failure is said by the download's own progress window while that one is in front
+    /// (a reader takes a live region's news only from the window in front). While the main
+    /// window is hidden or minimized, the UI pass is asked for so the words arrive.
+    fn announce_ends(&mut self, ctx: &egui::Context, finished: &[u64], failed: &[u64]) {
+        // A server has no window to hear it, nor the phone's layout (Android's own
+        // notifications say so, android.rs): the words would wait for a frame that never comes.
+        if self.headless || phone::active(ctx) {
+            return;
+        }
+        // A download started early behind its Download File Info isn't news before the answer
+        // (`Self::adopt_early` says it then).
+        let early: Vec<u64> = self.file_infos.iter().filter_map(|f| f.early).collect();
+        let mut ended = Vec::new();
+        for (id, ok) in finished
+            .iter()
+            .map(|id| (*id, true))
+            .chain(failed.iter().map(|id| (*id, false)))
+            .filter(|(id, _)| !early.contains(id))
+        {
+            // A running queue tries its failed file again and again: said the first time only.
+            if !ok && self.failures.contains_key(&id) && self.queue_tries_again(id) {
+                continue;
+            }
+            let Some(item) = self.items.iter().find(|i| i.id == id) else {
+                continue;
+            };
+            let name = item.file_name.clone();
+            if !ok && let Some(p) = self.progress.iter_mut().find(|p| p.id == id && !p.hidden) {
+                let vid = egui::ViewportId::from_hash_of(("progress", id));
+                let in_front = ctx.input_for(vid, |i| i.viewport().focused);
+                if in_front != Some(false) {
+                    p.announce = failed_words(&name);
+                    // Its window is idle once the download failed (no figures move): a frame
+                    // of its own to draw the words.
+                    ctx.request_repaint_of(vid);
+                }
+                // Said once; by both while a new window doesn't know yet whether it is in front.
+                if in_front == Some(true) {
+                    continue;
+                }
+            }
+            ended.push((ok, name));
+        }
+        self.announce(ctx, ended);
+    }
+
+    /// Whether a running queue holds `id`, so that a failure of it is tried again.
+    fn queue_tries_again(&self, id: u64) -> bool {
+        self.queues
+            .iter()
+            .any(|q| q.running && q.items.contains(&id))
+    }
+
+    /// Downloads that ended (finished or not, and the file's name), for the main window's live
+    /// region.
+    fn announce(&mut self, ctx: &egui::Context, ended: Vec<(bool, String)>) {
+        if ended.is_empty() {
+            return;
+        }
+        // Several ended before a frame: said together, in the order they ended, so none is
+        // replaced by the next before it is spoken.
+        if self.announce_pending.is_empty() {
+            self.announce_since = Some(std::time::Instant::now());
+        }
+        self.announce_pending.extend(ended);
+        // A frame of its own: the main window draws none by itself while it is hidden or
+        // minimized, and a visible one may be idle until its next clock tick.
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
+    }
+
+    /// Shows the live region's next words at this frame ([Self::announce_ends]). The same words
+    /// twice (a file downloaded again, a name that failed again) need a frame without them in
+    /// between: a live region is spoken when its text changes, and only then.
+    fn take_announce(&mut self, ctx: &egui::Context) {
+        if self.announce_pending.is_empty() {
+            return;
+        }
+        // NVDA takes a live region's news only from a window that is in front (its
+        // `shouldAcceptEvent`, eventHandler.py), and a download's progress window is in front
+        // as it ends: its brief "shown whole" (progress::SHOWN_WHOLE) over, the window closes
+        // and the main window is back in front, so the words wait a moment for it rather than
+        // being dropped. Not for long: in another app they're shown anyway (`announce_shown`),
+        // the reader getting them if it takes the news from there. `offscreen()`: a test copy's
+        // window never has the focus, and its checks read the tree from there.
+        let in_front = ctx.input(|i| i.viewport().focused) != Some(false);
+        let on_screen = !self.hidden
+            && ctx.input(|i| i.viewport().minimized != Some(true))
+            && !crate::offscreen();
+        if !in_front && on_screen {
+            let waited = self
+                .announce_since
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(800));
+            if waited {
+                ctx.request_repaint_after(Duration::from_millis(100));
+                return;
+            }
+        }
+        let words = ended_words(&self.announce_pending);
+        if words == self.announce_shown {
+            // The same words as now: one frame without them first, so the change is heard.
+            self.announce_shown.clear();
+        } else {
+            self.announce_shown = words;
+            self.announce_pending.clear();
+            self.announce_since = None;
+        }
+        ctx.request_repaint();
     }
 
     /// Archive tests (#1661): `finished`'s downloads whose archive is to be tested wait for it
@@ -18775,6 +18912,8 @@ impl App {
             return self.paint_phone(ui);
         }
         let ctx = ui.ctx().clone();
+        // The live region's next words, when a download ended (#1406).
+        self.take_announce(&ctx);
         let full = ui.max_rect();
         // The client area, laid out from the right in a right-to-left interface (winui).
         let _surface = winui::Surface::enter(full.min.x, full.max.x);
@@ -19370,6 +19509,20 @@ impl App {
             chosen = Some((cmd, None));
         }
         self.status_strip(ui, o, w, h, ids.len());
+        // The polite live region a screen reader hears without the focus (#1406): what the
+        // last download that finished or failed is called, and how it ended. In the main
+        // window, so it works whether Download complete shows or not. A corner pixel: nothing
+        // is drawn, and no control is covered. Only there while it has words to say, as the
+        // video helpers' failure line is (#1978): the property is there exactly while the news
+        // is, never on an empty label.
+        if !self.announce_shown.is_empty() {
+            winui::readable_live(
+                ui,
+                egui::Rect::from_min_size(pos2(o.x, o.y + h - 1.0), egui::vec2(1.0, 1.0)),
+                ("download-announce", "main"),
+                &self.announce_shown,
+            );
+        }
         if let Some((i, pos)) = r.context {
             self.open_popup_asked(Popup::Item(i.map(|i| ids[i])), pos, &ctx);
         }
@@ -20477,6 +20630,11 @@ impl App {
         if self.a11y_lang != lang {
             ctx.set_language(Some(lang.to_owned()));
             self.a11y_lang = lang;
+            // The live region's last words were made in the other language (#1406): they go,
+            // and the next download that ends brings its own.
+            self.announce_shown.clear();
+            self.announce_pending.clear();
+            self.announce_since = None;
         }
         let s = &mut self.settings;
         let pane = (
@@ -24063,6 +24221,63 @@ fn unix_now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// A download that finished, as a screen reader hears it (#1406): its file name, and how it
+/// ended.
+pub(crate) fn finished_words(name: &str) -> String {
+    crate::i18n::fmt(
+        // i18n: a screen reader announces that a download finished; {name} = its file name
+        crate::i18n::t("{name} finished"),
+        &[("name", &crate::i18n::file_name(name))],
+    )
+}
+
+/// A download that failed, as a screen reader hears it (#1406): its file name, and how it
+/// ended.
+pub(crate) fn failed_words(name: &str) -> String {
+    crate::i18n::fmt(
+        // i18n: a screen reader announces that a download failed; {name} = its file name
+        crate::i18n::t("{name} failed"),
+        &[("name", &crate::i18n::file_name(name))],
+    )
+}
+
+/// The most downloads said by name at once (#1406): more are said as how many.
+const NAMED_AT_ONCE: usize = 3;
+
+/// What the main window's polite live region says when downloads ended (#1406; finished or not,
+/// and the file's name): each by its file name and how it ended, in their order; how many when
+/// more than [`NAMED_AT_ONCE`] ended together, whose names would talk for minutes.
+fn ended_words(ended: &[(bool, String)]) -> String {
+    if ended.len() > NAMED_AT_ONCE {
+        let ok = ended.iter().filter(|(ok, _)| *ok).count() as u64;
+        let bad = ended.len() as u64 - ok;
+        let mut said = Vec::new();
+        if ok > 0 {
+            said.push(dialogs::finished_count(ok));
+        }
+        if bad > 0 {
+            // i18n: a screen reader announces that several downloads failed at once; {n} = how many
+            said.push(crate::i18n::tn(
+                bad,
+                "{n} download failed",
+                "{n} downloads failed",
+            ));
+        }
+        return said.join("; ");
+    }
+    let said: Vec<String> = ended
+        .iter()
+        .map(|(ok, name)| {
+            if *ok {
+                finished_words(name)
+            } else {
+                failed_words(name)
+            }
+        })
+        .collect();
+    said.join("; ")
+}
+
 /// The finished downloads whose progress windows close at `now` (then Download complete opens):
 /// of the ones just `finished`, those without a window on screen (`shown`), at once. A window on
 /// screen first shows its download whole for a moment ([`progress::SHOWN_WHOLE`]; its bar glides
@@ -25411,6 +25626,127 @@ mod finished_window_tests {
         let close = finished_windows(vec![], |_| true, |id| id != 3, &mut finishing, later);
         assert!(close.is_empty());
         assert!(finishing.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod announce_tests {
+    use super::{Category, Item, Status, TestApp, TestRuntime, ended_words};
+    use std::path::PathBuf;
+
+    fn item(id: u64, name: &str, status: Status) -> Item {
+        let url = url::Url::parse(&format!("http://127.0.0.1:9/{name}")).unwrap();
+        let mut i = Item::new(id, url, PathBuf::from(name), Category::General);
+        i.status = status;
+        i
+    }
+
+    /// #1406: each download that ended is said by its file name and how it ended, in the order
+    /// they ended; more than three at once are counted instead of named.
+    #[test]
+    fn downloads_that_ended_are_said_by_name_and_counted_when_many() {
+        let end = |ok: bool, name: &str| (ok, name.to_owned());
+        assert_eq!(
+            ended_words(&[end(true, "one.zip"), end(false, "two.bin")]),
+            "one.zip finished; two.bin failed"
+        );
+        let four = [
+            end(true, "1"),
+            end(false, "2"),
+            end(true, "3"),
+            end(true, "4"),
+        ];
+        assert_eq!(
+            ended_words(&four),
+            "3 downloads finished; 1 download failed"
+        );
+        assert_eq!(
+            ended_words(&four[..3]),
+            "1 finished; 2 failed; 3 finished",
+            "three are still named"
+        );
+    }
+
+    fn app() -> TestApp {
+        let loaded = crate::store::Loaded {
+            next_id: 1,
+            items: Vec::new(),
+            columns: None,
+            settings: crate::settings::Settings::default(),
+            queues: Vec::new(),
+        };
+        TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
+    }
+
+    /// #1406: a queue that keeps trying a file that keeps failing says so once, not at every
+    /// try; without a running queue each failure is somebody's own try, and is said.
+    #[test]
+    fn a_queue_trying_again_says_the_failure_once() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        app.items = vec![item(1, "two.bin", Status::Error)];
+        app.queues.truncate(1);
+        app.queues[0].items = vec![1];
+        app.queues[0].running = true;
+        app.announce_ends(&ctx, &[], &[1]);
+        assert_eq!(app.announce_pending, [(false, "two.bin".to_owned())]);
+        app.announce_pending.clear();
+        // Counted as `poll` does after the first.
+        app.failures.insert(1, (std::time::Instant::now(), 1));
+        app.announce_ends(&ctx, &[], &[1]);
+        assert!(app.announce_pending.is_empty(), "the queue's next try");
+        app.queues[0].running = false;
+        app.announce_ends(&ctx, &[], &[1]);
+        assert_eq!(app.announce_pending.len(), 1, "started by hand");
+    }
+
+    /// #1406: the words stay in the live region until the next download ends; the same words
+    /// again clear it for one frame, so the change is heard, and aren't lost.
+    #[test]
+    fn the_same_words_clear_the_live_region_for_a_frame_and_are_kept() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        let words = "one.zip finished".to_owned();
+        let end = |ok: bool, name: &str| (ok, name.to_owned());
+        app.announce_pending.push(end(true, "one.zip"));
+        app.take_announce(&ctx);
+        assert_eq!(app.announce_shown, words);
+        assert!(app.announce_pending.is_empty());
+        // The same news again: shown empty for a frame, then the words again.
+        app.announce_pending.push(end(true, "one.zip"));
+        app.take_announce(&ctx);
+        assert!(app.announce_shown.is_empty());
+        assert_eq!(app.announce_pending, [end(true, "one.zip")]);
+        app.take_announce(&ctx);
+        assert_eq!(app.announce_shown, words);
+        assert!(app.announce_pending.is_empty());
+        // Two downloads that ended before a frame are said together, in their order, so
+        // neither is replaced by the next before it is spoken.
+        app.announce_pending.push(end(true, "one.zip"));
+        app.announce_pending.push(end(false, "two.bin"));
+        app.take_announce(&ctx);
+        assert_eq!(app.announce_shown, "one.zip finished; two.bin failed");
+        assert!(app.announce_pending.is_empty());
+    }
+
+    /// #1406: a failure is also said in the download's own progress window, while it isn't known
+    /// yet which window is in front; a finished download in the main window only (its progress
+    /// window closes).
+    #[test]
+    fn a_failure_is_also_said_in_the_downloads_progress_window() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        app.items = vec![
+            item(2, "one.zip", Status::Complete),
+            item(1, "two.bin", Status::Error),
+        ];
+        app.progress.push(crate::progress::Progress::new(1, true));
+        app.announce_ends(&ctx, &[2], &[1]);
+        assert_eq!(app.progress[0].announce, "two.bin failed");
+        assert_eq!(
+            app.announce_pending,
+            [(true, "one.zip".to_owned()), (false, "two.bin".to_owned())]
+        );
     }
 }
 

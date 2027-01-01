@@ -464,6 +464,17 @@ pub struct Progress {
     /// Hidden in the notification area (#63): not shown, its tab and choices kept for when it
     /// comes back (the tray's "Downloads in progress", or the download double-clicked).
     pub hidden: bool,
+    /// What this window's polite live region is to say (#1406): the words a failure set, taken
+    /// into `announce_shown` by the next frame.
+    pub announce: String,
+    /// What this window's polite live region says: a failure keeps this window in front, so the
+    /// main window's own live region is not heard. It stays until the next failure says its own.
+    announce_shown: String,
+    /// When the words set by `announce` may be shown: a failure that comes in the window's
+    /// first frames (a 404 answered at once) would otherwise be written before a reader has
+    /// attached to the new window, and no change would be heard. A moment of the empty node
+    /// first, then the words.
+    announce_at: Option<std::time::Instant>,
     /// A tray shows MDM's icon, so the window can be hidden there (set by the app each frame).
     pub tray: bool,
     /// Options → Downloads → Customize "Download progress" dialog → **Show minimized**
@@ -612,6 +623,9 @@ impl Progress {
             host: None,
             kept: Default::default(),
             hidden: false,
+            announce: String::new(),
+            announce_shown: String::new(),
+            announce_at: None,
             tray: false,
             minimized: false,
             minimized_sent: false,
@@ -1207,6 +1221,42 @@ impl Progress {
             segment_bar(&p, lower, item, drawn.1);
             connections(ui, &p, lower, snap);
         }
+        // A failure is said here, in the window the reader is in (#1406): the download's
+        // progress window keeps the focus when it fails, and a reader (NVDA) takes a live
+        // region's news only from the window in front. The words stay until the next failure
+        // says its own; the same words again clear it for one frame, so the change is heard.
+        // Going again (or done after all): the last failure is no longer true.
+        if self.announce.is_empty() && item.status != Status::Error {
+            self.announce_shown.clear();
+        }
+        if !self.announce.is_empty() && self.announce_at.is_none() {
+            self.announce_at =
+                Some(std::time::Instant::now() + std::time::Duration::from_millis(400));
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(400));
+        }
+        if self
+            .announce_at
+            .is_some_and(|at| std::time::Instant::now() >= at)
+        {
+            self.announce_at = None;
+            let words = std::mem::take(&mut self.announce);
+            if words == self.announce_shown {
+                self.announce_shown.clear();
+                self.announce = words;
+                ui.ctx().request_repaint();
+            } else {
+                self.announce_shown = words;
+            }
+        }
+        // The node is there from the window's first frame, empty: a reader is told when its
+        // text changes, and a node born with the words is no change to hear.
+        winui::readable_live(
+            ui,
+            egui::Rect::from_min_size(o, egui::vec2(1.0, 1.0)),
+            ("progress-announce", item.id),
+            &self.announce_shown,
+        );
         action
     }
 

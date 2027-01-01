@@ -1109,9 +1109,19 @@ enum Press {
     Text(String),
 }
 
+/// The arrows for going back and forward on a menu or the toolbar, in layout order (#4015).
+fn horizontal_arrows() -> (egui::Key, egui::Key) {
+    use egui::Key::{ArrowLeft, ArrowRight};
+    if winui::rtl() {
+        (ArrowRight, ArrowLeft)
+    } else {
+        (ArrowLeft, ArrowRight)
+    }
+}
+
 /// Keys for an open menu (pressed in the main window or in the menu's own windows): Up and Down
-/// move the highlight (Home / End to the first / last), Right opens a submenu or the next menu, Left closes a submenu or opens
-/// the previous menu, Enter or an item's underlined letter runs it, Escape closes a submenu.
+/// move the highlight (Home / End to the first / last), forward opens a submenu or the next menu,
+/// back closes a submenu or opens the previous menu. Enter or an item's letter runs it.
 /// `whole`: the menu has the whole keyboard (a menu: [`takes_keyboard`]); else it takes its keys
 /// as the controls drawn before it leave them, the typed text left (an editable combo's list).
 fn keyboard<C: Clone>(
@@ -1185,6 +1195,7 @@ fn keyboard<C: Clone>(
         return None;
     }
     let mut open_sub = ctx.data(|d| d.get_temp::<usize>(sub_key));
+    let (back, forward) = horizontal_arrows();
     let mut out = None;
     // A letter's key ran an item (or opened a submenu): the text it typed, next, is the same
     // press, not another.
@@ -1255,12 +1266,12 @@ fn keyboard<C: Clone>(
                 hl1 = None;
             }
             egui::Key::Escape => out = Some(PopupResult::Dismissed),
-            egui::Key::ArrowLeft if in_sub => {
+            k if k == back && in_sub => {
                 open_sub = None;
                 hl1 = None;
             }
-            egui::Key::ArrowLeft => out = Some(PopupResult::Neighbor(-1)),
-            egui::Key::ArrowRight => match hl.and_then(|h| level.get(h)) {
+            k if k == back => out = Some(PopupResult::Neighbor(-1)),
+            k if k == forward => match hl.and_then(|h| level.get(h)) {
                 Some(MenuEntry::Sub(_, true, c)) if !in_sub => {
                     open_sub = hl;
                     hl1 = step(c, None, 1);
@@ -3515,11 +3526,7 @@ fn toolbar_keys(
     at: Pos2,
 ) -> Option<ToolbarEvent> {
     use egui::{Key, Modifiers};
-    let (back, on) = if winui::rtl() {
-        (Key::ArrowRight, Key::ArrowLeft)
-    } else {
-        (Key::ArrowLeft, Key::ArrowRight)
-    };
+    let (back, on) = horizontal_arrows();
     let last = n.saturating_sub(1);
     let mut take = |m, key| i.consume_key(m, key);
     if take(Modifiers::NONE, back) {
@@ -5977,6 +5984,51 @@ mod tests {
         let pointer = egui::Id::unique(("popup-sub", "t328")).with("kb");
         ctx.data_mut(|d| d.remove::<(Option<usize>, Option<usize>)>(pointer));
         assert_eq!(pass(true, Vec::new()), (true, None, 0));
+    }
+
+    /// #4015: the menu bar and submenus follow the layout, even if it differs from the language.
+    #[test]
+    fn menu_arrows_follow_the_layout() {
+        use super::PopupResult;
+        use egui::Key::{ArrowLeft, ArrowRight, Enter};
+        // Named here, not in the entries: the text catalog takes a literal there for the app's.
+        let [more, child, next] = ["more", "child", "next"];
+        let entries = [
+            MenuEntry::Sub(more, true, vec![MenuEntry::Item(child, 1, true, false)]),
+            MenuEntry::Item(next, 2, true, false),
+        ];
+        for (rtl, back, forward) in [
+            (true, ArrowRight, ArrowLeft),
+            (false, ArrowLeft, ArrowRight),
+        ] {
+            let _surface = crate::winui::Surface::enter_if(rtl, 0.0, 800.0);
+            let ctx = egui::Context::default();
+            let id = "menu-arrows";
+            let sub_key = egui::Id::unique(("popup-sub", id));
+            let press = |arrow| {
+                let mut result = None;
+                let raw = egui::RawInput {
+                    events: vec![key(arrow, egui::Modifiers::NONE)],
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(raw, |ui| {
+                    result = super::keyboard(ui.ctx(), &entries, sub_key, true);
+                });
+                out.textures_delta.clear();
+                result
+            };
+            super::start_at(&ctx, id, 1);
+            assert!(matches!(press(back), Some(PopupResult::Neighbor(-1))));
+            assert!(matches!(press(forward), Some(PopupResult::Neighbor(1))));
+
+            super::start_at(&ctx, id, 0);
+            assert!(press(forward).is_none(), "{forward:?} should open More");
+            assert_eq!(ctx.data(|d| d.get_temp::<usize>(sub_key)), Some(0));
+            assert!(press(back).is_none(), "{back:?} should close More");
+            assert_eq!(ctx.data(|d| d.get_temp::<usize>(sub_key)), None);
+            assert!(press(forward).is_none());
+            assert!(matches!(press(Enter), Some(PopupResult::Chosen(1))));
+        }
     }
 
     fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {

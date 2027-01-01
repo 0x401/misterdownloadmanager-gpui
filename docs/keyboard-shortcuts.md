@@ -90,7 +90,7 @@ a branch, and **Home** / **End** go to the first / last node.
 | **Alt** + a menu's underlined letter | Open that menu (Windows and Linux) |
 | **Up** / **Down** | Move through an open menu |
 | **Home** / **End** | The first / last item of an open menu |
-| **Left** / **Right** | The menu before / after; in a submenu, **Left** closes it |
+| **Left** / **Right** | Move between menus. **Right** opens a submenu and **Left** returns to its parent. In a right-to-left layout, **Left** opens it and **Right** returns. |
 | **Enter**, or an item's underlined letter | Run the highlighted item |
 | **Esc** | Close the open submenu or drop-down list first, then the menu or dialog |
 | **⌘W** | On a Mac: close the current dialog, or close the main window to the menu bar (follows **Keep running when closing the window** and **Hide the Dock icon when closing the main window**) |

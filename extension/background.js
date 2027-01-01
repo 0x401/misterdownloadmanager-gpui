@@ -4593,14 +4593,15 @@ function selectedText() {
 
 // The web, FTP and magnet addresses written in `text`, each once, in order. What ends one is what
 // ends it in a copied text (the app's transfer.rs, `address_len` and `trim_address`), and also a
-// forum's closing tag ([/url]) and a comma or semicolon before another address. An address shown
-// shortened ("https://x.test/abc…") leads nowhere: left out. `cut`: the text may stop in the
+// forum's closing tag ([/url]) and a comma or semicolon before another address. So an apostrophe is
+// part of it (Don't.mp3), unless it quotes the address or belongs to the word round it. An address
+// shown shortened ("https://x.test/abc…") leads nowhere: left out. `cut`: the text may stop in the
 // middle of an address, so one it ends in is left out too.
 function textAddresses(text, cut = false) {
   const found = new Set();
   const start = /(blob:)?((?:https?|ftps?|ftpes):\/\/|magnet:\?)/gi;
   const starts = /^(?:https?:|ftps?:|ftpes:|magnet:)/i;
-  const ends = /[\s\x00-\x1f\x7f"'<>`{}|\\^“”‘’«»‹›「」『』（）【】《》〈〉，。、；：！？…]/;
+  const ends = /[\s\x00-\x1f\x7f"<>`{}|\\^“”‘’«»‹›「」『』（）【】《》〈〉，。、；：！？…]/;
   // Characters without a width, which pages put in long words to let them break.
   const unseen = /[\u00ad\u200b\u2060\ufeff]/;
   for (let m; (m = start.exec(text)); ) {
@@ -4613,6 +4614,8 @@ function textAddresses(text, cut = false) {
       if (c === "(") round++;
       else if (c === ")" && --round < 0) break;
       else if (c === "[" && text[end + 1] === "/") break;
+      // One right before the address, or what follows, shows that it ends a quoted text.
+      else if (c === "'" && (text[from - 1] === "'" || /^(?:[,;]|\/>)/.test(text.slice(end + 1, end + 3)) || text.endsWith("...", end))) break;
       else if (c === "[") square++;
       else if (c === "]" && --square < 0) break;
       else if (ends.test(c) && !unseen.test(c)) break;
@@ -4623,13 +4626,13 @@ function textAddresses(text, cut = false) {
     if (m[1] || text[end] === "…" || (cut && end === text.length)) continue;
     let url = text.slice(from, end).replace(new RegExp(unseen, "g"), "").replace(/&amp;/g, "&");
     if (/\.{3}$/.test(url)) continue;
-    url = url.replace(/[.,;:!?]+$/, "");
-    // Markdown's closing ** or __, when it opened right before.
-    const mark = text[from - 1];
-    if (mark === "*" || mark === "_" || mark === "~") {
-      while (url.endsWith(mark)) url = url.slice(0, -1);
-      url = url.replace(/[.,;:!?]+$/, "");
-    }
+    // What ends the sentence or the word round it (x.zip', x.zip's, Turkish x.zip'den), and
+    // Markdown's closing ** or __, when it opened right before; in any order.
+    const mark = /[*_~]/.test(text[from - 1]) ? text[from - 1] : "";
+    // Read from its end: `+$` would start again at every sign of a long run of them.
+    const back = [...url].reverse().join("");
+    const [tail] = back.match(new RegExp(`^(?:[.,;:!?${mark}]|\\p{Alphabetic}*')*`, "u"));
+    url = url.slice(0, url.length - tail.length);
     if (/^magnet:/i.test(url)) {
       // A torrent's only (its hash), as the app takes them.
       if (/[?&]xt(?:\.\d+)?=urn:bt[im]h:[a-z0-9]/i.test(url)) found.add(url);

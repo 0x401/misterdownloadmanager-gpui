@@ -111,6 +111,7 @@ fn engine(e: impl std::fmt::Display) -> TorrentError {
 pub const MAX_TORRENT_FILE: u64 = 10 << 20;
 
 /// A .torrent file from disk, at most `MAX_TORRENT_FILE` (a bigger one: `InvalidData`).
+/// Count any trailing bytes towards the limit before dropping them.
 pub fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     let mut bytes = Vec::new();
@@ -123,6 +124,7 @@ pub fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
             "larger than a .torrent file can be",
         ));
     }
+    bytes.truncate(trackers::torrent_bytes(&bytes).len());
     Ok(bytes)
 }
 
@@ -160,23 +162,27 @@ fn check_pieces<B: AsRef<[u8]>>(info: &librqbit::TorrentMetaV1Info<B>) -> Result
     Ok(())
 }
 
-/// A .torrent file's bytes: a torrent, whose pieces librqbit can work with ([`check_pieces`])
-/// and whose names are safe for this system (`names`).
-fn check_bytes(torrent: &[u8]) -> Result<(), TorrentError> {
-    let meta = librqbit::torrent_from_bytes(torrent).map_err(|_| TorrentError::NotATorrent)?;
+/// In-memory sources (including saved sessions) need the same boundary as [`read_file`].
+fn parse_torrent(torrent: &[u8]) -> Result<librqbit::TorrentMetaV1Borrowed<'_>, TorrentError> {
+    librqbit::torrent_from_bytes(trackers::torrent_bytes(torrent))
+        .map_err(|_| TorrentError::NotATorrent)
+}
+
+type ValidatedInfo<'a> = librqbit::ValidatedTorrentMetaV1Info<librqbit::ByteBuf<'a>>;
+
+/// A torrent's hash and file information, after checking that librqbit can work with its
+/// pieces ([`check_pieces`]) and that its names are safe for this system (`names`).
+fn check_bytes(torrent: &[u8]) -> Result<(String, ValidatedInfo<'_>), TorrentError> {
+    let meta = parse_torrent(torrent)?;
     check_pieces(&meta.info.data)?;
-    safe_names(
-        meta.info
-            .data
-            .validate()
-            .map_err(engine)?
-            .iter_file_details(),
-    )
+    let info = meta.info.data.validate().map_err(engine)?;
+    safe_names(info.iter_file_details())?;
+    Ok((meta.info_hash.as_string(), info))
 }
 
 /// A magnet link for a .torrent: its hash, its name and its trackers (`trackers::listed`).
 pub fn magnet_link(torrent: &[u8]) -> Option<String> {
-    let meta = librqbit::torrent_from_bytes(torrent).ok()?;
+    let meta = parse_torrent(torrent).ok()?;
     check_pieces(&meta.info.data).ok()?;
     let enc = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
     let mut link = format!("magnet:?xt=urn:btih:{}", meta.info_hash.as_string());
@@ -192,17 +198,12 @@ pub fn magnet_link(torrent: &[u8]) -> Option<String> {
 /// A .torrent's info hash (as [`Meta::info_hash`] has it) without starting a session, or why MDM
 /// can't add it: a file still being written is `NotATorrent` until it is whole.
 pub fn info_hash_of(torrent: &[u8]) -> Result<String, TorrentError> {
-    check_bytes(torrent)?;
-    let meta = librqbit::torrent_from_bytes(torrent).map_err(|_| TorrentError::NotATorrent)?;
-    Ok(meta.info_hash.as_string())
+    torrent_hash(torrent)
 }
 
 /// Read the safe file list from a saved torrent without starting a session.
 pub fn files_from_bytes(torrent: &[u8]) -> Result<Vec<FileEntry>, TorrentError> {
-    check_bytes(torrent)?;
-    let meta = librqbit::torrent_from_bytes(torrent).map_err(|_| TorrentError::NotATorrent)?;
-    let hash = meta.info_hash.as_string();
-    let info = meta.info.data.validate().map_err(engine)?;
+    let (hash, info) = check_bytes(torrent)?;
     let mut entries: Vec<FileEntry> = info
         .iter_file_details()
         .map(|f| FileEntry {
@@ -228,9 +229,7 @@ pub fn piece_map_file(session_dir: &Path, hash: &str) -> PathBuf {
 /// the session shows ([`Stats::file_done`]), for a torrent out of it. None: not a torrent, or a
 /// map too short for it.
 pub fn file_done_from_map(torrent: &[u8], map: &[u8]) -> Option<Vec<u64>> {
-    check_bytes(torrent).ok()?;
-    let meta = librqbit::torrent_from_bytes(torrent).ok()?;
-    let info = meta.info.data.validate().ok()?;
+    let (_, info) = check_bytes(torrent).ok()?;
     let sizes: Vec<u64> = info.iter_file_details().map(|f| f.len).collect();
     file_done_of(&sizes, info.lengths().default_piece_length().into(), map)
 }
@@ -2592,11 +2591,7 @@ fn other_seeds(tracker_seeders: Option<u32>, finished: bool, peers_seen_seeding:
 }
 
 fn torrent_hash(torrent: &[u8]) -> Result<String, TorrentError> {
-    check_bytes(torrent)?;
-    Ok(librqbit::torrent_from_bytes(torrent)
-        .map_err(|_| TorrentError::NotATorrent)?
-        .info_hash
-        .as_string())
+    Ok(check_bytes(torrent)?.0)
 }
 
 async fn remove_piece_map(map: &Path) {
@@ -4745,6 +4740,77 @@ mod tests {
             ..cfg
         };
         assert_eq!(bootstrap_nodes(&own), ["127.0.0.1:6881"]);
+    }
+
+    /// A site can leave a line break after a complete .torrent (#3933). Its first dictionary
+    /// is the whole torrent, even if another dictionary or arbitrary bytes follow it.
+    #[test]
+    fn torrent_readers_ignore_trailing_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.torrent");
+        let tracker = "https://tracker.example/announce";
+        let mut plain = format!("d8:announce{}:{tracker}", tracker.len()).into_bytes();
+        plain.extend(&torrent_with_pieces(5, 16384, 20)[1..]);
+        let hash = librqbit::torrent_from_bytes(&plain).unwrap().info_hash;
+        for tail in [b"\r\n".as_slice(), b"\xff\0e", b"d8:announce3:bade"] {
+            let bytes = [plain.as_slice(), tail].concat();
+            assert_eq!(info_hash_of(&bytes).unwrap(), hash.as_string());
+            assert_eq!(
+                files_from_bytes(&bytes).unwrap(),
+                files_from_bytes(&plain).unwrap()
+            );
+            assert_eq!(file_done_from_map(&bytes, &[0x80]), Some(vec![5]));
+            assert_eq!(magnet_link(&bytes), magnet_link(&plain));
+            assert_eq!(
+                rename_plugin::original_files(&bytes),
+                [PathBuf::from("a.bin")]
+            );
+            assert_eq!(trackers::listed(&bytes), [tracker]);
+            assert!(!trackers::private(&bytes));
+            assert_eq!(trackers::filter_torrent(&bytes, false).unwrap(), plain);
+            std::fs::write(&path, &bytes).unwrap();
+            assert_eq!(read_file(&path).unwrap(), plain);
+        }
+
+        // Don't repair a missing terminator, skip a bad first dictionary or hide bad pieces.
+        let invalid = [b"de".as_slice(), &plain].concat();
+        assert!(matches!(
+            info_hash_of(&invalid),
+            Err(TorrentError::NotATorrent)
+        ));
+        let mut short = plain;
+        short.pop();
+        short.extend(b"\r\n");
+        assert!(matches!(
+            info_hash_of(&short),
+            Err(TorrentError::NotATorrent)
+        ));
+        assert!(trackers::filter_torrent(&short, false).is_none());
+        let mut bad = torrent_with_pieces(5, 0, 20);
+        bad.extend(b"\r\n");
+        assert!(matches!(info_hash_of(&bad), Err(TorrentError::BadPieces)));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_torrent_with_trailing_data_lists_and_adds_offline() {
+        let tmp = tempfile::tempdir().unwrap();
+        let t = Torrents::start(offline(&tmp.path().join("state")))
+            .await
+            .unwrap();
+        let plain = torrent_with_pieces(5, 16384, 20);
+        let mut bytes = plain.clone();
+        bytes.extend(b"\r\n");
+        let meta = t
+            .metadata(&Source::File(bytes.clone()), Duration::from_secs(5), None)
+            .await
+            .unwrap();
+        assert_eq!(meta.torrent, plain);
+        let hash = t
+            .add(&bytes, &tmp.path().join("out"), None, Vec::new(), true)
+            .await
+            .unwrap();
+        assert_eq!(hash, meta.info_hash);
+        t.stop().await;
     }
 
     #[test]

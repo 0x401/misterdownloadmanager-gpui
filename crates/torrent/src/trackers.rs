@@ -581,20 +581,33 @@ fn tracker_entries(bytes: &[u8]) -> Option<Vec<(&[u8], &[u8])>> {
     Some(entries)
 }
 
+/// Stop at the first complete dictionary (#3933). librqbit expects the input to end there.
+/// Leave incomplete or malformed input for it to reject, and never rewrite the info bytes.
+pub(super) fn torrent_bytes(b: &[u8]) -> &[u8] {
+    &b[..dictionary(b, |_, _| {}).unwrap_or(b.len())]
+}
+
 /// The top-level dictionary's entries: each key and its value's bytes.
 fn top_level(b: &[u8]) -> Option<Vec<(&[u8], &[u8])>> {
+    let mut out = Vec::new();
+    dictionary(b, |key, value| out.push((key, value)))?;
+    Some(out)
+}
+
+/// Visit the entries and return the position just after the closing `e`. String lengths
+/// and nesting determine which `e` ends the dictionary, even inside binary piece hashes.
+fn dictionary<'a>(b: &'a [u8], mut visit: impl FnMut(&'a [u8], &'a [u8])) -> Option<usize> {
     if b.first() != Some(&b'd') {
         return None;
     }
     let mut at = 1;
-    let mut out = Vec::new();
     while *b.get(at)? != b'e' {
         let (key, next) = string(b, at)?;
         let end = skip(b, next, 0)?;
-        out.push((key, &b[next..end]));
+        visit(key, &b[next..end]);
         at = end;
     }
-    (at + 1 == b.len()).then_some(out)
+    Some(at + 1)
 }
 
 /// A string at `at`: its bytes, and where it ends.

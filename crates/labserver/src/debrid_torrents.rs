@@ -672,7 +672,7 @@ pub async fn tb_web_create(headers: HeaderMap, body: Bytes) -> Response {
     tb_ok(json!({"hash": "h", "webdownload_id": id, "auth_id": "a"}))
 }
 
-/// One `mylist` entry: still at it for two polls, then finished with `files`.
+/// One `mylist` entry: `files` is null for two polls, then a list once finished.
 fn tb_item(id: u64, name: &str, polls: u32, dead: bool, files: Vec<Value>) -> Value {
     let done = polls > 2 && !dead;
     let state = if dead {
@@ -684,7 +684,7 @@ fn tb_item(id: u64, name: &str, polls: u32, dead: bool, files: Vec<Value>) -> Va
     };
     json!({"id": id, "name": name, "download_state": state,
         "progress": if done { 1.0 } else { 0.5 }, "download_finished": done,
-        "download_present": done, "error": null, "files": if done { files } else { vec![] }})
+        "download_present": done, "error": null, "files": done.then_some(files)})
 }
 
 /// `GET /tb/v1/api/{webdl,torrents}/mylist?id=`.

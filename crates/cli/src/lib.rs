@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use mdm_engine::download::{ConnStatus, MAX_CONNECTIONS_UNLOCKED, State};
+use mdm_engine::download::{ConnStatus, MAX_CONNECTIONS_UNLOCKED};
 use mdm_engine::{Destination, Download, Options, Proxy, Request};
 use reqwest::header::{COOKIE, HeaderMap, HeaderName, REFERER, USER_AGENT};
 use serde_json::json;
@@ -3226,24 +3226,35 @@ fn build_headers_with(
 /// Print progress until the download ends; Ctrl+C pauses it (state is saved). `json`: one
 /// `progress` line per tick, then `done` or `paused`.
 async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
+    watch_ticks(dl, json, tokio::time::interval(Duration::from_millis(500))).await
+}
+
+async fn watch_ticks(
+    mut dl: Download,
+    json: bool,
+    mut tick: tokio::time::Interval,
+) -> anyhow::Result<()> {
     let started = Instant::now();
     // The bytes a resumed download already has are not this run's: the first sample is the
     // baseline, or they are counted as downloaded in the first half second.
     let mut last = (Instant::now(), dl.snapshot().downloaded);
     let mut speed = 0.0;
-    let mut tick = tokio::time::interval(Duration::from_millis(500));
     // The mirrors' events said so far (#1693).
     let mut said = 0u64;
-    loop {
-        tokio::select! {
-            _ = tick.tick() => {}
+    let (end, result) = loop {
+        // Only progress runs on the clock. Take one last sample when the task finishes,
+        // even if that is well before the next tick (#4041).
+        let result = tokio::select! {
+            result = dl.wait_mut() => Some(result),
+            _ = tick.tick() => None,
             _ = tokio::signal::ctrl_c() => {
                 dl.cancel();
                 if !json {
                     println!("\npausing…");
                 }
+                None
             }
-        }
+        };
         let s = dl.snapshot();
         let dt = last.0.elapsed().as_secs_f64().max(1e-3);
         let inst = s.downloaded.saturating_sub(last.1) as f64 / dt;
@@ -3296,17 +3307,13 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
             );
             std::io::stdout().flush().ok();
         }
-        if !matches!(
-            s.state,
-            State::Probing | State::Downloading | State::Completing
-        ) {
-            break;
+        if let Some(result) = result {
+            break (s, result);
         }
-    }
+    };
     if !json {
         println!();
     }
-    let end = dl.snapshot();
     let file = end.file.clone();
     // Where the bytes came from (#1693).
     if !end.mirrors.is_empty() {
@@ -3340,7 +3347,7 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
             }
         }
     }
-    match dl.wait().await {
+    match result {
         Ok(out) => {
             let secs = started.elapsed().as_secs_f64();
             // The server's own checksum didn't match (#2064): kept, and said.
@@ -3531,6 +3538,44 @@ fn torrent_source(s: &str) -> anyhow::Result<mdm_torrent::Source> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #4041: the download ends between samples. Give the next tick a minute so a slow
+    /// machine can finish the test without having to beat the real half-second interval.
+    #[tokio::test]
+    async fn a_download_finishes_without_another_progress_tick() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/small", server.local_addr().unwrap());
+        let reply = tokio::spawn(async move {
+            let (mut stream, _) = server.accept().await.unwrap();
+            let mut lines = BufReader::new(&mut stream).lines();
+            while let Some(line) = lines.next_line().await.unwrap() {
+                if line.is_empty() {
+                    break;
+                }
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc")
+                .await
+                .unwrap();
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("small");
+        let req = Request {
+            url: url.parse().unwrap(),
+            headers: HeaderMap::new(),
+            dest: Destination::File(path.clone()),
+        };
+        let mut tick = tokio::time::interval(Duration::from_secs(60));
+        tick.tick().await;
+        let dl = Download::start(req, Options::default());
+        tokio::time::timeout(Duration::from_secs(10), watch_ticks(dl, true, tick))
+            .await
+            .expect("the engine finished but the command waited for a progress tick")
+            .unwrap();
+        reply.await.unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), b"abc");
+    }
 
     /// `video-get`'s options, as typed.
     fn video_get(args: &[&str]) -> Result<Cmd, clap::Error> {

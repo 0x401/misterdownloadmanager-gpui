@@ -2490,8 +2490,14 @@ impl Download {
         }
     }
 
-    pub async fn wait(self) -> Result<Outcome, Error> {
-        match self.task.await {
+    pub async fn wait(mut self) -> Result<Outcome, Error> {
+        self.wait_mut().await
+    }
+
+    /// Like [`Self::wait`], but borrow the task so a `select!` can still take snapshots and
+    /// cancel the download. Safe to drop between polls. Take the result only once.
+    pub async fn wait_mut(&mut self) -> Result<Outcome, Error> {
+        match (&mut self.task).await {
             Ok(r) => r,
             Err(e) if e.is_cancelled() => Err(Error::Cancelled),
             Err(e) => std::panic::resume_unwind(e.into_panic()),

@@ -318,10 +318,10 @@ to the same view in `background.js`.
 The host serves only MDM's own extension. Its IDs are in one place, `mdm_ipc::extension`
 (`crates/ipc/src/extension.rs`): the unpacked copy's (`UNPACKED_ID`, from the manifest's public
 key), the Chrome Web Store's (`STORE_ID`, signed with the store's own key: `pack.ps1` leaves the
-manifest's key out of the store's copy), the Firefox add-on's (`FIREFOX_ID`) and its
-addons.mozilla.org page; the Edge and Opera stores' are placeholders, never served, until the
-extension is listed there. The host writes each browser's manifest with those IDs, and the app
-offers the store's copy (Add to Chrome, Add to Firefox) before the unpacked one.
+manifest's key out of the store's copy), Microsoft Edge Add-ons' (`EDGE_STORE_ID`), the Firefox
+add-on's (`FIREFOX_ID`) and its addons.mozilla.org page; the Opera store's is a placeholder, never
+served, until the extension is listed there. The host writes each browser's manifest with those IDs, and the app
+offers the store's copy (Chrome's, Edge's or Firefox's own) before the unpacked one.
 
 ## Remote control
 

@@ -10091,11 +10091,12 @@ impl App {
             page,
             private: cmd.private,
         };
-        let Some(id) = crate::freshlink::waiting_for(&self.items, &offer) else {
+        let refreshing = |id| self.refresh_addrs.iter().any(|r| r.id == id);
+        let Some(id) = crate::freshlink::waiting_for(&self.items, &offer, refreshing) else {
             return false;
         };
         let source = crate::refreshdlg::Source::Browser(Box::new(cmd.clone()));
-        if self.refresh_addrs.iter().any(|r| r.id == id) {
+        if refreshing(id) {
             self.start_refresh_check(id, url.clone(), source, ctx);
             return true;
         }
@@ -33083,14 +33084,15 @@ mod fresh_address_tests {
             app.poll(&ctx);
         };
 
-        // Same expired URL from clipboard is rejected immediately.
+        // A stable address may work again. This one still answers 403.
         app.start_refresh_check(
             1,
             old_url.clone(),
             crate::refreshdlg::Source::Clipboard,
             &ctx,
         );
-        assert!(!app.refresh_addrs[0].is_checking());
+        assert!(app.refresh_addrs[0].is_checking());
+        wait_check(&mut app);
         assert!(app.refresh_addrs[0].error().is_some());
         assert_eq!(get(&app, 1).url, old_url);
 
@@ -33181,6 +33183,57 @@ mod fresh_address_tests {
                 again <= overlap,
                 "asked again for {again} bytes: {:?}",
                 e.range
+            );
+        }
+    }
+
+    /// #4102: a site can renew the download behind a stable public address. Only an open
+    /// Refresh window can take that address again, and only after checking the response.
+    #[test]
+    fn refresh_rechecks_the_same_address_before_resuming() {
+        let rt = &runtime();
+        let s = rt.block_on(LabServer::start(Config::default())).unwrap();
+        let port = s.addr().port();
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("data.bin");
+        let (mut item, mut saved) = expired_row(rt, &s, &dest);
+        // The saved row names the stable address, not the expired redirect.
+        let stable = format!("http://127.0.0.1:{port}/gen/{SIZE}/data.bin?seed={SEED}");
+        item.url = stable.parse().unwrap();
+        saved.url = item.url.clone();
+        saved.write(&state_path(&dest)).unwrap();
+        item.page = None;
+        let mut app = app_with(rt, vec![item]);
+        let ctx = egui::Context::default();
+        let cmd = browser(&stable, SIZE, port);
+        let url = get(&app, 1).url.clone();
+        assert!(!app.take_fresh_address(&url, &cmd, &ctx));
+        app.run(Cmd::RefreshAddress, Some(1), &ctx);
+        s.clear_log();
+        app.handle_command(cmd, &ctx);
+        assert!(app.refresh_addrs[0].is_checking(), "check the same URL");
+        assert!(get(&app, 1).waits_for_address);
+        let end = Instant::now() + Duration::from_secs(30);
+        while get(&app, 1).status != Status::Complete {
+            assert!(
+                Instant::now() < end,
+                "resume failed: {:?}",
+                get(&app, 1).error
+            );
+            app.poll(&ctx);
+            // sleep-ok: yield between status polls until completion or the deadline.
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(app.items.len(), 1);
+        assert!(app.refresh_addrs.is_empty());
+        let mut want = vec![0; SIZE as usize];
+        content::fill(SEED, 0, &mut want);
+        assert!(std::fs::read(&dest).unwrap() == want, "content mismatch");
+        for e in s.log() {
+            let again = on_disk(e.range.as_deref(), &saved);
+            assert!(
+                again <= Options::default().verify_overlap,
+                "reread {again} bytes"
             );
         }
     }

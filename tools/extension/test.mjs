@@ -3578,6 +3578,7 @@ function samplePage(html) {
     "reddit.html": ["https://sh.reddit.com/"],
     "linkedin.html": ["https://linkedin.com/feed/foryou/"],
     "facebook.html": ["https://web.facebook.com/", "https://m.facebook.com/"],
+    "threads.html": ["https://www.threads.net/", "https://www.threads.com/@sample.user.a"],
   };
   let checked = 0;
   for (const file of pages) {
@@ -3773,6 +3774,7 @@ function samplePage(html) {
     /^https?:\/\/vimeo\.com\/(\d+)(?:\/[\da-f]{10})?$/,
     /^https?:\/\/www\.dailymotion\.com\/video\/([^/?_&#]+)/,
     /^https?:\/\/(?:www\.)?douyin\.com\/video\/([0-9]+)/,
+    /^https?:\/\/(?:www\.)?threads\.(?:com|net)\/(?:@[\w.]+\/post|t)\/[\w-]{5,}/,
   ];
   const dir = new URL("feeds/", import.meta.url);
   let checked = 0;
@@ -3823,6 +3825,8 @@ function samplePage(html) {
   assert.equal(videos(calls).at(-1).url, "https://fb.watch/sAmPlE7x/");
   await message(listeners, { type: "video", url: "https://x.com/someone/status/1", src: "" }, at("https://twitter.com/home"));
   assert.equal(videos(calls).at(-1).url, "https://x.com/someone/status/1");
+  await message(listeners, { type: "video", url: "https://www.threads.com/@someone/post/DSampleCode1", src: "" }, at("https://www.threads.net/"));
+  assert.equal(videos(calls).at(-1).url, "https://www.threads.com/@someone/post/DSampleCode1");
   // Another site's address named by a page is not taken: the page's own goes, as before.
   await message(listeners, { type: "video", url: "https://elsewhere.test/v/1", src: "" }, at("https://news.test/story"));
   assert.equal(videos(calls).at(-1).url, "https://news.test/story");
@@ -5663,10 +5667,10 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       const document = { querySelectorAll: (sel) => (sel === "video" ? { length: videos } : []), querySelector: () => null };
       return new Function("location", "document", body)({ href }, document)(v);
     };
-    for (const page of ["https://www.facebook.com/", "https://www.facebook.com/watch/", "https://x.com/home", "https://www.linkedin.com/feed/", "https://www.instagram.com/", "https://www.reddit.com/", "https://www.reddit.com/r/videos/", "https://www.youtube.com/", "https://www.youtube.com/@channel/videos", "https://www.tiktok.com/foryou"]) {
+    for (const page of ["https://www.facebook.com/", "https://www.facebook.com/watch/", "https://x.com/home", "https://www.linkedin.com/feed/", "https://www.instagram.com/", "https://www.threads.com/", "https://www.threads.com/@sample.user", "https://www.threads.net/", "https://www.reddit.com/", "https://www.reddit.com/r/videos/", "https://www.youtube.com/", "https://www.youtube.com/@channel/videos", "https://www.tiktok.com/foryou"]) {
       assert.equal(feedOf(page), true, `a feed: ${page}`);
     }
-    for (const page of ["https://www.youtube.com/watch?v=abc", "https://www.youtube.com/shorts/abc", "https://www.facebook.com/watch/?v=1234567", "https://www.facebook.com/reel/1234567", "https://x.com/someone/status/123", "https://www.reddit.com/r/videos/comments/abc/title/", "https://www.instagram.com/p/AbCdEf1/", "https://vimeo.com/123456", "https://www.youtube-nocookie.com/embed/abc"]) {
+    for (const page of ["https://www.youtube.com/watch?v=abc", "https://www.youtube.com/shorts/abc", "https://www.facebook.com/watch/?v=1234567", "https://www.facebook.com/reel/1234567", "https://x.com/someone/status/123", "https://www.reddit.com/r/videos/comments/abc/title/", "https://www.instagram.com/p/AbCdEf1/", "https://www.threads.com/@sample.user/post/DSampleCode1", "https://www.threads.com/@sample.user/post/DSampleCode1/media", "https://www.threads.net/t/DSampleCode1/", "https://vimeo.com/123456", "https://www.youtube-nocookie.com/embed/abc"]) {
       assert.equal(feedOf(page), false, `a video's own page: ${page}`);
     }
     assert.equal(feedOf("https://social.example/@me", { feed: true }), true, "any site's role=\"feed\"");
@@ -5697,16 +5701,18 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     };
     // The reel on its own page, muted and looping, short or not yet known (a MediaSource before
     // its first part); the same on a post's page, a Short's, a Facebook reel's.
-    for (const page of ["https://www.instagram.com/reels/DSampleReel1/", "https://www.instagram.com/reel/DSampleReel1/", "https://www.instagram.com/sample.account/reel/DSampleReel1/", "https://www.instagram.com/p/DSampleCode1/", "https://www.youtube.com/shorts/abc", "https://www.facebook.com/reel/1234567"]) {
+    for (const page of ["https://www.instagram.com/reels/DSampleReel1/", "https://www.instagram.com/reel/DSampleReel1/", "https://www.instagram.com/sample.account/reel/DSampleReel1/", "https://www.instagram.com/p/DSampleCode1/", "https://www.threads.com/@sample.user/post/DSampleCode1", "https://www.threads.com/@sample.user/post/DSampleCode1/media", "https://www.threads.net/t/DSampleCode1/", "https://www.youtube.com/shorts/abc", "https://www.facebook.com/reel/1234567"]) {
       assert.equal(decorativeOn(page), false, `a short muted loop on its own page: ${page}`);
       assert.equal(decorativeOn(page, { duration: NaN }), false, `before its length is known: ${page}`);
     }
     // In a feed: a post's clip the site names is the post's; one nothing names stays a picture.
     assert.equal(decorativeOn("https://www.instagram.com/", {}, { post: "/p/DSampleCode1/" }), false, "a post's clip in Instagram's feed");
     assert.equal(decorativeOn("https://www.instagram.com/"), true, "a loop Instagram's feed names nothing for");
+    assert.equal(decorativeOn("https://www.threads.com/", {}, { post: "/@sample.user/post/DSampleCode1" }), false, "a post's clip in Threads' feed");
+    assert.equal(decorativeOn("https://www.threads.com/"), true, "a loop Threads' feed names nothing for");
     assert.equal(decorativeOn("https://www.youtube.com/", {}, { videos: 3 }), true, "a muted loop on YouTube's home");
     // Any other site's short muted loop without controls: a background, an animated picture.
-    for (const page of ["https://shop.example.test/", "https://news.example/article/1", "https://www.instagram.example/reels/DSampleReel1/"]) {
+    for (const page of ["https://shop.example.test/", "https://news.example/article/1", "https://www.instagram.example/reels/DSampleReel1/", "https://www.threads.example/@sample.user/post/DSampleCode1"]) {
       assert.equal(decorativeOn(page), true, `a decorative loop: ${page}`);
       assert.equal(decorativeOn(page, { duration: NaN }), true, `a decorative loop, its length not known: ${page}`);
     }
@@ -5715,6 +5721,57 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       assert.equal(decorativeOn("https://shop.example.test/", video), false, `a video ${what} is no moving picture`);
     }
     ok("video.js: a reel on its own page (muted, looping, short) gets the button; a decorative loop doesn't");
+  }
+  // Threads (#2730): a post sits 21 levels above its <video> inside data-pressable-container,
+  // with replies beside it on a post's own page, and a plain .mp4 currentSrc is kept because
+  // yt-dlp has no Threads extractor (while yt-dlp sites like Instagram still drop it in favour of
+  // the post's lookup).
+  {
+    const source = readText("../../extension/video.js");
+    const start = source.indexOf("function videoPage(v) {");
+    const end = source.indexOf("// ---- the video's own address: end.");
+    const descStart = source.indexOf("function describe(v, r) {");
+    const descEnd = source.indexOf("\n  // The video just went from under the button", descStart);
+    assert.ok(descStart > 0 && descEnd > descStart, "video.js has describe()");
+    const describeOn = (href, doc, v) => {
+      const location = new URL(href);
+      const body = `
+        const host = location.hostname;
+        const mediaOf = (x) => x;
+        const playedFacts = () => ({ alone: false });
+        ${source.slice(start, end)}
+        ${source.slice(descStart, descEnd)}
+        return describe;
+      `;
+      return new Function("location", "document", body)(location, doc)(v, { left: 0, top: 0, width: 400, height: 300 });
+    };
+    const { document: tDoc, videos: tVideos } = samplePage(readText(new URL("feeds/threads.html", import.meta.url)));
+    tVideos[0].currentSrc = "https://cdn.example/clip.mp4";
+    const tDesc = describeOn("https://www.threads.com/", tDoc, tVideos[0]);
+    assert.equal(tDesc.url, "https://www.threads.com/@sample.user.a/post/DSampleCode1", "Threads feed names the post");
+    assert.equal(tDesc.src, "https://cdn.example/clip.mp4", "Threads keeps a plain .mp4 file in the feed");
+    tVideos[0].currentSrc = "blob:https://www.threads.com/1";
+    const tBlob = describeOn("https://www.threads.com/", tDoc, tVideos[0]);
+    assert.equal(tBlob.url, "https://www.threads.com/@sample.user.a/post/DSampleCode1", "Threads blob video still names the post");
+    assert.equal(tBlob.src, "", "a blob: video has no plain file src");
+    assert.equal(tBlob.blob, "blob:https://www.threads.com/1");
+    // Instagram still drops a plain file beside a named post (yt-dlp handles its qualities).
+    const { document: igDoc, videos: igVideos } = samplePage(readText(new URL("feeds/instagram.html", import.meta.url)));
+    igVideos[0].currentSrc = "https://cdn.example/preview.mp4";
+    const igDesc = describeOn("https://www.instagram.com/", igDoc, igVideos[0]);
+    assert.equal(igDesc.url, "https://www.instagram.com/p/DSampleCode1/");
+    assert.equal(igDesc.src, "", "Instagram drops plain file beside a post yt-dlp reads");
+    // On a Threads post's own /media page: a reply's video names the reply, while a lightbox
+    // video outside any post container falls back to the page itself.
+    const postPage = "https://www.threads.com/@sample.user.a/post/DSampleCode1/media";
+    const { document: pDoc, videos: pVideos } = samplePage(`<html><head><meta name="mdm-page" content="${postPage}"></head><body>
+      <div data-pressable-container="true"><a href="/@sample.reply/post/DReplyCode1"><time>2h</time></a><video></video></div>
+      <div role="dialog"><video></video></div>
+    </body></html>`);
+    const vp = videoPageOn(new URL(postPage), pDoc);
+    assert.equal(vp(pVideos[0]), "https://www.threads.com/@sample.reply/post/DReplyCode1", "a reply video names the reply");
+    assert.equal(vp(pVideos[1]), postPage, "the lightbox video on /media keeps the post's page");
+    ok("video.js: Threads posts (21 levels deep, replies, /media lightbox) keep plain .mp4 files and name blob: videos");
   }
   ok("video.js: the qualities' menu follows a lookup one question at a time for a minute; rows as text, the user's own clicks and keys; its words, #703's early look-up, #741's moves");
 }

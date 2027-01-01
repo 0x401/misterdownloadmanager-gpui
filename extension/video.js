@@ -431,14 +431,15 @@
   };
 
   // The links in a container (the container itself when it is one), as addresses, with whether
-  // each holds a <time> (a timestamp link: a post's own permalink) and its href as written.
+  // each holds a <time> (a timestamp link: a post's own permalink), its href as written and the
+  // link itself.
   function linksIn(node, sel = "a[href]") {
     const found = [];
     const own = node.localName === "a" ? [node] : [];
     for (const a of [...own, ...(node.querySelectorAll ? node.querySelectorAll(sel) : [])]) {
       const raw = a.getAttribute && a.getAttribute("href");
       const u = linkTo(raw);
-      if (u && /^https?:$/.test(u.protocol)) found.push({ u, raw, time: Boolean(a.querySelector && a.querySelector("time")) });
+      if (u && /^https?:$/.test(u.protocol)) found.push({ a, u, raw, time: Boolean(a.querySelector && a.querySelector("time")) });
     }
     return found;
   }
@@ -734,6 +735,39 @@
         return { sure, maybe: new Map() };
       },
       own: (u) => /^(?:\/[\w.]+)?\/(?:p|tv|reels?)\/[\w-]{5,}|^\/stories\/[^/]+\/\d/.test(u.pathname),
+    },
+    {
+      // A Threads post sits ~21 levels above its <video> inside data-pressable-container="true"
+      // (past nearest()'s default 16-level walk), with its timestamp link (/@<user>/post/<code>)
+      // at level 20 and sibling self-reply posts in the wrapper above it. A quoted post has its own
+      // pressable container nearer the video. Keep a direct progressive .mp4 file beside the post
+      // (`keepFile`): yt-dlp has no Threads extractor yet, and feed players often serve a plain
+      // MP4 directly.
+      hosts: /^threads\.(?:com|net)$/,
+      embed: (u) => /^\/(?:@[\w.]+\/post|t)\/[\w-]{5,}\/embed\/?$/.test(u.pathname),
+      keepFile: true,
+      find(v) {
+        const top = postAround(v, "data-pressable-container");
+        return nearest(v, (node) => this.read(node, top), top);
+      },
+      // `top`: the video's own post. A link in another one's container below it is the post it
+      // quotes, whose name isn't this video's.
+      read(node, top) {
+        const sure = new Map();
+        const maybe = new Map();
+        for (const { a, u, time } of linksIn(node)) {
+          if (top && postAround(a, "data-pressable-container") !== top) continue;
+          if (!/(^|\.)threads\.(?:com|net)$/.test(u.hostname)) continue;
+          let m;
+          if ((m = /^\/@([\w.]+)\/post\/([\w-]{5,})/.exec(u.pathname))) {
+            (time ? sure : maybe).set(m[2], `${location.origin}/@${m[1]}/post/${m[2]}`);
+          } else if ((m = /^\/t\/([\w-]{5,})/.exec(u.pathname))) {
+            (time ? sure : maybe).set(m[1], `${location.origin}/t/${m[1]}`);
+          }
+        }
+        return { sure, maybe };
+      },
+      own: (u) => /^\/(?:@[\w.]+\/post|t)\/[\w-]{5,}/.test(u.pathname),
     },
     {
       // A post (shreddit-post, old Reddit's .thing) names its permalink in its attributes; its
@@ -2896,7 +2930,8 @@ button:focus-visible { outline: none; }
     // Its own plain file (not a stream the page assembles, blob:). Not beside a post a big site's
     // reader knows (#689): the app would take the file over the post, its title and qualities.
     const file = /^https?:/i.test(m.currentSrc || "") ? m.currentSrc : "";
-    const post = Boolean(url) && url !== location.href && SITES.some((s) => s.hosts.test(siteName(host)));
+    const site = SITES.find((s) => s.hosts.test(siteName(host)));
+    const post = Boolean(url) && url !== location.href && Boolean(site) && !site.keepFile;
     // A YouTube player embedded under the page's layer (#1965): its video is another site's, and
     // nothing the page itself plays or wrote is it.
     const embed = Boolean(embeddedYouTube(v));

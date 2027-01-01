@@ -995,8 +995,19 @@ pub(crate) fn run_host(
     match status {
         Some(s) if s.success() => Ok(said),
         Some(s) => Err(format!("{} {arg}: {s}: {said}", host.display())),
-        None => Err(format!("{} {arg}: no answer in {limit:?}", host.display())),
+        None => Err(no_answer(host, arg, limit, &said)),
     }
+}
+
+/// The helper was ended after `limit`: how far it had come (it says each browser's folder once it
+/// is done with it), so a report's log tells which one it was waiting for (#3514).
+fn no_answer(host: &std::path::Path, arg: &str, limit: Duration, said: &str) -> String {
+    let far = if said.is_empty() {
+        "nothing done before".to_owned()
+    } else {
+        format!("done before: {said}")
+    };
+    format!("{} {arg}: no answer in {limit:?} ({far})", host.display())
 }
 
 /// This copy runs from a folder that is deleted later (#818): an archive run without extracting
@@ -1416,6 +1427,23 @@ fn refused_check(refused: &Refused) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #3514: a set-up ended for taking too long says how far it came.
+    #[test]
+    fn a_set_up_that_is_ended_says_how_far_it_came() {
+        let said = |s: &str| {
+            let host = std::path::Path::new("host");
+            no_answer(host, "--register", Duration::from_secs(20), s)
+        };
+        assert_eq!(
+            said(""),
+            "host --register: no answer in 20s (nothing done before)"
+        );
+        assert_eq!(
+            said("registered it in /a"),
+            "host --register: no answer in 20s (done before: registered it in /a)"
+        );
+    }
 
     /// #3620: the helper started as Chrome and Edge start it, through ComSpec's program and two
     /// named pipes. A start script stands in for it: one that answers, one that ends first, one

@@ -16025,7 +16025,10 @@ impl App {
                 .iter()
                 .find(|i| i.id == *id)
                 .and_then(|i| i.snap.as_ref())
-                && let Some(symptom) = snap.failure.as_ref().and_then(crate::netcheck::of_engine)
+                && let Some(symptom) = snap
+                    .failure
+                    .as_ref()
+                    .and_then(|e| crate::netcheck::of_download(e, &snap.url))
             {
                 self.netcheck.failed(Some(*id), &snap.url, symptom);
             }
@@ -16625,12 +16628,17 @@ impl App {
         }
     }
 
+    /// A finished download's window is made by a pass of the main window's UI, which a window out
+    /// of sight (minimized, covered, hidden) runs only when asked.
     #[cfg(target_os = "macos")]
     fn wake_completion_window(&self) {
-        if self.hidden && !self.headless {
-            crate::unix::macos_unhide_app();
-            self.ui_ctx.request_ui_pass(egui::ViewportId::ROOT);
+        if self.headless {
+            return;
         }
+        if self.hidden {
+            crate::unix::macos_unhide_app();
+        }
+        self.ui_ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// Where a group's download stands (#766): running, or waiting in a running queue for its
@@ -19529,6 +19537,9 @@ impl App {
                 false
             }
         });
+        if came.is_empty() {
+            return;
+        }
         for (dup, dest, gone, waiting) in came {
             for pending in waiting {
                 self.gone_known = Some((dup, dest.clone(), gone));
@@ -19536,6 +19547,14 @@ impl App {
             }
             self.gone_known = None;
         }
+        // What waited may open its window now (Download File Info, the duplicate question), some
+        // time after its command: a hidden app is unhidden and a pass of the main window's UI
+        // asked for, as at the command (`tick`).
+        #[cfg(all(target_os = "macos", not(test)))]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// "Duplicate download link" about `dup`, for `pending`. One question at a time; the others
@@ -20441,9 +20460,13 @@ impl App {
     /// saved place then follows (`remember_layout`). A maximized window already fills the
     /// new screen, and a minimized one's rect is its taskbar icon's: neither is moved, and
     /// a minimized one's last area is kept, so a change made while it was minimized is
-    /// followed when it comes back. Where the work area isn't known (macOS, native
-    /// Wayland) nothing is done, as in `fit_window`.
+    /// followed when it comes back. Where the work area isn't known (native
+    /// Wayland) nothing is done, as in `fit_window`; nor on macOS, which keeps windows on the
+    /// screen itself, and whose work area changes with the Dock too.
     fn follow_screen(&mut self, ctx: &egui::Context) {
+        if cfg!(target_os = "macos") {
+            return;
+        }
         let (outer, maximized, minimized) = ctx.input(|i| {
             let v = i.viewport();
             (v.outer_rect, v.maximized, v.minimized)
@@ -24023,6 +24046,50 @@ fn main_minimized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().minimized == Some(true))
 }
 
+/// How long the main window must read back from the Dock ([`say_it_is_back`]): longer than its way
+/// there, on which AppKit doesn't call it minimized yet.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const BACK_FOR: Duration = Duration::from_secs(1);
+
+/// macOS: egui says the main window is minimized, as MDM last asked, and doesn't read it again
+/// (egui#3494), so a window that came back by itself (its picture in the Dock clicked, MDM unhidden)
+/// was drawn no more: it kept the picture it had when it was minimized. Once AppKit says
+/// for [`BACK_FOR`] that it isn't minimized (`system`; it says so while the window is still
+/// on its way to the Dock too), egui is told. Unknown (no such window): nothing is.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn say_it_is_back(ctx: &egui::Context, system: Option<bool>, now: Instant) {
+    let id = egui::Id::unique("main-is-back-since");
+    let stale = system == Some(false) && ctx.input(|i| i.viewport().minimized == Some(true));
+    if !stale {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        return;
+    }
+    let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || now));
+    let left = BACK_FOR.saturating_sub(now.duration_since(since));
+    if left.is_zero() {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        ctx.send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Minimized(false),
+        );
+        ctx.request_repaint_of(egui::ViewportId::ROOT);
+    } else {
+        ctx.request_repaint_after(left);
+    }
+}
+
+/// With the main window out of sight, the windows the clock opens (Download complete, a limit's
+/// notice, Download File Info for a copied link, an update) are made by a pass of its UI, which
+/// egui runs then only when asked: every 2 s, as the clock repaints. Out of sight is minimized,
+/// or, as macOS says it, covered: minimized to the Dock, behind other windows, on another desktop
+/// or hidden (macOS's `minimized` isn't read again while running, egui#3494). Those windows
+/// waited there until MDM was opened from the Dock.
+fn open_out_of_sight(ctx: &egui::Context) {
+    if ctx.input(|i| i.viewport().visible() == Some(false)) {
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
+    }
+}
+
 /// The desktop list's rows, made as the list draws them (`list::Rows`, #2726): the rows on
 /// screen, not one for every download at every frame.
 struct ListRows<'a> {
@@ -24156,6 +24223,12 @@ impl App {
         // nobody (#1126, #1481).
         let windows = ctx.input(|i| i.raw.viewports.len());
         let down = !self.hidden && main_minimized(ctx);
+        #[cfg(target_os = "macos")]
+        say_it_is_back(
+            ctx,
+            crate::unix::macos_window_miniaturized(crate::MAIN_TITLE),
+            Instant::now(),
+        );
         // MDM started again (a lost graphics card) opens the window as it is now.
         crate::renderer::note_window(self.hidden, down);
         let minimized = down && windows <= 1;
@@ -24328,12 +24401,7 @@ impl App {
             );
             crate::crash::step(crate::crash::Step::Torrents);
             self.torrent_tick();
-            // Minimized, the windows these open (Download complete, a limit's notice, Download
-            // File Info for a copied link, an update) are made by a pass of the main window's
-            // UI, which egui runs then only when asked: every 2 s, as the clock repaints.
-            if ctx.input(|i| i.viewport().minimized == Some(true)) {
-                ctx.request_ui_pass(egui::ViewportId::ROOT);
-            }
+            open_out_of_sight(ctx);
         }
         // Windows waiting for the user (#1773): the system is asked again, and once back they
         // show one by one, by passes of the main window's UI (asked for: a minimized or hidden
@@ -31326,6 +31394,100 @@ mod start_disk_tests {
             app.setup.is_some(),
             "opening the window must offer language setup"
         );
+    }
+
+    /// The clock's windows (Download complete, a copied link's Download File Info) open with the
+    /// main window out of sight: minimized, or covered as macOS says it of a window in the Dock,
+    /// behind others or hidden. There they waited until MDM was opened from the Dock (#2735).
+    #[test]
+    fn the_clocks_windows_open_with_the_main_window_out_of_sight() {
+        let asks = |minimized: bool, occluded: Option<bool>| {
+            let ctx = egui::Context::default();
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    occluded,
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| open_out_of_sight(ui.ctx()));
+            out.textures_delta.clear();
+            ctx.take_ui_pass_request(egui::ViewportId::ROOT)
+        };
+        assert!(asks(false, Some(true)), "covered, in the Dock or hidden");
+        assert!(asks(true, None), "minimized");
+        assert!(!asks(false, Some(false)), "in sight: its own passes run");
+        assert!(!asks(false, None));
+    }
+
+    /// A main window that came back from the Dock by itself is told to egui, which still says
+    /// minimized and draws it no more (#2735): once it has been back a moment, never while it is
+    /// on its way to the Dock, in it, or unknown.
+    #[test]
+    fn a_main_window_that_came_back_by_itself_is_drawn_again() {
+        let ctx = egui::Context::default();
+        let told = |minimized: bool, system: Option<bool>, now: Instant| {
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| say_it_is_back(ui.ctx(), system, now));
+            out.textures_delta.clear();
+            out.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::Minimized(false))
+        };
+        let start = Instant::now();
+        let later = start + BACK_FOR;
+        assert!(!told(true, Some(false), start), "still on its way, maybe");
+        assert!(!told(true, Some(true), later), "in the Dock");
+        assert!(!told(true, Some(false), later), "from the start again");
+        assert!(told(true, Some(false), later + BACK_FOR), "back");
+        let late = later + 5 * BACK_FOR;
+        for (minimized, system) in [(false, Some(false)), (true, None)] {
+            assert!(!told(minimized, system, late));
+            assert!(!told(minimized, system, late + BACK_FOR));
+        }
+    }
+
+    /// A download added again whose finished file was looked at first opens its window when the
+    /// look answers, even with the main window out of sight: a pass of its UI is asked for then,
+    /// not only at the command.
+    #[test]
+    fn an_add_that_waited_for_a_look_opens_its_window_out_of_sight() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.bin");
+        std::fs::write(&a, b"here").unwrap();
+        let mut app = app_with(vec![row(1, a, Status::Complete)]);
+        app.settings.duplicate_action = 0;
+        let ctx = egui::Context::default();
+        app.apply_gone_looks(&ctx);
+        assert!(
+            !ctx.take_ui_pass_request(egui::ViewportId::ROOT),
+            "no look: nothing asked at each frame"
+        );
+        let add = ipc::Command {
+            url: Some(address("a.bin").to_string()),
+            ..Default::default()
+        };
+        app.handle_command(add, &ctx);
+        assert_eq!(app.gone_looks.len(), 1);
+        ctx.take_ui_pass_request(egui::ViewportId::ROOT);
+        let look = &mut app.gone_looks[0];
+        let gone = look.answer.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (tx, answer) = std::sync::mpsc::channel();
+        tx.send(gone).unwrap();
+        look.answer = answer;
+        app.apply_gone_looks(&ctx);
+        assert!(app.gone_looks.is_empty());
+        assert!(app.duplicate.is_some(), "the duplicate question");
+        assert!(ctx.take_ui_pass_request(egui::ViewportId::ROOT));
     }
 
     #[test]

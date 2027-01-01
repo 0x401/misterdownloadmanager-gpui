@@ -9124,6 +9124,9 @@ pub mod caption {
         metro: Option<f32>,
         /// Keep the faces inside a system border over the window's edge ([`border_room`]).
         clear_border: bool,
+        /// The buttons at the bar's start, from there Close, Minimize, Maximize: Mac OS X's look
+        /// on a Mac, whose windows all have them there ([`places`]).
+        leading: bool,
     }
 
     /// The active theme's layout, from its chrome (`crate::chromespec`).
@@ -9163,6 +9166,7 @@ pub mod caption {
             hang: b.place == Place::Hung && era.is_some(),
             metro: (b.place == Place::Hung && b.shape == Shape::Flat).then_some(b.face_height),
             clear_border: c.frame.clear_system_border,
+            leading: cfg!(target_os = "macos") && c.base == CaptionLook::Aqua,
         }
     }
 
@@ -10286,6 +10290,44 @@ pub mod caption {
         (places, from_end / ppp)
     }
 
+    /// Where a title bar's `buttons` go in the bar `rect` (in the order asked), what is left of
+    /// the bar for the icon and the title at its start, and the width the buttons take at its
+    /// end: [`button_places`], or with `st.leading` the same from the bar's start, in a Mac's
+    /// order.
+    fn places(
+        rect: Rect,
+        st: &Style,
+        buttons: &[CaptionButton],
+        rtl: bool,
+        ppp: f32,
+        end: f32,
+    ) -> (Vec<Rect>, Rect, f32) {
+        if !st.leading {
+            let (places, w) = button_places(rect, st, buttons, rtl, ppp, end);
+            return (places, rect, w);
+        }
+        let mut order: Vec<usize> = (0..buttons.len()).collect();
+        order.sort_by_key(|i| match buttons[*i] {
+            CaptionButton::Close => 0,
+            CaptionButton::Minimize => 1,
+            CaptionButton::Maximize => 2,
+            CaptionButton::ToTray => 3,
+        });
+        let kinds: Vec<CaptionButton> = order.iter().map(|i| buttons[*i]).collect();
+        let (from_start, w) = button_places(rect, st, &kinds, !rtl, ppp, end);
+        let mut places = vec![Rect::NOTHING; buttons.len()];
+        for (i, rc) in order.into_iter().zip(from_start) {
+            places[i] = rc;
+        }
+        let mut free = rect;
+        if rtl {
+            free.max.x -= w;
+        } else {
+            free.min.x += w;
+        }
+        (places, free, 0.0)
+    }
+
     /// An era theme's button tile of `size` in its place `rc` (a zero width: the place's), on
     /// whole points across: hung from the bar's top edge (`hang`, Windows 7; starting `top`
     /// points below it, under a border there, its bottom where it was), else centred in the bar.
@@ -10419,7 +10461,7 @@ pub mod caption {
 
     /// A title bar we draw ourselves (where the window's frame is ours: win32::thin_frame): the
     /// window's icon and `title`, then `buttons` (each with its enabled state) from the window's end
-    /// inwards, mirrored right to left. The title is exposed as the bar's label. The rest of the bar
+    /// inwards (in Mac OS X's look on a Mac before them, from its start), mirrored right to left. The title is exposed as the bar's label. The rest of the bar
     /// is the caption the system drags, snaps and opens the system menu from (win32's hit test):
     /// egui only gets the buttons.
     pub fn title_bar(
@@ -10469,8 +10511,9 @@ pub mod caption {
         let mut pressed = None;
         let mut rects = Vec::with_capacity(buttons.len());
         let kinds: Vec<CaptionButton> = buttons.iter().map(|(b, _)| *b).collect();
-        let (top_room, end_room) = border_room(&st, FRAME_BORDER.with(|c| c.get()), rtl, ppp);
-        let (places, buttons_w) = button_places(rect, &st, &kinds, rtl, ppp, end_room);
+        let border = FRAME_BORDER.with(|c| c.get());
+        let (top_room, end_room) = border_room(&st, border, rtl != st.leading, ppp);
+        let (places, free, buttons_w) = places(rect, &st, &kinds, rtl, ppp, end_room);
         for ((b, enabled), rc) in buttons.iter().zip(places) {
             if caption_button(ui, rc, *b, *enabled, active, top_room, canvas.as_mut()) {
                 pressed = Some(*b);
@@ -10488,7 +10531,7 @@ pub mod caption {
                 // pixel for pixel.
                 Some(cv) => {
                     use egui::emath::GuiRounding;
-                    let mut at = cv.to_px(icon_rect(rect, rtl).round_to_pixels(ppp));
+                    let mut at = cv.to_px(icon_rect(free, rtl).round_to_pixels(ppp));
                     // A square, its size the same wherever the box falls on the pixels.
                     let side = (16.0 * ppp).round().max(1.0) as i32;
                     (at.x1, at.y1) = (at.x0 + side, at.y0 + side);
@@ -10496,7 +10539,7 @@ pub mod caption {
                         cv.picture(at, &img, Color32::WHITE);
                     }
                 }
-                None => crate::logo::paint(ui, icon_rect(rect, rtl)),
+                None => crate::logo::paint(ui, icon_rect(free, rtl)),
             }
         }
         let font = if st.era == Some(Shine::Luna) {
@@ -10510,7 +10553,7 @@ pub mod caption {
         } else {
             segoe()
         };
-        let room = rect.width() - icon_w - buttons_w - 12.0;
+        let room = free.width() - icon_w - buttons_w - 12.0;
         let shown = ellipsize(&p, &font, title, room.max(0.0));
         let ink = if active {
             CAPTION_INK()
@@ -10518,18 +10561,18 @@ pub mod caption {
             caption_ink_inactive()
         };
         let (anchor, x) = if rtl {
-            (egui::Align2::RIGHT_CENTER, rect.right() - icon_w)
+            (egui::Align2::RIGHT_CENTER, free.right() - icon_w)
         } else {
-            (egui::Align2::LEFT_CENTER, rect.left() + icon_w)
+            (egui::Align2::LEFT_CENTER, free.left() + icon_w)
         };
         // Windows 8 and GNOME centre the title in the bar (kept clear of the icon and the
         // buttons).
         let (anchor, x) = if st.centred {
             let half = text_width_font(&p, font.clone(), &shown) / 2.0;
             let (lo, hi) = if rtl {
-                (rect.left() + buttons_w + half, rect.right() - icon_w - half)
+                (free.left() + buttons_w + half, free.right() - icon_w - half)
             } else {
-                (rect.left() + icon_w + half, rect.right() - buttons_w - half)
+                (free.left() + icon_w + half, free.right() - buttons_w - half)
             };
             (
                 egui::Align2::CENTER_CENTER,
@@ -10604,11 +10647,11 @@ pub mod caption {
         // Without an icon, no system-menu place (Alt+Space and a right-click on the bar still
         // open the system menu).
         let icon = if !st.icon {
-            Rect::from_min_size(rect.min, egui::Vec2::ZERO)
+            Rect::from_min_size(free.min, egui::Vec2::ZERO)
         } else if rtl {
-            Rect::from_min_max(pos2(rect.right() - CAPTION_ICON_W, rect.top()), rect.max)
+            Rect::from_min_max(pos2(free.right() - CAPTION_ICON_W, free.top()), free.max)
         } else {
-            Rect::from_min_size(rect.min, vec2(CAPTION_ICON_W, rect.height()))
+            Rect::from_min_size(free.min, vec2(CAPTION_ICON_W, free.height()))
         };
         TitleBar {
             pressed,
@@ -10779,6 +10822,36 @@ pub mod caption {
                     want.width()
                 );
             }
+        }
+
+        /// Mac OS X's look on a Mac: Close, Minimize and Maximize from the window's left (from
+        /// its right in a right-to-left interface, as macOS has them), the title after them.
+        /// Elsewhere, and in every other look, the buttons stay at the window's end.
+        #[test]
+        fn aqua_s_buttons_are_on_a_mac_s_side_on_a_mac() {
+            use crate::palette::CaptionLook;
+            let kinds = [
+                CaptionButton::Close,
+                CaptionButton::Maximize,
+                CaptionButton::Minimize,
+            ];
+            let bar = Rect::from_min_size(pos2(10.0, 5.0), vec2(930.0, CAPTION_H));
+            let mut aqua = style_of(CaptionLook::Aqua);
+            assert_eq!(aqua.leading, cfg!(target_os = "macos"));
+            assert!(!style_of(CaptionLook::Metro).leading);
+            aqua.leading = true;
+            let x = |rtl| {
+                let (p, free, end) = places(bar, &aqua, &kinds, rtl, 1.0, 0.0);
+                assert_eq!(end, 0.0);
+                let centres: Vec<f32> = p.iter().map(|r| r.center().x).collect();
+                (centres, free.left(), free.right())
+            };
+            // As asked for: Close, Maximize, Minimize.
+            assert_eq!(x(false), (vec![29.5, 75.5, 52.5], 87.0, 940.0));
+            assert_eq!(x(true), (vec![920.5, 874.5, 897.5], 10.0, 863.0));
+            aqua.leading = false;
+            let (p, free, end) = places(bar, &aqua, &kinds, false, 1.0, 0.0);
+            assert_eq!((p[0].right(), free, end), (932.0, bar, 77.0));
         }
 
         /// #2555: every drawn title bar's buttons start at the bar's top edge and are as tall as

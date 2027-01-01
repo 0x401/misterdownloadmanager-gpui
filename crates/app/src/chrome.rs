@@ -1532,10 +1532,13 @@ fn popup_all<C: Clone>(
     // Away from our windows, the system may say who has it now: another program (#859). On
     // Linux's X11 windows a menu never takes the focus, and XWayland can leave the input focus
     // with the main window while the user is in another program, so there the window manager's
-    // active window says, whatever the focus reports. Elsewhere only a lost focus counts.
+    // active window says, whatever the focus reports. On macOS the system says whether MDM is
+    // the active app, whatever the focus reports. On Windows only a lost focus counts.
     #[cfg(target_os = "linux")]
     let elsewhere = !crate::unix::on_wayland() && crate::unix::active_window_is_another_program();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    let elsewhere = another_program_in_front();
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let elsewhere = !focused && another_program_in_front();
     // (first pass, last pass, the focus): focus is only *lost* if it was had, and then at once
     // when another program has it, else when no window of ours gets it back within FOCUS_GRACE
@@ -1616,15 +1619,19 @@ const FOCUS_GRACE: f64 = 0.4;
 /// menu on the screen 0.4 s after such a click (#859): a menu's window never takes the focus on
 /// Windows (WS_EX_NOACTIVATE), so there the grace only ever delayed the close. On Linux the
 /// window manager's active window is asked in popup() itself, whether or not the focus still
-/// says ours (XWayland can leave it with MDM); on macOS nothing knows whose window has it, so
-/// FOCUS_GRACE decides there, as before. On Windows: the foreground window.
+/// says ours (XWayland can leave it with MDM). On Windows: the foreground window. On macOS:
+/// whether MDM is the active app, which Cmd+Tab, the Dock and a click elsewhere all change.
 #[cfg(not(target_os = "linux"))]
 fn another_program_in_front() -> bool {
     #[cfg(windows)]
     {
         crate::win32::foreground_is_another_program()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::unix::macos_another_app_active()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         false
     }
@@ -2162,7 +2169,7 @@ fn entry_span<C>(entries: &[MenuEntry<C>], i: usize) -> Option<(f32, f32)> {
 
 /// Where a drop-down list is kept: the monitor's work area around its box `anchor` (screen
 /// points), or the window when it is drawn in it ([`menus_in_window`]). None where the system
-/// doesn't say (macOS, an off-screen test copy).
+/// doesn't say (an off-screen test copy).
 fn list_area(ctx: &egui::Context, anchor: Rect, in_window: bool) -> Option<Rect> {
     #[cfg(test)]
     if let Some(area) = ctx.data(|d| d.get_temp::<Rect>(egui::Id::unique("test-list-area"))) {

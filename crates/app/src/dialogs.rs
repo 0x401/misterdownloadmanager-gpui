@@ -510,7 +510,7 @@ impl Stack {
         // (several downloads at once), inside the work area of the screen it is on.
         if let Some(at) = remembered {
             let area = crate::scale::work_area(ctx, at / ppp).map(in_px);
-            // No work area known (macOS): the place only when it is on the main window's screen
+            // No work area known (native Wayland): the place only when it is on the main window's screen
             // (not one unplugged since), else as one never moved. An off-screen test run
             // keeps its windows where it puts them.
             let usable = area.is_some()
@@ -885,10 +885,10 @@ pub fn keep_theme(
             egui::ViewportCommand::SetTheme(crate::theme::system_theme(dark)),
         );
         ctx.data_mut(|d| d.insert_temp(theme_key, dark));
-        // Immediate child windows are revealed in a second root pass. A hidden root on
+        // Immediate child windows are revealed in a second root pass. A root out of sight on
         // macOS skips its UI on a repaint alone.
         #[cfg(target_os = "macos")]
-        if sent.is_none() && !activate {
+        if sent.is_none() {
             ctx.request_ui_pass(egui::ViewportId::ROOT);
         }
         // The window is revealed on the next frame: make sure there is one.

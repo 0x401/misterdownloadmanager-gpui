@@ -320,6 +320,9 @@ fn unpack(
         let _ = std::fs::remove_file(&part);
     }
     written?;
+    // macOS doesn't start a program that keeps the mark of a downloaded file; this one is out of
+    // an archive whose checksum matched.
+    crate::folder::clear_mark(&[&part]);
     std::fs::rename(&part, &exe)?;
     mark_downloaded(&exe, from);
     #[cfg(unix)]
@@ -542,6 +545,28 @@ mod tests {
             t.append_data(&mut h, n, *data).unwrap();
         }
         t.into_inner().unwrap().finish().unwrap()
+    }
+
+    /// A marked Node.js is one macOS doesn't start: the program out of the checked archive has no
+    /// mark.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_unpacked_program_has_no_mark() {
+        use crate::folder::mark;
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("a");
+        let node: &[(&str, &[u8])] = &[("node-v26.13.1-darwin-arm64/bin/node", b"node")];
+        std::fs::write(&archive, tar_gz_with(node)).unwrap();
+        // Written over a marked file, a file keeps the mark.
+        let folder = dir.path().join("26.13.1");
+        std::fs::create_dir_all(&folder).unwrap();
+        let part = folder.join(format!("{}.part", program()));
+        std::fs::write(&part, "cut off").unwrap();
+        mark::put(&part);
+        let build = build_for("macos", "aarch64").unwrap();
+        let exe = unpack(&archive, dir.path(), "26.13.1", &build, "https://x/").unwrap();
+        assert_eq!(std::fs::read(&exe).unwrap(), b"node");
+        assert!(!mark::is_on(&exe), "node can't start");
     }
 
     /// Only the program comes out, from either kind of archive; an archive without it is

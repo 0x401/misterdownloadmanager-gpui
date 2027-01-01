@@ -3411,6 +3411,9 @@
 #. text in extension.rs
 #. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
 	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.
+#. text in netcheck.rs
+#. the network notice's steps (#2735) on a Mac; Allow is the button of macOS's own question; System Settings, Privacy & Security, Local Network are macOS's own names (use Apple's own translations)
+	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -4076,6 +4079,12 @@
 #. text in extension.rs
 #. a check of Test browser integration, and the browser extension's window (macOS): macOS refused to let MDM read or write {browser}'s folder (where the browser finds MDM's helper); {browser} is a browser's name
 	macOS keeps Mister Download Manager out of {browser}'s folder.	macOS keeps Mister Download Manager out of {browser}'s folder.
+#. text in netcheck.rs
+#. the network notice's headline (#2735) on a Mac: a download from a device on the local network (a NAS, a router) failed, and macOS lets an app reach them only once it is allowed
+	macOS may be keeping MDM from the devices on your local network.	macOS may be keeping MDM from the devices on your local network.
+#. text in netcheck.rs
+#. added to a download's error (#2735): macOS lets an app reach the devices on the local network (a NAS, a router) only once it is allowed
+	macOS may be keeping MDM off the local network	macOS may be keeping MDM off the local network
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Madagascar	Madagascar

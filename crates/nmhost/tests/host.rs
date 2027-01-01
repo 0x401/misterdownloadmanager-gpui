@@ -615,6 +615,128 @@ fn a_host_in_a_temporary_folder_is_not_registered() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// #2735: a browser that reads its manifest while MDM writes it reads the one before, whole, never
+/// a part of the new one; a manifest that is right already isn't written again.
+#[cfg(not(windows))]
+#[test]
+fn a_manifest_is_whole_while_it_is_written() {
+    use std::io::Read;
+    use std::os::unix::fs::MetadataExt;
+    let home = data_dir("whole", serde_json::json!({}));
+    let (_, hosts) = chrome_dirs(&home);
+    std::fs::create_dir_all(&hosts).unwrap();
+    let file = hosts.join("com.misterdownloadmanager.host.json");
+    let before = r#"{"name": "com.misterdownloadmanager.host", "path": "/gone/host"}"#;
+    std::fs::write(&file, before).unwrap();
+    let mut reading = std::fs::File::open(&file).unwrap();
+    let register = || {
+        let out = Command::new(HOST)
+            .arg("--register")
+            .env("HOME", &home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("APPDIR")
+            .env("MDM_DATA_DIR", &home)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    register();
+    let mut read = String::new();
+    reading.read_to_string(&mut read).unwrap();
+    assert_eq!(read, before, "the one before, whole");
+    let now = std::fs::read_to_string(&file).unwrap();
+    assert!(now.contains("misterdownloadmanager-nmhost"), "{now}");
+    let written = std::fs::metadata(&file).unwrap();
+    register();
+    let after = std::fs::metadata(&file).unwrap();
+    assert_eq!(
+        (written.ino(), written.mtime_nsec()),
+        (after.ino(), after.mtime_nsec()),
+        "right already: not written again"
+    );
+    assert_eq!(
+        std::fs::read_dir(&hosts).unwrap().count(),
+        1,
+        "nothing left"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Run the helper with `arg` in `home`, as a start or Set it up does; true: it succeeded.
+#[cfg(not(windows))]
+fn host_in(home: &std::path::Path, arg: &str) -> bool {
+    let out = Command::new(HOST)
+        .arg(arg)
+        .env("HOME", home)
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("APPDIR")
+        .env("MDM_DATA_DIR", home)
+        .output()
+        .unwrap();
+    out.status.success()
+}
+
+/// #2735: a manifest replaced in one step stays what it was otherwise: a link (to a file that
+/// isn't there yet too) stays a link, its permissions stay, one in a folder closed to us is still
+/// written, and what an ended helper left beside it goes at the next write and with the manifest.
+#[cfg(not(windows))]
+#[test]
+fn a_replaced_manifest_keeps_its_link_and_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |p: &std::path::Path, m: u32| {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+    };
+    let ours = |p: &std::path::Path| {
+        std::fs::read_to_string(p).is_ok_and(|s| s.contains("misterdownloadmanager-nmhost"))
+    };
+    let home = data_dir("replaced", serde_json::json!({}));
+    let (_, hosts) = chrome_dirs(&home);
+    std::fs::create_dir_all(&hosts).unwrap();
+    let file = hosts.join("com.misterdownloadmanager.host.json");
+    let left = hosts.join("com.misterdownloadmanager.host.4711.tmp");
+    let other = hosts.join("com.misterdownloadmanager.host.mine.tmp");
+    let old = r#"{"name": "com.misterdownloadmanager.host", "path": "/gone/host"}"#;
+
+    // Its permissions, and what a helper ended half-way left; a file of another name stays.
+    std::fs::write(&file, old).unwrap();
+    mode(&file, 0o604);
+    std::fs::write(&left, "{").unwrap();
+    std::fs::write(&other, "").unwrap();
+    assert!(host_in(&home, "--register"));
+    assert!(ours(&file));
+    let now = std::fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(now & 0o777, 0o604);
+    assert!(!left.exists());
+    assert!(other.exists());
+
+    // A link, to a file and to one that isn't there yet.
+    let target = home.join("elsewhere.json");
+    for there in [true, false] {
+        std::fs::remove_file(&file).unwrap();
+        let _ = std::fs::remove_file(&target);
+        if there {
+            std::fs::write(&target, old).unwrap();
+        }
+        std::os::unix::fs::symlink(&target, &file).unwrap();
+        assert!(host_in(&home, "--register"), "there: {there}");
+        assert!(file.is_symlink(), "there: {there}");
+        assert!(ours(&target), "there: {there}");
+    }
+
+    // A folder closed to us with a manifest that isn't. (Root writes there all the same.)
+    std::fs::remove_file(&file).unwrap();
+    std::fs::write(&file, old).unwrap();
+    mode(&hosts, 0o555);
+    let written = host_in(&home, "--register");
+    mode(&hosts, 0o755);
+    assert!(written && ours(&file));
+
+    std::fs::write(&left, "{").unwrap();
+    assert!(host_in(&home, "--unregister"));
+    assert!(!file.exists() && !left.exists());
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// #818: at the app's start (`--repair`) a manifest that works naming another copy of MDM stays
 /// (two copies are both legitimate); one naming a helper that is gone is taken over, and Set it
 /// up (`--register`) takes the browsers from any copy.

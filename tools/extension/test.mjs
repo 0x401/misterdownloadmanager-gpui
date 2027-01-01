@@ -839,6 +839,57 @@ const ok = (what) => {
   ok("installed without the app: the help page, the menus");
 }
 
+// #4039: the three right-click entries are independent. Hiding them leaves capture alone.
+for (const firefox of [false, true]) {
+  const { api, calls, listeners, store } = fakeApi({ firefox });
+  const menus = new Map();
+  const pending = [];
+  api.contextMenus.removeAll = firefox ? () => new Promise((done) => pending.push(done)) : (done) => pending.push(done);
+  api.contextMenus.create = (item, done) => {
+    menus.set(item.id, [...item.contexts]);
+    done();
+  };
+  const flush = async () => {
+    await settle();
+    for (const done of pending.splice(0)) {
+      menus.clear();
+      done();
+    }
+    await Promise.resolve();
+  };
+  store.menuAll = false;
+  load(api, firefox);
+  await listeners.installed({ reason: "update" });
+  await flush();
+  assert.deepEqual([...menus.keys()], ["mdm-link", "mdm-selected"], "an update keeps the choice");
+  const entries = [
+    ["menuLink", "mdm-link", ["link", "video", "audio", "image"]],
+    ["menuSelected", "mdm-selected", ["selection"]],
+    ["menuAll", "mdm-all", ["page"]],
+  ];
+  for (let mask = 0; mask < 8; mask++) {
+    await api.storage.local.set(Object.fromEntries(entries.map(([key], i) => [key, Boolean(mask & (1 << i))])));
+    await flush();
+    assert.deepEqual([...menus], entries.filter(([key]) => store[key]).map(([, id, where]) => [id, where]), `menu choices ${mask}`);
+    if (mask === 0) {
+      const item = { id: 1, url: "https://files.test/a.zip", filename: "a.zip" };
+      if (firefox) listeners.created(item);
+      else listeners.determining(item, () => {});
+      await settle();
+      assert.ok(natives(calls).some((m) => m.url === item.url), "automatic capture still works");
+    }
+  }
+  await api.storage.local.set({ menuLink: false });
+  await api.storage.local.set({ menuSelected: false });
+  await flush();
+  assert.deepEqual([...menus.keys()], ["mdm-all"], "two changes while the first clear is pending");
+  listeners.storageChanged({ menuAll: { newValue: false } }, "session");
+  await api.storage.local.set({ mdmDebug: false });
+  await settle();
+  assert.equal(pending.length, 0, "unrelated settings leave the browser's menu alone");
+  ok("the browser's right-click menu follows each choice and keeps it on update");
+}
+
 // A form's download: posted again by the app with the same body (it can't be a GET).
 {
   const { api, calls, listeners } = fakeApi({ firefox: false });

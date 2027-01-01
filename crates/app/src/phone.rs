@@ -4105,11 +4105,7 @@ impl App {
     /// when it came while the app was starting. An app that has ticked keeps its own clock.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(crate) fn scheduler_since(&mut self, since: chrono::NaiveDateTime) {
-        use chrono::Timelike;
-        if self.clock.is_none() {
-            self.clock = Some(since.time().num_seconds_from_midnight());
-            self.clock_day = Some(since.date());
-        }
+        self.clock.get_or_insert(since);
     }
 
     /// The queue named `name` started by the user (the alarm's notice tapped, #2515), as its

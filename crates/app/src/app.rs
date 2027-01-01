@@ -2804,10 +2804,8 @@ pub struct App {
     /// own start of it. Memory only: after a restart MDM's next start of it sets the recording
     /// aside (never over it).
     saved_by_hand: std::collections::HashSet<u64>,
-    /// Seconds since local midnight at the last scheduler tick (`None` until the clock's first
-    /// answer, #536), and the local date then (a clock that goes back is not midnight).
-    clock: Option<u32>,
-    clock_day: Option<chrono::NaiveDate>,
+    /// The local time at the last scheduler tick (`None` until the clock's first answer, #536).
+    clock: Option<chrono::NaiveDateTime>,
     /// Scheduler → "Wake the computer to run this queue": the wake set with the system (#142).
     wake: crate::wake::Waker,
     /// Commands from ipc.rs (command line, second launch, browser).
@@ -4064,7 +4062,6 @@ impl App {
             stopped_by_hand: Default::default(),
             saved_by_hand: Default::default(),
             clock: None,
-            clock_day: None,
             wake: Default::default(),
             commands,
         }
@@ -14820,34 +14817,31 @@ impl App {
         use chrono::{Datelike, Timelike};
         // The local time with the offset the clock's thread keeps: asking Windows here held the
         // window for 8 s (#536). Until its first answer, schedules wait.
-        let local = crate::clock::now_known();
-        let now_s = local.map(|t| t.num_seconds_from_midnight());
-        let day = local.map(|t| t.date_naive());
-        // Only a date that moved forward is midnight crossed: a clock that went back (summer
-        // time's fall-back, an NTP step, the user setting it, to the day before as well) is not
-        // a day's worth of schedule times coming due at once.
-        let moved = match (self.clock_day, day) {
-            (Some(before), Some(now)) => now.cmp(&before),
-            _ => std::cmp::Ordering::Equal,
-        };
-        if day.is_some() {
-            self.clock_day = day;
-        }
-        let prev = std::mem::replace(&mut self.clock, now_s).or(now_s);
-        if let (Some(local), Some(now_s), Some(prev)) = (local, now_s, prev) {
-            let today = local.date_naive();
-            let weekday = today.weekday().num_days_from_sunday() as usize;
-            let date = (today.year(), today.month(), today.day());
+        if let Some(local) = crate::clock::now_known() {
+            let now = local.naive_local();
+            let prev = self.clock.replace(now).unwrap_or(now);
+            // Only a date that moved forward is midnight crossed: a clock that went back (summer
+            // time's fall-back, an NTP step, the user setting it, to the day before as well) is
+            // not a day's worth of schedule times coming due at once.
+            let moved = now.date().cmp(&prev.date());
+            let (prev_s, now_s) = (
+                prev.num_seconds_from_midnight(),
+                now.num_seconds_from_midnight(),
+            );
+            let weekday = now.weekday().num_days_from_sunday() as usize;
+            let date = (now.year(), now.month(), now.day());
             for q in 0..self.queues.len() {
                 let sch = self.queues[q].schedule.clone();
                 if let Some(t) = sch.start_at
                     && sch.starts_on(date, weekday)
-                    && queue::crossed(t, prev, now_s, moved)
+                    && queue::crossed(t, prev_s, now_s, moved)
+                    // Yesterday's 23:00, slept through, is not today's, which is still to come.
+                    && crate::wake::next_start(&sch, prev).is_some_and(|at| at <= now)
                 {
                     self.queues[q].running = true;
                 }
                 if let Some(t) = sch.stop_at
-                    && queue::crossed(t, prev, now_s, moved)
+                    && queue::crossed(t, prev_s, now_s, moved)
                 {
                     self.stop_queue(q);
                 }
@@ -29406,6 +29400,45 @@ mod live_save_tests {
         );
         // ...but a torrent that gets data holds its own.
         assert!(queue::to_start(&q(vec![2, 3]), |id| member_in(&members, id), now).is_empty());
+    }
+
+    /// The computer slept past midnight, its clock at the last look later in the day than now: a
+    /// start still to come waits for its time, one slept through is caught up.
+    #[test]
+    fn a_queue_waits_for_its_start_after_a_night_asleep() {
+        use chrono::{Datelike, Timelike};
+        let end = Instant::now() + Duration::from_secs(30);
+        let now = loop {
+            if let Some(t) = crate::clock::now_known() {
+                break t.naive_local();
+            }
+            assert!(Instant::now() < end, "the clock never answered");
+            // sleep-ok: a poll interval
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let minutes = chrono::Duration::minutes;
+        let runs = |start: chrono::NaiveDateTime, once: bool| {
+            let mut waiting = Item::new(
+                1,
+                url::Url::parse("http://127.0.0.1:9/file.bin").unwrap(),
+                PathBuf::from("file.bin"),
+                Category::General,
+            );
+            waiting.status = Status::Queued;
+            let mut app = super::start_disk_tests::app_with(vec![waiting]);
+            // Held back by the download limit, so that nothing downloads in the test.
+            app.settings.limits_on = true;
+            app.quota.blocked = true;
+            app.queues[0].items = vec![1];
+            let (h, m, s) = (start.hour(), start.minute(), start.second());
+            app.queues[0].schedule.start_at = Some((h as u8, m as u8, s as u8));
+            app.queues[0].schedule.once = once.then(|| (start.year(), start.month(), start.day()));
+            app.scheduler_since(now - minutes(24 * 60 - 10));
+            app.tick_queues();
+            app.queues[0].running
+        };
+        assert!(!runs(now + minutes(20), true), "started before its time");
+        assert!(runs(now - minutes(20), false), "slept through");
     }
 
     /// A live stream a stop began to save, whose saving failed (its recording left as it was), is

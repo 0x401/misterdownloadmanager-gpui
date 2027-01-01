@@ -1685,20 +1685,66 @@ impl Settings {
         }
     }
 
+    /// Browsers send a proxy address without its login (#3996). Use the login from
+    /// Manual only for that very proxy. Compare parsed addresses (including the
+    /// protocol and effective port), then use the address from Options throughout.
+    fn matching_manual_proxy(&self, context: &mdm_ipc::Command) -> Option<mdm_engine::Proxy> {
+        use mdm_engine::Proxy;
+        if self.proxy_mode != 3 || self.proxy_user.is_empty() {
+            return None;
+        }
+        let browser = url::Url::parse(context.proxy.as_deref()?).ok()?;
+        let Proxy::Manual {
+            url,
+            login: Some(login),
+            ..
+        } = self.proxy()
+        else {
+            return None;
+        };
+        let manual = url::Url::parse(&url).ok()?;
+        // A SOCKS host is opaque to Url, so its DNS name may keep mixed case.
+        let bare = |u: &url::Url| {
+            u.username().is_empty()
+                && u.password().is_none()
+                && matches!(u.path(), "" | "/")
+                && u.query().is_none()
+                && u.fragment().is_none()
+        };
+        if !bare(&manual)
+            || !bare(&browser)
+            || manual.scheme() != browser.scheme()
+            || manual.port_or_known_default() != browser.port_or_known_default()
+            || !manual.host_str()?.eq_ignore_ascii_case(browser.host_str()?)
+        {
+            return None;
+        }
+        // The browser selected this route for the request, even when Options
+        // would use it for only one of HTTP and HTTPS.
+        Some(Proxy::Manual {
+            url,
+            login: Some(login),
+            http: true,
+            https: true,
+        })
+    }
+
     /// The proxy for a download that came with `context` (#42): the browser's own, when it used
     /// one for it (a VPN or proxy extension, or its settings) and "Use proxy/socks from a
-    /// browser's request" is on; else [`Self::proxy`]. A proxy the extension logs in to is
-    /// refused (`browser_proxy_refused`), never replaced by a direct connection.
+    /// browser's request" is on; else [`Self::proxy`]. A proxy only the extension can log
+    /// in to is refused (`browser_proxy_refused`), never replaced by a direct connection.
     pub fn proxy_for(&self, context: &mdm_ipc::Command) -> mdm_engine::Proxy {
         use mdm_engine::Proxy;
         if self.proxy_from_browser {
             if let Some(url) = &context.proxy {
-                return Proxy::Manual {
-                    url: url.clone(),
-                    login: None,
-                    http: true,
-                    https: true,
-                };
+                return self
+                    .matching_manual_proxy(context)
+                    .unwrap_or_else(|| Proxy::Manual {
+                        url: url.clone(),
+                        login: None,
+                        http: true,
+                        https: true,
+                    });
             }
             if let Some(script) = &context.proxy_pac {
                 return Proxy::Pac {
@@ -1720,7 +1766,8 @@ impl Settings {
         context: &mdm_ipc::Command,
     ) -> Option<String> {
         let rule_says = self.site_settings(url).proxy.is_some();
-        (self.proxy_from_browser && context.proxy_login && !rule_says).then(|| {
+        (self.proxy_from_browser && context.proxy_login && !rule_says
+            && self.matching_manual_proxy(context).is_none()).then(|| {
             // i18n: an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
             crate::i18n::t(
                 "the browser's proxy (a VPN or proxy extension) asks for a login only that extension has: use the VPN's own app, or choose its network adapter in Options → Proxy / Socks",
@@ -3322,6 +3369,90 @@ mod tests {
             serde_json::from_str(r#"{"conn_exceptions": [["ftp.slow.org", 1]]}"#).unwrap();
         assert!(old.site_rules.is_empty());
         assert_eq!(old.connections_for(&url("ftp://ftp.slow.org/a")), 1);
+    }
+
+    /// #3996: Firefox supplies the address, never the login. It may already have seen
+    /// a challenge from the proxy by the time it hands the download over.
+    #[test]
+    fn browser_proxy_keeps_the_matching_manual_login() {
+        let target = url::Url::parse("https://download.example.test/file").unwrap();
+        let mut settings = Settings {
+            proxy_mode: 3,
+            proxy_host: "PROXY.example.test".into(),
+            proxy_port: "3128".into(),
+            proxy_http: true,
+            proxy_https: true,
+            proxy_user: "ann".into(),
+            proxy_pass: "pw".into(),
+            proxy_from_browser: true,
+            ..Default::default()
+        };
+        let mut browser = mdm_ipc::Command {
+            proxy: Some("http://proxy.example.test:3128".into()),
+            ..Default::default()
+        };
+        for challenged in [false, true] {
+            browser.proxy_login = challenged;
+            assert_eq!(settings.browser_proxy_refused(&target, &browser), None);
+            assert_eq!(settings.download_proxy(&target, &browser), settings.proxy());
+        }
+        settings.proxy_port.clear();
+        browser.proxy = Some("http://proxy.example.test:80".into());
+        assert_eq!(settings.download_proxy(&target, &browser), settings.proxy());
+        settings.proxy_host = "socks5h://PROXY.example.test:1080".into();
+        browser.proxy = Some("socks5h://proxy.example.test:1080".into());
+        assert_eq!(settings.download_proxy(&target, &browser), settings.proxy());
+    }
+
+    #[test]
+    fn browser_proxy_never_borrows_an_unrelated_login() {
+        let target = url::Url::parse("https://download.example.test/file").unwrap();
+        let mut settings = Settings {
+            proxy_mode: 3,
+            proxy_host: "proxy.example.test".into(),
+            proxy_port: "3128".into(),
+            proxy_user: "ann".into(),
+            proxy_pass: "pw".into(),
+            proxy_from_browser: true,
+            ..Default::default()
+        };
+        let refused = |settings: &Settings, address: &str| {
+            let browser = mdm_ipc::Command {
+                proxy: Some(address.into()),
+                proxy_login: true,
+                ..Default::default()
+            };
+            assert!(
+                settings.browser_proxy_refused(&target, &browser).is_some(),
+                "{address}"
+            );
+            assert_eq!(
+                settings.download_proxy(&target, &browser),
+                mdm_engine::Proxy::Manual {
+                    url: address.into(),
+                    login: None,
+                    http: true,
+                    https: true,
+                }
+            );
+        };
+        for other in [
+            "http://elsewhere.test:3128",
+            "http://proxy.example.test:3129",
+            "https://proxy.example.test:3128",
+            "http://other@proxy.example.test:3128",
+            "http://proxy.example.test:3128/path",
+            "http://proxy.example.test:3128/?other",
+            "not an address",
+        ] {
+            refused(&settings, other);
+        }
+        let same = "http://proxy.example.test:3128";
+        settings.proxy_mode = 0;
+        refused(&settings, same);
+        settings.proxy_mode = 3;
+        settings.proxy_user.clear();
+        refused(&settings, same);
     }
 
     /// #1960: which proxy a download gets before its own: the first rule that names its site

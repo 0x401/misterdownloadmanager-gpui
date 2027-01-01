@@ -179,8 +179,9 @@ Browser is left alone: its downloads stay in it.
   Socks**, and switch MDM's extension back on at `chrome://extensions` (the VPN extension may
   switch it off again); or use Firefox, where the permission is asked for only at the switch.
 
-In both, the proxy's login is never read: a proxy that asks for the VPN extension's own login
-can't be shared, and the download says so rather than going without it.
+Neither browser sends the proxy's login. If you set the same manual proxy in MDM
+(same type, host and port), MDM uses the login you saved there. If only the VPN
+extension has the login, the download stops and tells you why.
 
 ### Qualities in the popup
 

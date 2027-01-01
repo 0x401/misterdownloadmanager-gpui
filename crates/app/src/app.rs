@@ -1042,8 +1042,6 @@ pub(crate) struct BinChoice {
         std::collections::HashSet<u64>,
         std::collections::HashSet<u64>,
     )>,
-    /// Each folder's bin looked up once, by the list's size (no file looked at).
-    bins: crate::trash::Bins,
     /// Options → General → "Delete files for good" (#2661): no file goes to the bin, and no
     /// drive is asked whether it has one.
     for_good: bool,
@@ -1055,7 +1053,6 @@ impl BinChoice {
     pub(crate) fn now(for_good: bool) -> BinChoice {
         BinChoice {
             asked: None,
-            bins: Default::default(),
             for_good,
         }
     }
@@ -1069,24 +1066,46 @@ impl BinChoice {
     ) -> BinChoice {
         BinChoice {
             asked: Some((weighed, to_bin)),
-            bins: Default::default(),
             for_good,
         }
     }
 
-    /// Whether `item`'s finished file goes to the bin. A torrent's files are the torrent's.
-    fn goes_to_bin(&mut self, item: &Item) -> bool {
+    /// Only a finished file can go to the bin. Leave any drive lookup to a worker (#3874).
+    fn decision(&self, item: &Item) -> crate::trash::Decision {
+        use crate::trash::Decision::{Check, Known};
+        if item.status != Status::Complete
+            || item.torrent.is_some()
+            || item.gallery.is_some()
+            || item.zip.is_some()
+        {
+            return Known(false);
+        }
         match &self.asked {
-            Some((weighed, to_bin)) if weighed.contains(&item.id) => to_bin.contains(&item.id),
-            _ => {
-                !self.for_good
-                    && item.torrent.is_none()
-                    && self
-                        .bins
-                        .take(&item.dest, item.size.unwrap_or(item.downloaded))
+            Some((weighed, to_bin)) if weighed.contains(&item.id) => {
+                Known(to_bin.contains(&item.id))
             }
+            _ if self.for_good => Known(false),
+            _ => Check(item.size.unwrap_or(item.downloaded)),
         }
     }
+}
+
+/// What the delete question will describe, checked again before showing the answer (#3874).
+#[derive(PartialEq)]
+struct DeleteRow {
+    id: u64,
+    dest: PathBuf,
+    name: String,
+    complete: bool,
+    weighed: bool,
+    moved_away: bool,
+    moving: bool,
+    bin: crate::trash::Decision,
+}
+
+struct PendingDelete {
+    question: dialogs::ConfirmDelete,
+    answer: tokio::sync::oneshot::Receiver<(Vec<DeleteRow>, HashSet<u64>)>,
 }
 
 fn torrent_claims(
@@ -2542,6 +2561,8 @@ pub struct App {
     /// Delete Missing's look at the disk under way (#2574): for the question, or, Yes pressed,
     /// once more just before the entries go.
     missing_scan: Option<(MissingScanFor, crate::recent::MissingScan)>,
+    /// The finished files' bins being asked before the delete question opens (#3874).
+    pending_delete: Option<PendingDelete>,
     /// Move/Rename asked for downloads whose files were all missing as last seen: them, and the
     /// look at the disk that decides (#3674).
     move_look: Option<(Vec<u64>, crate::recent::MissingScan)>,
@@ -3916,6 +3937,7 @@ impl App {
             on_disk: Default::default(),
             missing: Default::default(),
             missing_scan: None,
+            pending_delete: None,
             move_look: None,
             last_window_focused: None,
             recheck_visible_on_focus: false,
@@ -8368,7 +8390,7 @@ impl App {
 
     /// [`Self::remove_downloads`], their finished files sent to the bin as `bin` says: as the
     /// delete question promised, or decided now when no question was asked (#2946).
-    fn remove_downloads_to(&mut self, ids: &[u64], files: bool, mut bin: BinChoice) {
+    fn remove_downloads_to(&mut self, ids: &[u64], files: bool, bin: BinChoice) {
         let before = self.shown_ids();
         let asked: HashSet<u64> = ids.iter().copied().collect();
         let mut removed_paths: HashSet<PathBuf> = (self.items.iter())
@@ -8377,7 +8399,7 @@ impl App {
             .collect();
         self.extracts.forget(ids);
         self.tests.forget(ids);
-        let doomed = self.take_off_list(ids, files, &mut bin);
+        let doomed = self.take_off_list(ids, files, &bin);
         self.deleter.delete(doomed);
         for i in &self.items {
             removed_paths.remove(&i.dest);
@@ -8440,7 +8462,7 @@ impl App {
         &mut self,
         ids: &[u64],
         files: bool,
-        bin: &mut BinChoice,
+        bin: &BinChoice,
     ) -> Vec<crate::deleter::Doomed> {
         let at: HashMap<u64, usize> = (self.items.iter().enumerate())
             .map(|(n, i)| (i.id, n))
@@ -8519,7 +8541,6 @@ impl App {
                     .flatten()
                     .map(|s| Box::new(move |looks: &mut _| s.find(looks)) as crate::deleter::Later);
                 // Its finished file to the system's bin where it can be (#2661), as decided once.
-                let to_bin = bin.goes_to_bin(i);
                 doomed.push(
                     crate::deleter::Doomed::new(
                         i.file_name.clone(),
@@ -8527,7 +8548,7 @@ impl App {
                         i.status == Status::Complete,
                         later,
                     )
-                    .binned(to_bin),
+                    .with_bin_decision(bin.decision(i)),
                 );
             }
         }
@@ -8555,56 +8576,117 @@ impl App {
     /// Delete only takes the downloads off the list, never their files; Shift+Delete still asks,
     /// as nothing leaves the disk unasked (#1563). Running downloads are left alone.
     fn ask_delete(&mut self, ids: Vec<u64>, files: bool) {
+        // A newer request replaces an unanswered one. Its drive may still be waking up.
+        let previous = self.pending_delete.take();
+        self.confirm_delete = None;
         // A phone: a sheet with the choice about the files, then Undo (phonedl.rs).
         if phone::active(&self.ui_ctx) {
             return self.phone_ask_delete(ids);
         }
-        let gone: Vec<&Item> = ids
-            .iter()
-            .filter_map(|id| self.items.iter().find(|i| i.id == *id && i.live.is_none()))
-            .collect();
-        let Some(first) = gone.first() else { return };
-        if self.settings.confirm_delete || files {
-            let unfinished_choice = gone
-                .iter()
-                .all(|i| i.status != Status::Complete)
-                .then_some(self.settings.delete_unfinished_files);
-            // A finished file goes with a ticked box: the window says how many (#1563).
-            let finished = gone
-                .iter()
-                .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
-                .count() as u64;
-            // Of those, which go to the system's bin (#2661): the question says which go for good
-            // (a drive with none, a bin turned off or too small for the file), and that answer
-            // is kept for the delete (#2946). Each folder's drive looked up once, by the list's
-            // sizes (`trash::Bins`).
-            let mut bins = BinChoice::now(self.settings.delete_for_good);
-            let weighed: Vec<&Item> = gone
-                .iter()
-                .copied()
-                .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
-                .collect();
-            let to_bin: std::collections::HashSet<u64> = weighed
-                .iter()
-                .filter(|i| bins.goes_to_bin(i))
-                .map(|i| i.id)
-                .collect();
-            let mut question = dialogs::ConfirmDelete::new(
-                gone.iter().map(|i| i.id).collect(),
-                first.file_name.clone(),
-                unfinished_choice,
-                files,
-                finished,
-            );
-            question.binned = to_bin.len() as u64;
-            question.to_bin = to_bin;
-            question.for_good = self.settings.delete_for_good;
-            question.weighed = weighed.iter().map(|i| i.id).collect();
-            self.confirm_delete = Some(question);
-        } else {
-            let ids: Vec<u64> = gone.into_iter().map(|i| i.id).collect();
+        let rows = self.delete_rows(&ids);
+        let Some(first) = rows.first() else { return };
+        if !self.settings.confirm_delete && !files {
+            let ids: Vec<_> = rows.iter().map(|i| i.id).collect();
             self.remove_downloads(&ids, false);
+            return;
         }
+        let unfinished_choice = rows
+            .iter()
+            .all(|i| !i.complete)
+            .then_some(self.settings.delete_unfinished_files);
+        let mut question = dialogs::ConfirmDelete::new(
+            rows.iter().map(|i| i.id).collect(),
+            first.name.clone(),
+            unfinished_choice,
+            files,
+            rows.iter().filter(|i| i.weighed).count() as u64,
+        );
+        question.weighed = rows.iter().filter(|i| i.weighed).map(|i| i.id).collect();
+        question.for_good = self.settings.delete_for_good;
+        if !rows
+            .iter()
+            .any(|r| matches!(r.bin, crate::trash::Decision::Check(_)))
+        {
+            self.confirm_delete = Some(question);
+            return;
+        }
+        // Holding Delete down needn't ask the same slow drive again.
+        if let Some(pending) = previous
+            && pending.question.ids == question.ids
+            && pending.question.weighed == question.weighed
+        {
+            self.pending_delete = Some(PendingDelete {
+                question,
+                ..pending
+            });
+            return;
+        }
+        let (tx, answer) = tokio::sync::oneshot::channel();
+        self.pending_delete = Some(PendingDelete { question, answer });
+        let wake = self.ui_ctx.clone();
+        self.rt.spawn_blocking(move || {
+            let mut bins = crate::trash::Bins::default();
+            let mut to_bin = HashSet::new();
+            for row in &rows {
+                if tx.is_closed() {
+                    return;
+                }
+                if row.bin.resolve(&mut bins, &row.dest) {
+                    to_bin.insert(row.id);
+                }
+            }
+            if tx.send((rows, to_bin)).is_ok() {
+                wake.request_repaint();
+            }
+        });
+    }
+
+    fn delete_rows(&self, ids: &[u64]) -> Vec<DeleteRow> {
+        let items: HashMap<_, _> = self.items.iter().map(|i| (i.id, i)).collect();
+        let bin = BinChoice::now(self.settings.delete_for_good);
+        ids.iter()
+            .filter_map(|id| items.get(id))
+            .filter(|i| i.live.is_none())
+            .map(|i| DeleteRow {
+                id: i.id,
+                dest: i.dest.clone(),
+                name: i.file_name.clone(),
+                complete: i.status == Status::Complete,
+                weighed: i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none(),
+                moved_away: i.moved_away,
+                moving: i.move_from.is_some() || self.mover.is_moving(i.id),
+                bin: bin.decision(i),
+            })
+            .collect()
+    }
+
+    /// A drive's answer can arrive after Escape, another request, a move or a queue start.
+    /// Only show a question about the very rows looked at, and never act on the answer alone.
+    fn poll_delete_bins(&mut self) {
+        use tokio::sync::oneshot::error::TryRecvError;
+        let Some(mut pending) = self.pending_delete.take() else {
+            return;
+        };
+        if self.ui_ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            return;
+        }
+        let (rows, to_bin) = match pending.answer.try_recv() {
+            Ok(answer) => answer,
+            Err(TryRecvError::Empty) => {
+                self.pending_delete = Some(pending);
+                return;
+            }
+            Err(TryRecvError::Closed) => return,
+        };
+        let mut question = pending.question;
+        if question.for_good != self.settings.delete_for_good
+            || rows != self.delete_rows(&question.ids)
+        {
+            return;
+        }
+        question.binned = to_bin.len() as u64;
+        question.to_bin = to_bin;
+        self.confirm_delete = Some(question);
     }
 
     /// Yes in the desktop delete question. Only its ordinary, all-unfinished choice is saved.
@@ -14442,11 +14524,11 @@ impl App {
         }
         if !going.is_empty() {
             // In the order asked; their files go together, beside the window (#1170).
-            let mut bin = BinChoice::now(self.settings.delete_for_good);
+            let bin = BinChoice::now(self.settings.delete_for_good);
             let ids: Vec<u64> = (answer.done.iter().copied())
                 .filter(|id| going.contains(id))
                 .collect();
-            let doomed = self.take_off_list(&ids, action == "delete", &mut bin);
+            let doomed = self.take_off_list(&ids, action == "delete", &bin);
             self.deleter.delete(doomed);
         }
         Ok(answer)
@@ -24363,6 +24445,7 @@ impl App {
             self.quick_look.tend();
         }
         self.poll_missing_scan();
+        self.poll_delete_bins();
         self.poll_move_look();
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
@@ -33453,6 +33536,112 @@ mod delete_tests {
         app.confirm_delete.as_ref().expect("the question is shown")
     }
 
+    fn wait_for_bins(app: &mut App) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while app.pending_delete.is_some() && Instant::now() < deadline {
+            app.poll_delete_bins();
+            if app.pending_delete.is_some() {
+                std::thread::sleep(Duration::from_millis(5)); // sleep-ok: poll the worker for up to 10 s
+            }
+        }
+        assert!(app.pending_delete.is_none(), "the drive answered in time");
+    }
+
+    #[test]
+    fn a_late_bin_answer_cannot_confirm_a_moved_file_or_replace_a_newer_question() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        app.ask_delete(vec![1], true);
+        assert!(app.confirm_delete.is_none());
+        app.items[0].dest = dir.path().join("renamed.bin");
+        wait_for_bins(&mut app);
+        assert!(app.confirm_delete.is_none());
+
+        app.ask_delete(vec![2], true);
+        app.ask_delete(vec![3], false);
+        wait_for_bins(&mut app);
+        assert_eq!(asked(&app).ids, [3]);
+        assert!(!asked(&app).files);
+        assert_eq!(ids(&app), [1, 2, 3]);
+        assert!(files.iter().all(|f| f.exists()));
+    }
+
+    #[test]
+    fn only_a_late_finish_needs_a_bin_check_after_yes() {
+        use crate::trash::{BIN_PROBES, BinProbe};
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        let (checked, calls) = std::sync::mpsc::channel();
+        BIN_PROBES.lock().unwrap().extend([0, 2].map(|n| BinProbe {
+            file: files[n].clone(),
+            checked: checked.clone(),
+        }));
+        let (sent, binned) = std::sync::mpsc::channel();
+        app.deleter = crate::deleter::Deleter::with_bin(
+            |_| Ok(()),
+            move |p| {
+                sent.send(p.to_owned()).unwrap();
+                Ok(())
+            },
+            |_| {},
+        );
+        app.ask_delete(vec![1, 3], true);
+        wait_for_bins(&mut app);
+        assert_eq!(asked(&app).to_bin, HashSet::from([1]));
+        assert_ne!(calls.try_recv().unwrap(), std::thread::current().id());
+        app.items[2].status = Status::Complete;
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        BIN_PROBES
+            .lock()
+            .unwrap()
+            .retain(|p| !files.contains(&p.file));
+        assert_ne!(calls.try_recv().unwrap(), std::thread::current().id());
+        assert!(
+            calls.try_recv().is_err(),
+            "the bin promise wasn't checked again"
+        );
+        assert_eq!(
+            binned.try_iter().collect::<Vec<_>>(),
+            [files[0].clone(), files[2].clone()]
+        );
+    }
+
+    /// #3874: a drive may take seconds to answer. Neither opening the question for a finished
+    /// download nor saying Yes for a stopped one may ask it on the window's thread.
+    #[test]
+    fn the_delete_question_and_its_answer_never_ask_the_drive_on_the_window_thread() {
+        use crate::trash::{BIN_PROBES, BinProbe};
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        let (checked, calls) = std::sync::mpsc::channel();
+        BIN_PROBES.lock().unwrap().push(BinProbe {
+            file: files[2].clone(),
+            checked: checked.clone(),
+        });
+        // The reported stack reaches take_off_list after Yes. A stopped download has only
+        // working files to remove, never a finished file to send to the bin.
+        app.ask_delete(vec![3], true);
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        BIN_PROBES.lock().unwrap().retain(|p| p.file != files[2]);
+        assert_eq!(calls.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
+        assert!(files[2].exists());
+
+        BIN_PROBES.lock().unwrap().push(BinProbe {
+            file: files[0].clone(),
+            checked,
+        });
+        app.ask_delete(vec![1], true);
+        let caller = calls.recv_timeout(Duration::from_secs(10));
+        BIN_PROBES.lock().unwrap().retain(|p| p.file != files[0]);
+        assert_ne!(caller.unwrap(), std::thread::current().id());
+        assert!(files[0].exists());
+    }
+
     #[test]
     fn without_the_question_deleting_only_takes_rows_off_the_list() {
         let dir = tempfile::tempdir().unwrap();
@@ -33478,6 +33667,7 @@ mod delete_tests {
         let mut app = app_from_052(items, true);
         let ctx = egui::Context::default();
         app.run(Cmd::DeleteCompleted, None, &ctx);
+        wait_for_bins(&mut app);
         let ask = asked(&app);
         assert!(!ask.files, "Delete All Completed starts unticked");
         assert_eq!((ask.ids.clone(), ask.finished), (vec![1, 2], 2));
@@ -33525,6 +33715,7 @@ mod delete_tests {
             },
         );
         app.ask_delete(vec![1, 2], true);
+        wait_for_bins(&mut app);
         // What the question promised, whatever this machine's bins are: 1 to the bin, 2 not.
         let question = app.confirm_delete.as_mut().expect("the question is shown");
         question.to_bin = [1].into();
@@ -33552,27 +33743,18 @@ mod delete_tests {
         let dir = tempfile::tempdir().unwrap();
         let (mut items, _) = three(dir.path());
         items[2].status = Status::Complete;
-        let asked = |room| BinChoice {
-            asked: Some(([1, 2].into(), [1].into())),
-            bins: crate::trash::Bins::knowing(dir.path(), room),
-            for_good: false,
+        let asked = |room| {
+            let choice = BinChoice::asked([1, 2].into(), [1].into(), false);
+            let mut bins = crate::trash::Bins::knowing(dir.path(), room);
+            move |i: &Item| choice.decision(i).resolve(&mut bins, &i.dest)
         };
         let mut with_bin = asked(Some(u64::MAX));
-        assert!(with_bin.goes_to_bin(&items[0]), "promised to the bin");
-        assert!(!with_bin.goes_to_bin(&items[1]), "said to go for good");
-        assert!(
-            with_bin.goes_to_bin(&items[2]),
-            "not weighed: its drive has a bin"
-        );
+        assert!(with_bin(&items[0]), "promised to the bin");
+        assert!(!with_bin(&items[1]), "said to go for good");
+        assert!(with_bin(&items[2]), "not weighed: its drive has a bin");
         let mut no_bin = asked(None);
-        assert!(
-            no_bin.goes_to_bin(&items[0]),
-            "the question's answer stands"
-        );
-        assert!(
-            !no_bin.goes_to_bin(&items[2]),
-            "not weighed: its drive has none"
-        );
+        assert!(no_bin(&items[0]), "the question's answer stands");
+        assert!(!no_bin(&items[2]), "not weighed: its drive has none");
     }
 
     /// #2661: Options → General → "Delete files for good": no file goes to the bin, even on a
@@ -33582,12 +33764,12 @@ mod delete_tests {
     fn delete_for_good_sends_nothing_to_the_bin() {
         let dir = tempfile::tempdir().unwrap();
         let (items, files) = three(dir.path());
-        let mut choice = BinChoice {
-            asked: None,
-            bins: crate::trash::Bins::knowing(dir.path(), Some(u64::MAX)),
-            for_good: true,
-        };
-        assert!(!choice.goes_to_bin(&items[0]), "its drive has a bin");
+        let choice = BinChoice::now(true);
+        let mut bins = crate::trash::Bins::knowing(dir.path(), Some(u64::MAX));
+        assert!(
+            !choice.decision(&items[0]).resolve(&mut bins, &files[0]),
+            "its drive has a bin"
+        );
         let mut app = app_from_052(items, true);
         app.settings.delete_for_good = true;
         let asked_bin: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
@@ -33627,6 +33809,7 @@ mod delete_tests {
         app.ask_delete(vec![1], false);
         assert!(asked(&app).files);
         app.ask_delete(vec![1, 2], false);
+        wait_for_bins(&mut app);
         assert!(
             !asked(&app).files,
             "a mixed selection always starts unticked"
@@ -33654,6 +33837,7 @@ mod delete_tests {
         assert!(asked(&app).files);
         app.items[2].status = Status::Complete;
         app.confirmed_delete(true, true);
+        wait_for_bins(&mut app);
         assert!(!asked(&app).files);
         assert_eq!(asked(&app).finished, 1);
         assert!(app.settings.confirm_delete);
@@ -33698,6 +33882,7 @@ mod delete_tests {
         let ctx = egui::Context::default();
         app.selection.set_many(&[1, 2, 3]);
         app.run(Cmd::RemoveWithFiles, None, &ctx);
+        wait_for_bins(&mut app);
         let ask = asked(&app);
         assert!(ask.files, "Shift+Delete ticks it, this once");
         assert_eq!(ask.ids, [1, 2, 3]);
@@ -33743,6 +33928,7 @@ mod delete_tests {
         let mut app = app_from_052(vec![item], false);
         let ctx = egui::Context::default();
         app.run(Cmd::RemoveWithFiles, Some(1), &ctx);
+        wait_for_bins(&mut app);
         app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
 
@@ -34270,7 +34456,7 @@ mod move_unfinished_tests {
         );
         assert!(!app.can_redownload(1));
         assert!(
-            app.take_off_list(&[2], true, &mut BinChoice::now(false))
+            app.take_off_list(&[2], true, &BinChoice::now(false))
                 .is_empty()
         );
         assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));

@@ -117,8 +117,7 @@ object Picker {
     /** A file picked to open, copied into the cache under its own name (16 MB at most). */
     private fun copied(activity: Activity, uri: Uri): String? = try {
         // The provider's name for it as a plain file name: never a path, nor . or ..
-        val name = activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val name = givenName(activity, uri)
             ?.map { if (it == '/' || it == '\\' || it == '\u0000') '_' else it }?.joinToString("")
             ?.takeUnless { it.isBlank() || it == "." || it == ".." } ?: "picked"
         val dir = File(activity.cacheDir, "picked").apply { mkdirs() }
@@ -128,6 +127,11 @@ object Picker {
         Log.w("mdm", "picked file", e)
         null
     }
+
+    /** The name the app [uri] comes from gives it, as it says it: not a safe file name yet. */
+    fun givenName(context: Context, uri: Uri): String? =
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     /** At most this much of another app's file is copied for MDM to read (a .torrent, a list). */
     const val MAX_COPY = 16L shl 20

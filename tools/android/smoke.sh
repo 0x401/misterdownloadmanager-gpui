@@ -798,6 +798,29 @@ wait_for 20 app_on || fail "MDM's screen didn't come back"
 sleep 2
 echo "handed over: asked about each time, started only on Start download, with its cookies and Referer; nothing of it logged"
 
+# A page that starts eight downloads, as Google Drive gives a big folder (#3964): the browser's
+# screen closes at the first, to show MDM's question, and the page starts the rest without it.
+# MDM asks about all eight, and nothing is added before Start download. MDM is stopped after it, so
+# its open questions don't stay over the next steps.
+echo "== a page that starts eight downloads: MDM asks about every one"
+parts_asked() { app_log | grep -cF "the browser: a page's download, asked about" || true; }
+parts_before=$(parts_asked)
+all_parts_asked() { [ "$(parts_asked)" -ge $((parts_before + 8)) ]; }
+adb logcat -c
+adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+  --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "http://10.0.2.2:8090/parts")" > /dev/null
+wait_for 90 all_parts_asked || { shot failed-parts; fail "MDM asked about $(($(parts_asked) - parts_before)) of the page's 8 downloads"; }
+shot 10-browser-eight-parts
+adb logcat -d > "$OUT/parts-logcat.txt"
+grep -qF "a page's download with the browser closed: to MDM" "$OUT/parts-logcat.txt" \
+  || fail "every part came while the browser's screen was still there: this step checked nothing"
+as_app cat "$APPDATA/downloads.json" > "$OUT/parts-list.json"
+if grep -qF "/part-" "$OUT/parts-list.json"; then fail "a page's download was added before it was asked about"; fi
+adb shell am force-stop "$PKG"
+adb shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+wait_for 30 app_on || fail "MDM's screen didn't come back after the page's downloads"
+sleep 5
+
 # Click'n'Load in the browser (crates/cnl, ClickNLoad.kt): a link site's page posts its links to
 # 127.0.0.1:9666; the browser hands them to MDM, no port opened. Off, nothing is taken. On (the
 # setting written into the app's list, the app stopped), the site is asked about, Allow opens Link

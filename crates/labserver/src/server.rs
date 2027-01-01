@@ -26,7 +26,7 @@
 //!   (410 unless it says; that site's is 517); logged
 //! - `GET /jump?to=URL&set=SET-COOKIE` — a redirect (302) that sets cookies on the way (#1540), as
 //!   a file host's sign-in step does before its CDN; logged with the Cookie it was sent
-//! - `GET /page`, `/formpage`, `/cookie`, `/assets/*` — web pages for the browser tests (`pages`)
+//! - `GET /page`, `/formpage`, `/parts`, `/cookie`, `/assets/*` — web pages for the browser tests (`pages`)
 //! - `GET /declared` — a page that declares its video and hides another (#1076, `pages`)
 //! - `GET /hls/*`, `/dash/*` — adaptive streams (`streams`); `/hls2/*`, `/dash2/*` the same with
 //!   no `.m3u8`/`.mpd` in their addresses, served as text/plain or octet-stream (#171)
@@ -472,6 +472,7 @@ impl LabServer {
             .route("/declared", get(pages::declared))
             .route("/formpage", get(pages::formpage))
             .route("/clicknload", get(pages::click_n_load))
+            .route("/parts", get(pages::parts))
             .route("/cookie", get(pages::cookie))
             .route("/jump", get(jump))
             // `/redirect` and `/hop` for tests of what each address on the way was sent.
@@ -1072,6 +1073,7 @@ GET /formpage?size=1M&name=report.zip&token=abc&with=QUERY   three forms posting
     #form (urlencoded) to /form/SIZE/NAME?seed=5, #multipart to /form/SIZE/multipart-NAME?seed=6,
     #see-other (urlencoded) to /form/SIZE/see-other-NAME?seed=7&see_other=1; each sends
     token=TOKEN and note=hello world; with=QUERY is added to each action (with=once%3D1)
+GET /parts   a page that starts eight downloads (/gen/1M/part-N.zip), one every two seconds (#3964)
 GET /cookie?set=NAME=VALUE&httponly=NAME=VALUE&clear=NAME   (each repeatable) a small page with
     Set-Cookie: NAME=VALUE; Path=/ (; HttpOnly), or NAME=; Path=/; Max-Age=0
 GET /feed   a feed whose page names no video (#1092): three posts whose players play from a

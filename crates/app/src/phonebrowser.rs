@@ -320,6 +320,7 @@ pub fn download(json: &str) -> Result<(), String> {
     // Asked in MDM's sheet: once it is answered (Start, Later, Cancel, a duplicate's question),
     // the app goes back to the page, as from Download video (phonesystem.rs).
     if caught.ask {
+        tracing::info!("the browser: a page's download, asked about");
         FROM_BROWSER.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     crate::android::hand_command(caught.command());

@@ -1676,18 +1676,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             snackbar(why, null, null)
             return
         }
-        val name = BrowserTab.fileName(url, disposition, mime)
-        val json = JSONObject()
-            .put("url", url)
-            .put("name", name)
-            .put("mime", mime ?: JSONObject.NULL)
-            .put("size", length)
-            .put("page", tab.url)
-            .put("cookies", tab.cookies(url) ?: JSONObject.NULL)
-            .put("user_agent", userAgent ?: tab.userAgent())
-            .put("private", tab.private)
-            .put("ask", true)
-        val err = BrowserNative.nativeDownload(json.toString())
+        val err = tab.handOver(url, userAgent, disposition, mime, length)
         if (err != null) snackbar(err, null, null) else toMdm()
     }
 

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Selection
 import android.util.Log
@@ -133,6 +134,7 @@ class MainActivity : GameActivity() {
         // toBack, as the app decides).
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                backKey.dispatched(SystemClock.uptimeMillis())
                 // The engine never started (Startup's error screen): Back closes the app, as
                 // Back closes any screen that can't go on, rather than asking an engine that
                 // isn't there.
@@ -164,6 +166,9 @@ class MainActivity : GameActivity() {
         override fun getAccessibilityDelegate(): View.AccessibilityDelegate? = null
     }
 
+    /** Which presses of the Back key are left to this activity (dispatchKeyEvent). */
+    private val backKey = BackKey()
+
     /**
      * The soft keyboard's Delete, done on the text it edits as a keyboard's own delete is
      * (`deleteSurroundingText`). Gboard sends it as a key event (each press, and each repeat
@@ -177,8 +182,15 @@ class MainActivity : GameActivity() {
         // which Android 13 and later call for the button, the key and the gesture alike).
         // Android 16 also hands the Back key to the activity's views, and GameActivity passed it
         // on to the app as a key of its own: one Back closed two things (Quality's sheet and
-        // its page). Before Android 13 the key is Back's only way in: it goes on as before.
+        // its page). Where the system has the dispatcher turned off, the key comes here alone and
+        // is Back (BackKey, #3966). Before Android 13 the key is Back's only way in: it goes on as
+        // before.
         if (event.keyCode == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT >= 33) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> backKey.down(event.downTime)
+                KeyEvent.ACTION_UP ->
+                    if (backKey.up(event.downTime, event.isCanceled)) onBackPressedDispatcher.onBackPressed()
+            }
             return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_DEL &&
@@ -518,11 +530,19 @@ class MainActivity : GameActivity() {
         return bundle.keySet().mapNotNull { k -> bundle.getString(k)?.let { k to it } }.toMap()
     }
 
-    /** A shared `.torrent` (16 MB at most, [Picker.copyAtMost]) copied into the cache, its path to the app. */
+    /** A shared `.torrent` (16 MB at most, [Picker.copyAtMost]) copied into the cache under its own name ([SharedTorrent]), its path to the app. */
     private fun torrent(uri: Uri) {
+        // An app that doesn't say the name still shares its file.
+        val name = try {
+            Picker.givenName(this, uri)
+        } catch (e: RuntimeException) {
+            Log.w("mdm", "a shared torrent's name: ${e.javaClass.simpleName}")
+            null
+        }
         try {
-            val dir = File(cacheDir, "shared").apply { mkdirs() }
-            val file = File(dir, "shared-${System.currentTimeMillis()}.torrent")
+            // A folder each: two files of the same name don't replace each other.
+            val dir = File(cacheDir, "shared/${System.currentTimeMillis()}").apply { mkdirs() }
+            val file = File(dir, SharedTorrent.name(name))
             if (Picker.copyAtMost(this, uri, file, Picker.MAX_COPY)) nativeFile(file.absolutePath)
         } catch (e: Exception) {
             Log.w("mdm", "shared torrent", e)

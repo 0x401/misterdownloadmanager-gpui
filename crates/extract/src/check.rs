@@ -117,6 +117,12 @@ pub fn test(archive: &Path, how: &Test<'_>) -> Result<Verdict, Error> {
         }
     }
     match said {
+        // A 7-Zip that reads no RAR says of a good one what it says of a damaged one (#3951).
+        Said::Damaged { entries, said, .. }
+            if entries.is_empty() && crate::external::no_rar(tool, archive, how.cancel)? =>
+        {
+            Err(Error::Damaged(said))
+        }
         Said::Whole => Ok(Verdict::Whole),
         Said::Password => Err(Error::NeedsPassword),
         Said::CantTest(why) | Said::Refused(why) => Err(Error::Damaged(why)),
@@ -1371,5 +1377,34 @@ mod tests {
             progress: None,
         };
         assert!(matches!(test(&good, &how), Err(Error::Cancelled)));
+    }
+
+    /// #3951: a 7-Zip built without RAR says of a good one what it says of a damaged one: not
+    /// tested. One that reads RAR, that can't be asked, or that names a damaged file: damaged.
+    #[test]
+    fn a_rar_that_7zip_cant_read_is_not_tested() {
+        use crate::tests::{CANT_OPEN, FORMATS, FORMATS_NO_RAR, fake_7zip};
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("good.rar");
+        std::fs::write(&p, b"Rar!\x1A\x07\x01\x00").unwrap();
+        let tool = |name: &str, formats, said| fake_7zip(&t.path().join(name), formats, said);
+        let without = tool("without", Some(FORMATS_NO_RAR), CANT_OPEN);
+        let r = tested(&p, Some(&without));
+        assert!(matches!(r, Err(Error::Damaged(_))), "not tested: {r:?}");
+        // The same words of a 7z are damage: this 7-Zip reads those.
+        let sz = t.path().join("a.7z");
+        std::fs::write(&sz, [b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C, 0, 4]).unwrap();
+        let r = tested(&sz, Some(&without));
+        assert!(matches!(r, Ok(Verdict::Damaged(_))), "{r:?}");
+        let crc = "ERROR: CRC Failed : a.txt\n";
+        for tool in [
+            tool("with", Some(FORMATS), CANT_OPEN),
+            tool("mute", None, CANT_OPEN),
+            tool("empty", Some("Formats:\n\n"), CANT_OPEN),
+            tool("named", Some(FORMATS_NO_RAR), crc),
+        ] {
+            let r = tested(&p, Some(&tool));
+            assert!(matches!(r, Ok(Verdict::Damaged(_))), "{r:?} ({tool:?})");
+        }
     }
 }

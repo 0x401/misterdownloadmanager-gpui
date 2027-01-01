@@ -1044,6 +1044,71 @@ fn external_7zip_goes_through_the_same_checks() {
     assert!(r.folder.join("x").join("two.txt").is_file());
 }
 
+/// A stand-in for 7-Zip in `dir`: asked for its formats (`i`), it prints `formats` (None: it
+/// fails), anything else fails with `said` on its error output.
+pub(crate) fn fake_7zip(dir: &Path, formats: Option<&str>, said: &str) -> PathBuf {
+    std::fs::create_dir_all(dir).unwrap();
+    if let Some(formats) = formats {
+        std::fs::write(dir.join("formats.txt"), formats).unwrap();
+    }
+    std::fs::write(dir.join("said.txt"), said).unwrap();
+    #[cfg(windows)]
+    {
+        let p = dir.join("7z.cmd");
+        let script = "@echo off\r\nif \"%1\"==\"i\" (type \"%~dp0formats.txt\" & exit /b)\r\n\
+                      type \"%~dp0said.txt\" 1>&2\r\nexit /b 2\r\n";
+        std::fs::write(&p, script).unwrap();
+        p
+    }
+    #[cfg(unix)]
+    {
+        let p = dir.join("7z");
+        let script = "#!/bin/sh\nd=$(dirname \"$0\")\n[ \"$1\" = i ] && exec cat \"$d/formats.txt\"\n\
+                      cat \"$d/said.txt\" >&2\nexit 2\n";
+        write_program(&p, script.as_bytes());
+        p
+    }
+}
+
+/// `7z i` of a 7-Zip that reads RAR, and of one built without it (Fedora's, #3951). "Rar" is in
+/// the second one's list too: in its folder and among its codecs.
+pub(crate) const FORMATS: &str = "\n7-Zip 26.04 (x64)\n\nLibs:\n 0 : 26.04 : /opt/rar/7z.so\n\nFormats:\n \
+     0 C...F..........c.a.m+.. w...0  7z       7z            7 z BC AF ' 1C\n \
+     0  ...F..................  Rar      rar r00       R a r ! 1A 07 00\n \
+     0  ...F..................  Rar5     rar r00       R a r ! 1A 07 01 00\n\n\
+     Codecs:\n 0   D     40305 Rar5\n";
+pub(crate) const FORMATS_NO_RAR: &str = "\n7-Zip 26.04 (x64)\n\nLibs:\n 0 : 26.04 : /opt/rar/7z.so\n\nFormats:\n \
+     0 C...F..........c.a.m+.. w...0  7z       7z            7 z BC AF ' 1C\n \
+     0  ......................  Rpm      rpm           ED AB EE DB\n\n\
+     Codecs:\n 0   D     40305 Rar5\n";
+/// What 7-Zip says of a file none of its formats opens.
+pub(crate) const CANT_OPEN: &str = "\nERROR: good.rar\nCannot open the file as archive\n";
+
+/// #3951: a 7-Zip built without RAR: the RAR isn't called damaged, 7-Zip's own words are given.
+/// One that reads RAR, or that can't be asked, and says the same: damaged, as before.
+#[test]
+fn a_rar_that_7zip_cant_read_is_not_called_damaged() {
+    let t = tempfile::tempdir().unwrap();
+    let a = t.path().join("good.rar");
+    std::fs::write(&a, b"Rar!\x1A\x07\x01\x00").unwrap();
+    let extracted = |name: &str, formats| {
+        let tool = fake_7zip(&t.path().join(name), formats, CANT_OPEN);
+        let dest = t.path().join("out");
+        let r = run_7z(&a, &dest, Limits::default(), Some(tool), None);
+        empty(&dest);
+        r
+    };
+    let r = extracted("without", Some(FORMATS_NO_RAR));
+    assert!(
+        matches!(&r, Err(Error::Io(e)) if e.to_string() == "Cannot open the file as archive"),
+        "{r:?}"
+    );
+    for (name, formats) in [("with", Some(FORMATS)), ("mute", None)] {
+        let r = extracted(name, formats);
+        assert!(matches!(r, Err(Error::Damaged(_))), "{name}: {r:?}");
+    }
+}
+
 /// Like [`run`], with HatchZip and in place as given (7-Zip as installed unless `no_7zip`),
 /// MDM's records of its runs in `runs`.
 fn run_hz(

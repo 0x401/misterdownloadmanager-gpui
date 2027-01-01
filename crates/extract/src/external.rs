@@ -6,11 +6,11 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::Error;
 use crate::safe::{self, Writer};
 use crate::supervise::{self, Tally};
+use crate::{Error, Format};
 
 /// 7-Zip's program, the first there of [`candidates`].
 pub fn find_7zip() -> Option<PathBuf> {
@@ -121,6 +121,11 @@ pub fn extract(
             {
                 // The file couldn't be read (in use by another program): not damage (#3448).
                 Error::Io(std::io::Error::other(why.to_owned()))
+            } else if let Some(why) = cant_open(&out.errors)
+                && no_rar(tool, &archive, w.cancel())?
+            {
+                // This 7-Zip reads no RAR: its words, not damage (#3951).
+                Error::Io(std::io::Error::other(why.to_owned()))
             } else {
                 Error::Damaged(
                     err.lines()
@@ -137,6 +142,61 @@ pub fn extract(
     }
     w.wrote(Tally::of(w.root()));
     Ok(())
+}
+
+/// 7-Zip's own words when none of its formats opens the file.
+fn cant_open(errors: &str) -> Option<&str> {
+    errors
+        .lines()
+        .map(str::trim)
+        .find(|l| l.ends_with("open the file as archive"))
+}
+
+/// Whether `archive` is a RAR and `tool` a 7-Zip built without that format (Fedora's, #3951),
+/// which says of a good one what it says of a damaged one. Asked (`7z i`) only after it failed on
+/// the archive without naming a file in it; a 7-Zip that lists no formats at all is taken as one
+/// that reads RAR.
+pub(crate) fn no_rar(
+    tool: &Path,
+    archive: &Path,
+    cancel: Option<&AtomicBool>,
+) -> Result<bool, Error> {
+    if !matches!(Format::detect(archive), Ok(Some(Format::Rar))) {
+        return Ok(false);
+    }
+    let archive = std::path::absolute(archive).unwrap_or_else(|_| archive.to_owned());
+    let mut cmd = Command::new(tool);
+    cmd.arg("i");
+    if let Some(dir) = archive.parent() {
+        // Never the folder MDM was started in (#834).
+        cmd.current_dir(dir);
+    }
+    let mut said = Vec::new();
+    let mut on_output = |bytes: &[u8]| said.extend_from_slice(bytes);
+    match supervise::run(cmd, None, Some(&mut on_output), cancel, &mut || Ok(())) {
+        Ok(ended) if ended.status.success() => {}
+        Err(Error::Cancelled) => return Err(Error::Cancelled),
+        _ => return Ok(false),
+    }
+    let without = lists_no_rar(&String::from_utf8_lossy(&said));
+    if without {
+        tracing::info!("7-Zip: {} reads no RAR (7z i)", tool.display());
+    }
+    Ok(without)
+}
+
+/// Whether `7z i`'s list has formats, and none for `.rar` files. Only the lines under "Formats:",
+/// up to an empty one, each with its name and its file extensions ("Rar5     rar r00"): the
+/// codecs' names below them (Rar5) and the folder above them say nothing.
+fn lists_no_rar(list: &str) -> bool {
+    let mut formats = list
+        .lines()
+        .map(str::trim)
+        .skip_while(|l| *l != "Formats:")
+        .skip(1)
+        .take_while(|l| !l.is_empty())
+        .peekable();
+    formats.peek().is_some() && !formats.any(|l| l.split_whitespace().any(|w| w == "rar"))
 }
 
 #[cfg(test)]

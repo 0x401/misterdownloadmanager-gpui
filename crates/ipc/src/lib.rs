@@ -679,6 +679,12 @@ pub fn data_dir() -> Option<PathBuf> {
     })
 }
 
+/// Where the app and the command line leave the reports of resumes that a mismatch stopped
+/// (`mdm_engine::report`): in the data folder, never beside the user's downloads.
+pub fn resume_reports_dir() -> Option<PathBuf> {
+    data_dir().map(|d| d.join("resume-reports"))
+}
+
 /// `cell`'s value, worked out by `make` the first time only.
 fn once<T: Clone>(cell: &std::sync::OnceLock<T>, make: impl FnOnce() -> T) -> T {
     cell.get_or_init(make).clone()

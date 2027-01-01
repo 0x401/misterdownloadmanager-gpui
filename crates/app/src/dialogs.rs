@@ -8799,6 +8799,188 @@ impl QueuePick {
     }
 }
 
+/// What the user chose in a repair prompt.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RepairDecision {
+    Safe,
+    /// With the checksum the finished file must match.
+    Unsafe(mdm_engine::verify::Hash),
+}
+
+/// Ask how to repair an unfinished download that stopped as changed on a validator-less
+/// server. Safe re-downloads every byte. Unsafe downloads only the damage it finds at the places
+/// it compares, so it can be chosen only with the file's checksum, which proves the result.
+pub struct RepairChoice {
+    pub id: u64,
+    file: String,
+    saved: u64,
+    missing: u64,
+    /// The checksum as typed or pasted.
+    checksum: String,
+}
+
+impl RepairChoice {
+    /// `known`: the checksum the download already has.
+    pub fn new(
+        id: u64,
+        file: String,
+        offer: mdm_engine::RepairOffer,
+        known: Option<&mdm_engine::verify::Hash>,
+    ) -> Self {
+        RepairChoice {
+            id,
+            file,
+            saved: offer.saved,
+            missing: offer.missing,
+            // The server's own announcement only warns: it proves nothing here.
+            checksum: known
+                .filter(|h| h.binding())
+                .map(mdm_engine::verify::Hash::display)
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The repair of the damaged parts, once there is a checksum to prove it with.
+    fn damaged_only(&self) -> Option<RepairDecision> {
+        mdm_engine::verify::Hash::parse(&self.checksum).map(RepairDecision::Unsafe)
+    }
+
+    /// What Enter chooses: the damaged parts with a checksum, the whole file while the box is
+    /// empty, and nothing on text that isn't a checksum (a slip there must not throw away what
+    /// was downloaded).
+    fn on_enter(&self) -> Option<RepairDecision> {
+        if self.checksum.trim().is_empty() {
+            Some(RepairDecision::Safe)
+        } else {
+            self.damaged_only()
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<RepairDecision> {
+        if crate::app::phone::active(ctx) {
+            return Outcome::Closed;
+        }
+        let key = format!("repair-download-{}", self.id);
+        let extra = grow_extra(ctx, &key);
+        let title = crate::i18n::t("Repair download");
+        let file = crate::i18n::isolate(&self.file);
+        let saved = model::size(self.saved);
+        let missing = model::size(self.missing);
+        let total = model::size(self.saved + self.missing);
+        let text = format!(
+            "{}\n\n{}\n\n{}",
+            crate::i18n::fmt(crate::i18n::t("Repair {file}?"), &[("file", &file)]),
+            crate::i18n::fmt(
+                crate::i18n::t(
+                    "What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it."
+                ),
+                &[("saved", &saved), ("total", &total)],
+            ),
+            crate::i18n::fmt(
+                crate::i18n::t(
+                    "With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole."
+                ),
+                &[("missing", &missing)],
+            ),
+        );
+        question(
+            ctx,
+            &key,
+            title,
+            [580.0, 250.0 + extra],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 16.0,
+                    o.y + 20.0,
+                    &text,
+                    winui::TEXT(),
+                    o.x + 564.0,
+                    16.0,
+                );
+                grow_to(ui.ctx(), &key, lines, 7);
+                let y = (20.0 + lines as f32 * 16.0 + 8.0).max(140.0);
+                winui::text(
+                    &p,
+                    o.x + 16.0,
+                    o.y + y + 10.0,
+                    crate::i18n::t("Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):"),
+                    winui::TEXT(),
+                );
+                winui::edit(
+                    ui,
+                    r(o, 16.0, y + 20.0, 548.0, 23.0),
+                    &mut self.checksum,
+                    true,
+                    false,
+                );
+                let by = y + 60.0;
+                let part = self.damaged_only();
+                let enter = self.on_enter();
+                let labels = [
+                    (crate::i18n::mark("Download the whole file again"), 190.0),
+                    (crate::i18n::mark("Download only the damaged parts"), 210.0),
+                    (crate::i18n::mark("Cancel"), 90.0),
+                ];
+                let at = winui::buttons_to_right(&p, 564.0, 8.0, &labels, 240.0);
+                let whole = winui::button(
+                    ui,
+                    r(o, at[0].0, by, at[0].1, 23.0),
+                    labels[0].0,
+                    if enter == Some(RepairDecision::Safe) {
+                        ButtonKind::Default
+                    } else {
+                        ButtonKind::Normal
+                    },
+                    false,
+                    None,
+                )
+                .clicked();
+                let parts = winui::why_disabled(
+                    winui::button(
+                        ui,
+                        r(o, at[1].0, by, at[1].1, 23.0),
+                        labels[1].0,
+                        if part.is_some() {
+                            ButtonKind::Default
+                        } else {
+                            ButtonKind::Disabled
+                        },
+                        false,
+                        None,
+                    ),
+                    part.is_none(),
+                    "Paste the checksum the download's page gives",
+                )
+                .clicked();
+                let cancel = winui::button(
+                    ui,
+                    r(o, at[2].0, by, at[2].1, 23.0),
+                    labels[2].0,
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if cancel || winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else if let (true, Some(part)) = (parts, part) {
+                    Outcome::Done(part)
+                } else if whole {
+                    Outcome::Done(RepairDecision::Safe)
+                } else if let (true, Some(choice)) = (winui::enter_pressed(ui), enter) {
+                    Outcome::Done(choice)
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
 /// A question with Yes / No (deleting a queue…). `Done` on Yes.
 pub struct Confirm {
     title: &'static str,
@@ -10365,6 +10547,37 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Repairing only the damaged parts can be chosen only with a checksum: typed, or the one
+    /// the download has. The server's own, which only warns, doesn't count.
+    #[test]
+    fn repairing_only_the_damage_needs_a_checksum() {
+        use mdm_engine::verify::{Hash, Origin};
+        let offer = mdm_engine::RepairOffer {
+            saved: 1_000,
+            missing: 500,
+        };
+        let hash = Hash::parse("md5:d41d8cd98f00b204e9800998ecf8427e").unwrap();
+        let ask = |known| RepairChoice::new(1, "archive.part".into(), offer.clone(), known);
+        let mut choice = ask(None);
+        assert_eq!(choice.damaged_only(), None);
+        assert_eq!(choice.on_enter(), Some(RepairDecision::Safe));
+        choice.checksum = "not a checksum".into();
+        assert_eq!(choice.damaged_only(), None);
+        assert_eq!(choice.on_enter(), None, "a slip starts nothing over");
+        choice.checksum = hash.display();
+        assert_eq!(
+            choice.damaged_only(),
+            Some(RepairDecision::Unsafe(hash.clone()))
+        );
+        assert_eq!(choice.on_enter(), choice.damaged_only());
+        assert!(ask(Some(&hash)).damaged_only().is_some());
+        let servers = Hash {
+            origin: Origin::Server,
+            ..hash.clone()
+        };
+        assert_eq!(ask(Some(&servers)).damaged_only(), None);
+    }
 
     /// #3391: Open on an extracted and removed archive answers with the folder its files went
     /// to only while that is a folder on the disk; else with the archive's own path, which is

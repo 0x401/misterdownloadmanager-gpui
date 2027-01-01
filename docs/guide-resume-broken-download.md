@@ -44,7 +44,39 @@ A Rapidgator download that stopped because its link expired or was refused waits
 
 ## When the file changed on the server
 
-If the site replaced the file with a new version, the parts MDM has don't fit any more. Right-click the download and choose **Redownload** to start again from the beginning. A finished file is only replaced when the new download completes.
+If the site replaced the file with a new version, the parts MDM has don't fit any more. On a site
+that gives an ETag, Last-Modified date or digest, MDM can tell this at once and stops with **the
+file changed on the server**. Right-click → **Redownload** starts again from the beginning; a
+finished file is only replaced when the new download completes.
+
+On a site that gives no validators (many CDNs), MDM can only catch a mismatch when it compares
+new bytes with the bytes already on disk. When that check fails, MDM asks how to repair the
+unfinished download:
+
+- **Download the whole file again**: nothing of what was saved stays, so nothing damaged can. It
+  uses as much traffic as a **Redownload**.
+- **Download only the damaged parts**: MDM compares places of the file with the server and
+  downloads again only where they differ, and what is still missing. Damage between those places
+  isn't found this way, so this needs the file's checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32,
+  from the site's download page). The finished file must match it: MDM never gives a file as
+  complete that doesn't. With 8 MB or less saved, it downloads the whole file again: comparing
+  would take longer.
+- **Cancel** leaves the unfinished file and the error as they were.
+
+If the checksum doesn't match in the end, first check the one you gave: right-click → **Verify
+checksum...** changes it, and **Resume** then checks the file again. If it was right, choose
+**Redownload**. MDM doesn't repair a download
+whose server can tell the file's version, whose address changed, or that differs from the server in
+more than a quarter of the places compared.
+
+When a mismatch is found, MDM writes a small report in its own folder, never beside your
+download: `resume-reports` in `%APPDATA%\misterdownloadmanager` on Windows (in the `data` folder
+of a portable copy). It holds the place that differed, the ranges asked for, the server's
+addresses and answers, and the last connection events; no cookies, sign-ins or file contents. The
+newest 20 are kept. If the same file keeps failing after dropped connections, it helps to attach
+the report to a bug report. See
+[Reconnect corruption after connection loss](reconnect-corruption.md) for what the logs and
+bounded probes found.
 
 ## When resuming isn't possible
 

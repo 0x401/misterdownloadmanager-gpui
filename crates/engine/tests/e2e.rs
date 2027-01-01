@@ -2283,6 +2283,25 @@ async fn resume_across_copies_with_their_own_etags_goes_on_by_their_bytes() {
 /// The same CDN met part way through a new download (#3486: it stopped at 50-80 % when a
 /// connection landed on another edge server, whose copy has its own ETag and date): it goes on,
 /// segmented, and the file is whole.
+/// Reconnects after truncated ranged answers, across several validator-less edge copies and
+/// concurrent connections, keep every saved byte aligned.
+#[tokio::test]
+async fn reconnect_truncation_without_validators_keeps_known_bytes() {
+    let s =
+        server("rate=2M&drop_after=300K&drop_every=2&nodes=2&node_validators=none&etag=none").await;
+    let (log, size) = fetch(&s, "/gen/8M/reconnect.bin?seed=42", 42, fast_opts()).await;
+    assert_eq!(size, 8 << 20);
+    let ranged = log.iter().filter(|e| e.range.is_some()).count();
+    assert!(
+        ranged >= 4 && log.iter().filter(|e| e.status == 206).count() >= 2,
+        "ranged connections reconnected and restarted after truncation: {:?}",
+        log.iter()
+            .map(|e| (e.status, e.range.clone(), e.if_range.clone()))
+            .collect::<Vec<_>>()
+    );
+    assert!(max_concurrent(&log) >= 2, "concurrent reconnects exercised");
+}
+
 #[tokio::test]
 async fn another_edge_copy_met_part_way_goes_on_by_its_bytes() {
     // Each answer cut after 1 MiB: the connections reconnect as they go, as over a far, unsteady

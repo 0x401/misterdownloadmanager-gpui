@@ -1041,6 +1041,9 @@ pub struct Item {
     /// again, or Verify checksum... finds it matches.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checksum_warning: Option<mdm_engine::verify::Algo>,
+    /// The explicit repair mode chosen after a changed-file mismatch; persisted for the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair_mode: Option<mdm_engine::RepairMode>,
     /// Its archive's damaged parts were just downloaded again (#1661): the test that follows is
     /// the last, never a second re-fetch. Memory only.
     #[serde(skip)]
@@ -2188,6 +2191,7 @@ impl Item {
             test_progress: None,
             damaged: false,
             checksum_warning: None,
+            repair_mode: None,
             refetched: false,
             move_from: None,
             list_bytes: 0,
@@ -2867,6 +2871,27 @@ impl Item {
         })
     }
 
+    /// How a completed file was repaired, for the list, Properties and logs.
+    pub fn repair_text(&self, short: bool) -> Option<String> {
+        if self.status != Status::Complete || self.testing || self.damaged {
+            return None;
+        }
+        let mode = self.repair_mode?;
+        Some(
+            match mode {
+                _ if short => crate::i18n::t("Repaired"),
+                mdm_engine::RepairMode::Safe => {
+                    crate::i18n::t("Repaired: the whole file was downloaded again")
+                }
+                // It completes only with a checksum that matches (the engine sees to it).
+                mdm_engine::RepairMode::Unsafe => {
+                    crate::i18n::t("Repaired: the damaged parts were downloaded again, and the file matches its checksum")
+                }
+            }
+            .to_owned(),
+        )
+    }
+
     /// It completed though the file doesn't match the checksum its server announced (#2064):
     /// "Checksum warning" in the list's Status column (`short`), whole for its tip, Properties,
     /// its log and Download complete.
@@ -2979,6 +3004,9 @@ impl Item {
         }
         if let Some(warning) = self.checksum_warning_text(true) {
             return warning;
+        }
+        if let Some(repair) = self.repair_text(true) {
+            return repair;
         }
         // A finished torrent being shared, or its sharing paused (#2577).
         if self.status == Status::Complete
@@ -4071,6 +4099,25 @@ mod tests {
         assert_eq!(it.status_icon(), S::Complete, "no peers: not seeding");
         it.torrent.as_mut().unwrap().peers = 3;
         assert_eq!(it.status_icon(), S::Seeding);
+    }
+
+    /// A repaired file's row says so, and its details how it was repaired.
+    #[test]
+    fn repair_status_reports_the_mode() {
+        let mut it = video_item(Some(100), 100, Status::Complete);
+        it.video = None;
+        it.repair_mode = Some(mdm_engine::RepairMode::Unsafe);
+        assert_eq!(it.status_text(), "Repaired");
+        assert!(
+            it.repair_text(false)
+                .unwrap()
+                .contains("matches its checksum")
+        );
+        it.repair_mode = Some(mdm_engine::RepairMode::Safe);
+        assert_eq!(it.status_text(), "Repaired");
+        assert!(it.repair_text(false).unwrap().contains("whole file"));
+        it.status = Status::Error;
+        assert_eq!(it.repair_text(true), None, "only for a completed file");
     }
 
     /// Without a size there's no share to show: no 0 % (from #384).

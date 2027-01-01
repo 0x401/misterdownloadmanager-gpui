@@ -2363,6 +2363,8 @@
 	Download Now	Download Now
 #. text in galleryphone.rs; text in torrentphone.rs; text in videophone.rs
 	Download now	Download now
+#. text in a dialog box
+	Download only the damaged parts	Download only the damaged parts
 #. window title in the Options window
 #. window title: the download button the extension shows over videos
 	Download panels	Download panels
@@ -2391,6 +2393,8 @@
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Download the links in the clipboard (Add batch download from clipboard)	Download the links in the clipboard (Add batch download from clipboard)
+#. text in a dialog box
+	Download the whole file again	Download the whole file again
 #. text in phonebrowser.rs
 #. the phone's browser: Video found's sheet: download the page's video file itself, with MDM (no helper needed)
 	Download this file	Download this file
@@ -2717,7 +2721,7 @@
 #. text in a dialog box
 #. button, the Exit when done window's countdown (#2487): MDM exits at once
 	Exit now	Exit now
-#. text in the Checksum window
+#. text in the Checksum window; text in a dialog box
 	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):
 #. message or event log entry in the main window
 #. event log entry: the user gave the checksum the file must have
@@ -5538,7 +5542,7 @@
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
 	Paste text	Paste text
-#. text in the Checksum window
+#. text in the Checksum window; tooltip (why a control is greyed) in a dialog box
 #. why Verify / OK is greyed in Verify checksum
 	Paste the checksum the download's page gives	Paste the checksum the download's page gives
 #. text in the Options window; text in phoneoptions.rs
@@ -6004,6 +6008,16 @@
 #. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
 #. {name} = a file name (keep the braces as they are)
 	Renamed to {name}	Renamed to {name}
+#. text in a dialog box
+	Repair download	Repair download
+#. text in a dialog box
+	Repair {file}?	Repair {file}?
+#. text in the download list (sizes, speeds, status)
+	Repaired	Repaired
+#. text in the download list (sizes, speeds, status)
+	Repaired: the damaged parts were downloaded again, and the file matches its checksum	Repaired: the damaged parts were downloaded again, and the file matches its checksum
+#. text in the download list (sizes, speeds, status)
+	Repaired: the whole file was downloaded again	Repaired: the whole file was downloaded again
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 	Replace asterisk to	Replace asterisk to
@@ -9000,6 +9014,8 @@
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Archives: a label before the list of where extracted files go
 	What an archive holds goes:	What an archive holds goes:
+#. text in a dialog box
+	What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it.	What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it.
 #. text in crashui.rs
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 	What is sent automatically, exactly	What is sent automatically, exactly
@@ -9143,6 +9159,8 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.
+#. text in a dialog box
+	With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole.	With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole.
 #. text in phonesystem.rs
 #. the phone's queue page: under "Allow alarms to start while closed"
 	Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.	Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.

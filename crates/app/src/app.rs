@@ -13853,7 +13853,17 @@ impl App {
                 _ => {}
             }
         }
-        let name = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
+        let from_url = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
+        // The name it has on the MDM that sent it (#2141). The address's own is still a guess: an
+        // older MDM sends it without anything having named the file.
+        let given = cmd
+            .name
+            .as_deref()
+            .filter(|_| cmd.remote)
+            .map(mdm_engine::naming::sanitize)
+            .filter(|n| *n != from_url);
+        let guessed = given.is_none();
+        let name = given.unwrap_or(from_url);
         let category = category.unwrap_or_else(|| Category::of_download(&name, url.as_str(), &cmd));
         let dir = self.settings.save_dir(category, &self.downloads);
         // Numbered on as it starts if the name is taken then (#743): no disk here.
@@ -13870,7 +13880,7 @@ impl App {
             // i18n: where a download came from (its Properties): a phone or computer paired in Options → Remote
             crate::i18n::mark("from a paired device"),
         );
-        self.name_guessed(id, true);
+        self.name_guessed(id, guessed);
         self.number_at_start(id);
         match queue {
             Some(q) => self.queues[q].items.push(id),
@@ -23569,6 +23579,7 @@ impl App {
                             name: fi
                                 .dest()
                                 .file_name()
+                                .filter(|_| !fi.name_guessed())
                                 .map(|n| n.to_string_lossy().into_owned()),
                         };
                         if let Some(job) = remote.send(&peer.id, mdm_remote::What::Address(send)) {
@@ -25176,7 +25187,8 @@ fn send_of(item: &Item) -> mdm_remote::client::Send {
             .user_agent
             .clone()
             .or_else(|| ctx.user_agent.clone()),
-        name: Some(item.file_name.clone()).filter(|n| !n.is_empty()),
+        // Not a guess from the address: the other MDM would take it for the file's name.
+        name: Some(item.file_name.clone()).filter(|n| !n.is_empty() && !item.name_from_url),
     }
 }
 
@@ -31569,6 +31581,59 @@ mod start_disk_tests {
         let begun = app.items.iter().find(|i| i.id == 2).unwrap();
         assert_eq!(begun.file_name, "Begun.pdf");
         assert_eq!(begun.rename_on_complete.as_deref(), Some("Later"));
+    }
+
+    /// #2141: a download another MDM sends keeps the name it has there, and the category (so
+    /// the folder) that name's type gives; one the address says by itself stays a guess, which
+    /// the server's name replaces.
+    #[test]
+    fn a_download_another_mdm_sends_keeps_its_name() {
+        let sent = |name: Option<&str>, category: Option<&str>| {
+            let mut app = app_with(vec![]);
+            let answer = app.remote_add(ipc::Command {
+                url: Some("http://127.0.0.1:9/get.php?id=7".into()),
+                name: name.map(Into::into),
+                category: category.map(Into::into),
+                later: true,
+                silent: true,
+                remote: true,
+                ..Default::default()
+            });
+            assert_eq!(app.items.len(), 1, "{answer}");
+            let i = &app.items[0];
+            let folder = app.settings.save_dir(i.category, &app.downloads);
+            assert_eq!(i.dest, folder.join(&i.file_name));
+            (i.file_name.clone(), i.category, i.name_from_url)
+        };
+        let film = |name: &str, category| (name.to_owned(), category, false);
+        let guess = ("get.php".to_owned(), Category::General, true);
+        assert_eq!(
+            sent(Some("Holiday film.mkv"), None),
+            film("Holiday film.mkv", Category::Video)
+        );
+        assert_eq!(
+            sent(Some("Holiday film.mkv"), Some("Music")),
+            film("Holiday film.mkv", Category::Music),
+            "the category chosen, before the name's"
+        );
+        assert_eq!(
+            sent(Some("../a:b.mkv"), None),
+            film(".._a_b.mkv", Category::Video),
+            "a plain file name only"
+        );
+        assert_eq!(sent(None, None), guess);
+        assert_eq!(sent(Some("get.php"), None), guess, "the address's own");
+    }
+
+    /// #2141: what a download is sent with has its name only once something gave it one: a
+    /// guess from the address would pass for the file's name on the other MDM.
+    #[test]
+    fn a_guessed_name_is_not_sent_to_another_mdm() {
+        let mut i = row(1, PathBuf::from("get.php"), Status::Stopped);
+        i.name_from_url = true;
+        assert_eq!(send_of(&i).name, None);
+        take_place(&mut i, PathBuf::from("Holiday film.mkv"));
+        assert_eq!(send_of(&i).name.as_deref(), Some("Holiday film.mkv"));
     }
 }
 

@@ -727,7 +727,7 @@ async fn file_start(
         .url
         .filter(|u| u.len() <= MAX_URL)
         .and_then(|u| url::Url::parse(u.trim()).ok())
-        .filter(|u| matches!(u.scheme(), "http" | "https" | "ftp" | "ftps"))
+        .filter(mdm_engine::supported)
         .map(String::from);
     let id = crate::files::id_of(&device, &sha, b.size);
     let inner = s.inner.clone();

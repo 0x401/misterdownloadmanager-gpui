@@ -25256,7 +25256,7 @@ pub(crate) fn copied_address(text: String) -> Option<(String, url::Url)> {
 /// (#2141): its file's own address (a video's stream), else its address; a web or FTP one only.
 fn file_origin(item: &Item) -> Option<String> {
     let url = item.file_url.as_ref().unwrap_or(&item.url);
-    matches!(url.scheme(), "http" | "https" | "ftp" | "ftps").then(|| url.to_string())
+    mdm_engine::supported(url).then(|| url.to_string())
 }
 
 /// The Referer to hand on with `url` where only one goes along (another MDM, an exported list):
@@ -25318,6 +25318,27 @@ fn send_error(e: &mdm_remote::client::Error) -> String {
         // i18n: Send to device: why it was not sent: the pairing code was refused
         Error::WrongCode { .. } | Error::NoCode | Error::TooSoon => t("the code was refused."),
         Error::File(e) | Error::Refuses(e) | Error::Refused(e) => e.clone(),
+    }
+}
+
+#[cfg(test)]
+mod file_origin_tests {
+    /// The address handed on with a finished file: any the engine downloads from, no other.
+    #[test]
+    fn a_web_or_ftp_address_is_named() {
+        let origin = |url: &str| {
+            super::file_origin(&crate::model::Item::new(
+                1,
+                url.parse().unwrap(),
+                "a.iso".into(),
+                crate::model::Category::General,
+            ))
+        };
+        for scheme in ["http", "https", "ftp", "ftps", "ftpes"] {
+            let url = format!("{scheme}://files.example/a.iso");
+            assert_eq!(origin(&url), Some(url));
+        }
+        assert_eq!(origin("magnet:?xt=urn:btih:0123456789abcdef"), None);
     }
 }
 

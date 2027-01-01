@@ -678,7 +678,7 @@ enum Cmd {
     ReportProblem,
     CheckUpdates,
     About,
-    /// Downloads → Statistics..., Help → Statistics... (#2434).
+    /// Downloads → Statistics... (#2434).
     Statistics,
     TellFriend,
     /// Help → Support MDM: the creator's GitHub Sponsors page in the browser.
@@ -17050,7 +17050,6 @@ impl App {
                 Sep,
                 I("Check for &updates...", Cmd::CheckUpdates, true, false),
                 Sep,
-                I("Stat&istics...", Cmd::Statistics, true, false),
                 I("&About Mister Download Manager", Cmd::About, true, false),
                 I("Tell a &friend", Cmd::TellFriend, true, false),
                 // MDM's, not IDM's: the creator's GitHub Sponsors page, asked for only.
@@ -28356,6 +28355,20 @@ mod deferred_rename_guard_tests {
 mod access_key_tests {
     use super::*;
     use crate::chrome::{MenuEntry, access_key};
+
+    #[test]
+    fn statistics_is_only_in_downloads() {
+        let app = app();
+        let mut menus = Vec::new();
+        for (i, title) in crate::chrome::bar_titles().into_iter().enumerate() {
+            for item in app.menu_entries(i) {
+                if matches!(item, MenuEntry::Item(_, Cmd::Statistics, ..)) {
+                    menus.push(title);
+                }
+            }
+        }
+        assert_eq!(menus, ["&Downloads"]);
+    }
 
     /// One level of a menu: where it is, the catalog context of its labels, and the labels.
     struct Level {

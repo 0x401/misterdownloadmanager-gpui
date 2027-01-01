@@ -395,7 +395,7 @@ system of a USB drive formatted as FAT32 takes files of at most 4 GB; use exFAT 
 
 ## Statistics
 
-**Downloads → Statistics...** (also in the **Help** menu) shows what MDM has downloaded for you:
+**Downloads → Statistics...** shows what MDM has downloaded for you:
 how much, how fast, from where and how reliably. Choose a period at the top: **Today**, **Last 7
 days**, **Last 30 days**, **This year** or **All time**.
 

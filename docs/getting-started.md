@@ -372,7 +372,6 @@ On Linux in a native Wayland session the compositor decides where windows go, so
 - **Mister Download Manager Home Page** opens the website.
 - **Report a problem** opens a new issue on GitHub with your version, system and how MDM was installed filled in.
 - **Check for updates...** checks now; **Check for updates at every start** is in that window ([Updates](troubleshooting.md#updates)).
-- **Statistics...** shows what MDM has downloaded for you ([Statistics](download-list.md#statistics)).
 - **About Mister Download Manager** shows the version you have.
 - **Tell a friend** gives you a few lines about MDM to send to someone; **Support MDM** opens its maker's GitHub Sponsors page.
 

@@ -4679,7 +4679,8 @@ async function menuClicked(info, tab) {
   const incognito = Boolean(tab && tab.incognito);
   const storeId = tab && tab.cookieStoreId;
   if (info.menuItemId === "mdm-link") {
-    const url = info.linkUrl || info.srcUrl;
+    // A link MDM can't take (javascript:, mailto:) round a picture or a player: its own address.
+    const url = /^(https?|ftps?|ftpes|blob):|^magnet:\?/i.test(info.linkUrl) ? info.linkUrl : info.srcUrl;
     // The tab's title, as the button's click sends it: the app names a video yt-dlp knows only
     // by its address (a stream's `master`, a long hash) after it (#345).
     const title = tabTitle(tab);

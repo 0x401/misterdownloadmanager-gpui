@@ -1470,6 +1470,32 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   ok("#2715 a hash-named browser download is named by its page's title");
 }
 
+// Right-click → Download with Mister Download Manager on a picture or a player inside a link: the
+// link's file when MDM can take it, else the picture's or the player's own (a gallery's
+// javascript: link).
+{
+  const page = "https://gallery.test/album";
+  const picture = "https://gallery.test/photo.png";
+  const choose = async (info) => {
+    const { api, calls, listeners } = fakeApi({ firefox: false });
+    load(api, false);
+    await listeners.menu({ menuItemId: "mdm-link", pageUrl: page, ...info }, { incognito: false });
+    await settle();
+    assert.ok(!calls.some((c) => c[0] === "openTab"), "no help page");
+    return natives(calls).map((m) => m.url);
+  };
+  for (const linkUrl of ["javascript:void(0)", "mailto:a@b.test", "tel:123", "data:text/plain,x"]) {
+    assert.deepEqual(await choose({ linkUrl, mediaType: "image", srcUrl: picture }), [picture], linkUrl);
+    assert.deepEqual(await choose({ linkUrl, mediaType: "video", srcUrl: "https://gallery.test/clip.mp4" }), ["https://gallery.test/clip.mp4"], linkUrl);
+    assert.deepEqual(await choose({ linkUrl }), [], `${linkUrl} alone`);
+  }
+  const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show";
+  for (const linkUrl of ["https://gallery.test/file.zip", "HTTP://gallery.test/a", "ftp://gallery.test/b.iso", magnet]) {
+    assert.deepEqual(await choose({ linkUrl, mediaType: "image", srcUrl: picture }), [linkUrl], linkUrl);
+  }
+  ok("context menus: a picture or a player in a link MDM can't take is downloaded itself");
+}
+
 // Right-click → Download with Mister Download Manager: handed over as an explicit request, so
 // the host takes any link (an .html page here); a failure opens the help page's section.
 {

@@ -40,10 +40,11 @@ impl mdm_aria2::rpc::Backend for App {
         if let Ask::Add(a) = &ask {
             self.locals.lock().unwrap().push(a.local);
         }
+        let mut rows = self.rows.lock().unwrap();
+        // Counted with the rows held: whoever sees the count changes them only after the snapshot.
         if ask == Ask::List {
             self.lists.fetch_add(1, Ordering::SeqCst);
         }
-        let mut rows = self.rows.lock().unwrap();
         Some(match ask {
             Ask::List => Answer::Snapshot(Snapshot {
                 rows: rows.clone(),
@@ -442,6 +443,17 @@ async fn notifications_only_after_the_secret() {
         ))
         .await
         .unwrap();
+    // Answered: from here on the socket is told.
+    let answer = tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            if let Message::Text(t) = owner.next().await.unwrap().unwrap() {
+                break t;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(answer.as_str().contains("result"), "{answer:?}");
     // The server's first look at the downloads (with a WebSocket open: getVersion asks the app
     // nothing) is what changes are told against: the download starts only after it.
     let until = Instant::now() + Duration::from_secs(30);

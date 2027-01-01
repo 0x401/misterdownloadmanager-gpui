@@ -7100,6 +7100,13 @@ impl App {
             // Drive names its file itself; its page's title ("… - Google Drive") doesn't.
             cmd.video_title = None;
         }
+        // A folder written with `/`, as scripts and other programs do: Windows' own separators in
+        // the list (#3848).
+        if cfg!(windows)
+            && let Some(dir) = &mut cmd.dir
+        {
+            *dir = dir.replace('/', "\\");
+        }
         // The button over a video that plays a plain file (#703): downloaded as any file (its
         // page the referrer), without the Download video window. Through Download File Info as a
         // caught download is, when Options says to show it (#3383); at once otherwise.
@@ -30749,6 +30756,29 @@ mod start_disk_tests {
             but(3),
             ["from before", "first", "second", "stays.zip"].map(at)
         );
+    }
+
+    /// #3848: a folder written with `/` (`/p E:/DOWNLOAD/test`, the automation API's `dir`) is
+    /// kept with Windows' own separators.
+    #[test]
+    #[cfg(windows)]
+    fn a_commands_folder_takes_either_slash() {
+        let mut app = app_with(vec![]);
+        for (file, folder) in [
+            ("a.bin", "E:/DOWNLOAD/test"),
+            ("b.bin", r"E:\DOWNLOAD/test\"),
+        ] {
+            let cmd = ipc::Command {
+                url: Some(address(file).to_string()),
+                dir: Some(folder.into()),
+                silent: true,
+                later: true,
+                ..Default::default()
+            };
+            app.handle_command(cmd, &egui::Context::default());
+            let dest = app.items.last().unwrap().dest.display().to_string();
+            assert_eq!(dest, format!(r"E:\DOWNLOAD\test\{file}"));
+        }
     }
 
     #[test]

@@ -1,6 +1,10 @@
 //! The phone's own web browser (Android): what its native screens (`BrowserActivity.kt` and
 //! the files beside it) ask of the app, and what the app asks of them.
 //!
+//! The browser runs in a process of its own (`MdmApp.kt`), with its own copy of this library:
+//! what is asked here runs in MDM's process, where the engine and the language are (`AppLine.kt`),
+//! but for [`engines_json`] and whether an address is [`refused`].
+//!
 //! The browser is Android's WebView in an activity of its own, drawn with Android's views in
 //! MDM's colours (see android/README.md, "The browser"): pages, tabs, the address bar and its
 //! shield are Kotlin's. The app's side is here:
@@ -13,8 +17,8 @@
 //! - what the Google Play edition doesn't offer (YouTube, edition.rs): asked before the
 //!   browser offers a download or a video ([`refused`]), and again where the download is added;
 //! - the search engines to choose from ([`ENGINES`]), and the browser's settings, kept by the
-//!   Android side (its preferences, read on every request without a call into the app) and
-//!   read and changed here for Settings → Browser ([`setting`], [`set_setting`], [`act`]).
+//!   browser's process (its preferences, read on every request without a call into the app) and
+//!   read (from MDM's own copy of them, `BrowserLink.kt`) and changed here for Settings → Browser ([`setting`], [`set_setting`], [`act`]).
 
 use serde::Deserialize;
 
@@ -929,6 +933,12 @@ pub fn texts_json() -> String {
         "Try again",
         // i18n: the phone's browser: OK
         "OK",
+        // i18n: the phone's browser: a snackbar: it had stopped responding, MDM closed it and opened it again at its tabs
+        "The browser stopped responding and was opened again.",
+        // i18n: the phone's browser: the same snackbar, when private tabs were open (they are never saved)
+        "The browser stopped responding and was opened again. Its private tabs are closed.",
+        // i18n: a message in MDM after its browser stopped responding three times in five minutes; the quoted words are the switch "Draw pages without the graphics chip"
+        "The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on \"Draw pages without the graphics chip\" in the browser's settings.",
     ];
     // English (the key the browser looks a text up by) to its translation; `t` gives the
     // English itself when the language has none.

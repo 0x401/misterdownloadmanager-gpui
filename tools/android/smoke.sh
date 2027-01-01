@@ -273,7 +273,8 @@ first_start() {
 # in its storage, and its process still there.
 no_crash() {
   local crashes
-  crashes=$(adb logcat -b crash -d 2>/dev/null | grep -F -e "Process: $PKG, " -e ">>> $PKG <<<" || true)
+  crashes=$(adb logcat -b crash -d 2>/dev/null | grep -F -e "Process: $PKG, " -e ">>> $PKG <<<" \
+    -e "Process: $PKG:browser, " -e ">>> $PKG:browser <<<" || true)
   if [ -n "$crashes" ]; then
     adb logcat -b crash -d > "$OUT/$1-crash-buffer.txt" 2>&1 || true
     fail "the $1 edition crashed (see $1-crash-buffer.txt): $crashes"
@@ -593,10 +594,13 @@ browser_on() {
     | grep -q "BrowserActivity"
 }
 app_on() { in_front && ! browser_on; }
+# MDM's own process, and its browser's (MdmApp.kt); nothing while it doesn't run.
+app_pid() { adb shell pidof "$PKG" | tr -d '\r' || true; }
+browser_pid() { adb shell pidof "$PKG:browser" | tr -d '\r' || true; }
 webview_started() {
   local pid
-  pid=$(adb shell pidof "$PKG" | tr -d '\r')
-  adb logcat -d --pid "$pid" | grep -q "libwebviewchromium" \
+  pid=$(browser_pid)
+  { [ -n "$pid" ] && adb logcat -d --pid "$pid" | grep -q "libwebviewchromium"; } \
     || adb logcat -d | grep -qE "webview:sandboxed_process.*$PKG"
 }
 echo "== Browser settings alone: no page under them"
@@ -617,7 +621,7 @@ echo "browser settings: shown alone, WebView not started; Back returned to MDM"
 # engine) runs once per process, on the main thread wherever the first page is made. Made in the
 # browser screen's onCreate, it held the screen's first frame and the main thread for seconds
 # after a phone started: a black page, then "isn't responding". Its library now loads in the
-# background (BrowserStart, after the app's first frame), its files are read into memory there too
+# background (BrowserStart), in the browser's own process, its files are read into memory there too
 # (WebViewFiles: the main thread waited for the storage), and the page is made once WebView has
 # started, after the screen has drawn. Fails if the library was loaded on the main thread as the
 # browser opened, if a page was made before the start, or on an ANR.
@@ -627,7 +631,6 @@ adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
 wait_for 30 app_on || fail "MDM's screen didn't come back after a force-stop"
 # Its first frame, then WebView's background part (2 s after it).
 sleep 8
-pid=$(adb shell pidof "$PKG" | tr -d '\r')
 adb logcat -c
 adb logcat -b events -c
 adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true
@@ -635,6 +638,8 @@ wait_for 30 browser_on || fail "the browser didn't open"
 webview_answered() { adb logcat -d | grep -qE "webview start \(whole\): (started|failed)"; }
 wait_for 60 webview_answered || true
 sleep 6
+pid=$(browser_pid)
+[ -n "$pid" ] || fail "the browser doesn't run in a process of its own"
 shot 10-browser-new-process
 adb logcat -d -v threadtime | grep -E "WebViewFactory|webview start|page made before|Displayed $PKG" > "$OUT/browser-start-log.txt" || true
 adb logcat -d -v threadtime | grep -F "webview files" >> "$OUT/browser-start-log.txt" || true
@@ -648,6 +653,127 @@ adb logcat -d -b events | grep -F "am_anr" | grep -F "$PKG" && fail "the app was
 grep -qE "webview start \(whole\): (started|failed)" "$OUT/browser-start-log.txt" \
   || fail "WebView's start was asked for and never answered (the page would wait for good)"
 echo "browser in a new process: WebView's library not loaded on the main thread, the page made after its start, no ANR"
+
+# MDM and its browser are two processes (#2736, MdmApp.kt): WebView is in the browser's only. Each
+# one's mapped files say what it loaded (the loader's own small library is in every app's).
+# The phone's own settings for WebView (GoogleWebViewOverlay.apk, an overlay of Android's resources)
+# are mapped into every app and aren't WebView.
+echo "== two processes: WebView in the browser's only"
+WEBVIEW_FILES='libwebviewchromium\.so|libmonochrome|[Tt]richrome|/[^ ]*[Ww]eb[Vv]iew[^ /]*\.apk'
+maps_of() { as_app cat "/proc/$1/maps" | tr -d '\r' | grep -vE '@overlay@|/overlay/' | grep -oE "$WEBVIEW_FILES" | sort | uniq -c || true; }
+in_browser=$(maps_of "$(browser_pid)")
+in_app=$(maps_of "$(app_pid)")
+[ -n "$in_browser" ] || fail "WebView's files aren't found in the browser's process: this check sees nothing"
+[ -z "$in_app" ] || fail "MDM's own process loaded WebView: $in_app"
+# Its cookies and sign-ins are where they were when the browser was in MDM's process.
+as_app ls | tr -d '\r' | grep '^app_webview' > "$OUT/webview-folders.txt" || true
+[ "$(cat "$OUT/webview-folders.txt")" = "app_webview" ] \
+  || fail "WebView's folder isn't the usual one alone: $(tr '\n' ' ' < "$OUT/webview-folders.txt")"
+for process in "$PKG" "$PKG:browser"; do
+  adb shell dumpsys meminfo "$process" | grep -E "TOTAL PSS|TOTAL:|^ *TOTAL " | head -n 1 | sed "s|^|$process: |"
+done | tee "$OUT/processes-memory.txt"
+echo "two processes: MDM $(app_pid) without WebView, its browser $(browser_pid) with it, in WebView's usual folder"
+
+echo "== a page's cookie reaches MDM's download"
+open_page() {
+  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$1")" > /dev/null
+}
+open_page "http://10.0.2.2:8090/cookie?set=sid=page1"
+wait_for 30 browser_on || fail "the page that sets a cookie didn't open"
+sleep 6
+open_page "http://10.0.2.2:8090/gen/2M/page-cookie.bin?require_cookie=sid=page1"
+page_asked() { app_log | grep -qF "the browser: a page's download, asked about"; }
+wait_for 60 page_asked || { shot failed-page-cookie; fail "a page's download didn't reach MDM"; }
+wait_for 20 app_on || fail "MDM didn't come in front to ask about the page's download"
+sleep 4
+shot 10-page-cookie
+tap_sheet_start
+page_cookie_done() { in_downloads page-cookie.bin; }
+wait_for 60 page_cookie_done || { shot failed-page-cookie; fail "the download didn't get the page's cookie"; }
+echo "a cookie set in a page came with its download, from one process to the other"
+
+# A graphics driver that stops inside a page (#2736), acted: Android's drawing thread stands for
+# good (DrawFault's `hang`, Android 14 and later). MDM and a running download go on, the browser
+# ends itself (BrowserWatch) and is opened again, and at the third time within minutes it stays closed.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
+  echo "== the browser's drawing thread stopped: MDM and its download go on"
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
+  wait_for 20 app_on || fail "MDM's screen didn't come back after the page's download"
+  adb shell am start -n "$PKG/$ACTIVITY" \
+    --es "$TEST" "$(device_arg "http://10.0.2.2:8090/gen/32M/alive.bin?rate=128K&max_conns=1")" > /dev/null
+  alive_runs() { notes | grep -qF alive.bin; }
+  wait_for 30 alive_runs || fail "the download that should outlive the browser didn't start"
+  app_before=$(app_pid)
+  : > "$OUT/stand-still-log.txt"
+  # Each round has a log of its own, added to the evidence. The browser's own line alone (it ends
+  # with a colon, its stack under it): MDM's process says the end too.
+  ended() { adb logcat -d | grep -cE "the browser stood still and ends: *$" || true; }
+  hung() { adb logcat -d | grep -qE "test fault: the drawing thread .* hangs"; }
+  stood() { [ "$(ended)" -ge 1 ]; }
+  keep_round() {
+    adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Displayed $PKG" | sed "s/^/$1: /" >> "$OUT/stand-still-log.txt" || true
+  }
+  stop_drawing() { # the how manieth
+    adb logcat -c
+    adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "show:browser-fault-hang" > /dev/null
+    sleep 2
+    open_page "http://10.0.2.2:8090/gen/1K/stands-$1.html?html=1"
+    wait_for 60 hung || {
+      shot "failed-fault-$1"
+      keep_round "$1"
+      tail -n 30 "$OUT/stand-still-log.txt"
+      fail "round $1 tests nothing: the fault never stopped the browser's drawing thread"
+    }
+    wait_for 60 stood || {
+      shot "failed-stand-still-$1"
+      keep_round "$1"
+      tail -n 30 "$OUT/stand-still-log.txt"
+      fail "the browser's drawing thread stopped ($1), and it didn't end itself"
+    }
+  }
+  for n in 1 2; do
+    # The second time on a dark phone, for its picture.
+    [ "$n" = 1 ] || adb shell cmd uimode night yes > /dev/null
+    browser_before=$(browser_pid)
+    stop_drawing "$n"
+    opened_again() { browser_on && [ -n "$(browser_pid)" ] && [ "$(browser_pid)" != "$browser_before" ]; }
+    wait_for 40 opened_again || { shot "failed-opened-again-$n"; fail "the browser wasn't opened again after it stood still ($n)"; }
+    sleep 2
+    shot "10-browser-opened-again-$n"
+    # A hang doesn't turn the graphics chip off: the page it came back with is drawn with it.
+    drawn() { adb logcat -d --pid "$(browser_pid)" | grep -qF "a page drawn $1 the graphics chip"; }
+    wait_for 30 drawn with || { shot "failed-drawn-$n"; fail "the page wasn't drawn with the graphics chip after the browser was opened again ($n)"; }
+    sleep 6
+    ! drawn without || fail "the browser turned the graphics chip off after it stood still ($n)"
+    browser_on || fail "the browser didn't stay open after it was opened again ($n)"
+    [ "$(app_pid)" = "$app_before" ] || fail "MDM's own process ended with its browser's ($n)"
+    [ "$(ended)" = 1 ] || fail "the browser ended $(ended) times in round $n, not once"
+    keep_round "$n"
+  done
+  adb shell cmd uimode night no > /dev/null
+  stop_drawing 3
+  wait_for 30 app_on || { shot failed-stays-closed; fail "MDM's screen didn't come after the browser stood still a third time"; }
+  sleep 10
+  app_on || fail "the browser was opened again a third time: a loop"
+  # The whole text: view_at compares all of a view's.
+  wait_for 20 view_there "The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on \"Draw pages without the graphics chip\" in the browser's settings." || { shot failed-stays-closed; fail "MDM didn't say why its browser stays closed"; }
+  shot 10-browser-stays-closed
+  [ "$(ended)" = 1 ] || fail "the browser ended $(ended) times in round 3, not once"
+  keep_round 3
+  grep -E "hangs|stands still|stood still|opened again|stays closed|Displayed|page drawn|ANR in" "$OUT/stand-still-log.txt" || true
+  adb shell input keyevent KEYCODE_BACK
+  alive_done() { in_downloads alive.bin; }
+  wait_for 300 alive_done || fail "the download didn't outlive the browser"
+  [ "$(app_pid)" = "$app_before" ] || fail "MDM's own process ended while its browser stood still"
+  # Opened by the person, it opens.
+  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true > /dev/null
+  wait_for 30 browser_on || fail "the browser doesn't open any more after it stayed closed"
+  echo "the browser stood still three times: ended each time, opened again twice, then closed with the reason; MDM $app_before and its download went on"
+else
+  echo "note: no stopped drawing thread before Android 14 (DrawFault)"
+fi
 
 # A tab's first page, from a site slow to answer, on a dark phone (#3266, #3532): WebView draws the
 # page's area plain black until the page comes. The browser keeps its own colour and a spinner there.

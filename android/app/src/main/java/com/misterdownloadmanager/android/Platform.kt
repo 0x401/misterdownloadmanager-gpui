@@ -175,12 +175,13 @@ object Platform {
                 "ok:"
             }
             // The phone's browser (crates/app/src/phonebrowser.rs): open it, its settings.
-            "browser" -> Browser.call(activity.get() ?: app, a.orEmpty(), b, c)
+            "browser" -> BrowserLink.call(activity.get() ?: app, a.orEmpty(), b, c)
             // No screen and nothing runs any more (MainActivity.onDestroy kept the app for its
             // downloads): the process ends, the running downloads' notifications with it.
             "exit" -> {
                 Notices.clearRunning(app)
                 Transfers.stop(app)
+                BrowserLink.end()
                 Process.killProcess(Process.myPid())
                 "ok:"
             }

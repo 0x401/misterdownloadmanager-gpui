@@ -7311,6 +7311,15 @@
 #. text in phone.rs; text in phonesettings.rs
 #. the phone's Browser page, until the app's own browser comes
 	The browser is coming soon	The browser is coming soon
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar: it had stopped responding, MDM closed it and opened it again at its tabs
+	The browser stopped responding and was opened again.	The browser stopped responding and was opened again.
+#. text in phonebrowser.rs
+#. the phone's browser: the same snackbar, when private tabs were open (they are never saved)
+	The browser stopped responding and was opened again. Its private tabs are closed.	The browser stopped responding and was opened again. Its private tabs are closed.
+#. text in phonebrowser.rs
+#. a message in MDM after its browser stopped responding three times in five minutes; the quoted words are the switch "Draw pages without the graphics chip"
+	The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on "Draw pages without the graphics chip" in the browser's settings.	The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on "Draw pages without the graphics chip" in the browser's settings.
 #. text in settingsnames.rs
 #. Import settings: no profile chosen: the browser's last used one
 	The browser's last used	The browser's last used

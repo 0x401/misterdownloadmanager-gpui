@@ -95,15 +95,16 @@ class MainActivity : GameActivity() {
         keepLaunchScreen()
         // The keystore, alarms, locks and the downloads' service, for the app (libmdm.so).
         Platform.init(this)
-        // The phone's browser's settings, which the app reads (Settings → Browser).
-        Browser.init(this)
+        // The phone's browser, in a process of its own: its settings are read here (Settings → Browser).
+        BrowserLink.init(this)
         // A process that ended (the app relaunched, or ended by Android) left its downloads'
         // notifications behind: this one shows its own.
         Notices.clearRunning(this)
         nativeHost(Platform)
         display()
-        // Started for a link (Share, or one opened with MDM): it goes to the app.
-        links(intent)
+        // Started for a link (Share, or one opened with MDM): it goes to the app. Made again by
+        // Android after it ended this process behind the browser: the page is open there already.
+        links(intent, again = savedInstanceState != null)
         // Android 10 and older write to the Download folder only with storage's permission.
         // Notifications (Android 13 and later) are asked at the first download, where they mean
         // something (askNotifications), never over the first start's page.
@@ -402,7 +403,7 @@ class MainActivity : GameActivity() {
      * `.torrent` file opened or shared (a content: address), copied into the cache, to its Add
      * torrent.
      */
-    private fun links(intent: Intent?) {
+    private fun links(intent: Intent?, again: Boolean = false) {
         // A queue's due notice tapped (Android didn't let MDM start it by itself, #2515): the
         // queue starts, once, as its own Start starts it. Any app may send this intent, so it
         // counts only for the queue whose notice MDM posted, at its time (Alarms.dueQueue).
@@ -435,7 +436,7 @@ class MainActivity : GameActivity() {
                 }
                 // A phone that leaves pages black, acted (DrawFault, a debug build's only).
                 if (it.startsWith("show:browser-fault-")) {
-                    DrawFault.set(it.removePrefix("show:browser-fault-"))
+                    BrowserLink.fault(it.removePrefix("show:browser-fault-"))
                     return
                 }
                 nativeTestDownload(it)
@@ -451,7 +452,7 @@ class MainActivity : GameActivity() {
         if (intent?.getBooleanExtra(Browser.EXTRA_OPEN, false) == true) {
             intent.removeExtra(Browser.EXTRA_OPEN)
             // Where the person was: back as it was, no push.
-            Browser.open(this, intent.getStringExtra(Browser.EXTRA_URL), Motion.SECTION)
+            if (!again) BrowserLink.open(this, intent.getStringExtra(Browser.EXTRA_URL), Motion.SECTION)
             return
         }
         // A download another app hands over (a browser's, with MDM picked as its download app):
@@ -475,7 +476,7 @@ class MainActivity : GameActivity() {
         if (intent?.action == Intent.ACTION_VIEW && intent.type == null &&
             (intent.data?.scheme == "http" || intent.data?.scheme == "https")
         ) {
-            Browser.open(this, intent.dataString, Motion.PUSH)
+            if (!again) BrowserLink.open(this, intent.dataString, Motion.PUSH)
             return
         }
         val file = when (intent?.action) {
@@ -611,14 +612,14 @@ class MainActivity : GameActivity() {
     /**
      * The app's first frame is drawn ([Platform]'s `ready`, and libmdm.so's own report): the
      * launch screen goes, or the error screen it replaced does. Two seconds later, out of the
-     * launch's way, the part of WebView's start that needs no main thread runs in the background
-     * (BrowserStart), so the browser's first page waits less.
+     * launch's way, the browser's process gets ready where the browser is used
+     * ([BrowserLink.prepare]), so its first page waits less.
      */
     fun firstFrame() {
         runOnUiThread {
             Startup.firstFrame()
             findViewById<View>(android.R.id.content)?.invalidate()
-            window.decorView.postDelayed({ BrowserStart.prepare(applicationContext) }, 2000)
+            window.decorView.postDelayed({ BrowserLink.prepare() }, 2000)
         }
     }
 
@@ -658,6 +659,12 @@ class MainActivity : GameActivity() {
         Startup.onStart()
         inFront = true
         nativeVisible(1)
+        if (Platform.ready()) BrowserLink.screenStarted()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Platform.ready()) BrowserLink.inFront(this)
     }
 
     /** In the background: the app's work (queues, a download's end) goes on without a window. */
@@ -699,6 +706,7 @@ class MainActivity : GameActivity() {
             Log.i("mdm", "the activity is relaunched: starting the app again")
             startAgain(null)
         } else {
+            BrowserLink.end()
             Process.killProcess(Process.myPid())
         }
         super.onDestroy()

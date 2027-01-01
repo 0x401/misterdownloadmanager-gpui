@@ -293,7 +293,8 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      * page's cookies and agent with it): null when it went, else why not.
      */
     fun handOver(address: String, userAgent: String?, disposition: String?, mime: String?, length: Long): String? =
-        BrowserNative.nativeDownload(
+        AppLink.send(
+            "download",
             JSONObject()
                 .put("url", address)
                 .put("name", fileName(address, disposition, mime))

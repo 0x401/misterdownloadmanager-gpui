@@ -5494,6 +5494,17 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
         return { at, p: plain(w.spotAt(r, 150, 30, at, 8, 6, { width: vw, height: vh })) };
       };
       const mid = { left: 100, top: 200, right: 820, bottom: 605, width: 720, height: 405 };
+      // #2731: the player extends past both edges of the window. A close button stays in view.
+      const scrolled = { ...mid, top: -100, bottom: 900, height: 1000 };
+      const close = (b) => b.bottom > 8 && b.top < 40 && b.right > 780;
+      const clear = pick({ r: scrolled, control: close });
+      assert.equal(clear.at, corners[0], "the visible top right holds Close, so use the top left");
+      assert.deepEqual(clear.p, { left: 108, top: 8, out: false });
+      const controls = (b) => b.top < 40 || (b.top < 792 && b.bottom > 760 && b.left < 140);
+      const bottom = pick({ r: scrolled, control: controls });
+      assert.equal(bottom.at, corners[2], "both top corners and the visible bottom left hold controls");
+      assert.deepEqual(bottom.p, { left: 662, top: 762, out: false });
+      ok("#2731 video.js: test controls where the button will appear on a partly visible player");
       let got = pick({ r: mid });
       assert.equal(got.at, ltr.HOME, "room above: above the top's end");
       assert.deepEqual(got.p, { left: 670, top: 164, out: true }, "6 px above the player, its end at the player's end: off the picture");

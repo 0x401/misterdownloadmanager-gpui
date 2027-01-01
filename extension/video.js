@@ -2606,12 +2606,7 @@ button:focus-visible { outline: none; }
     const h = pill.offsetHeight || 30;
     const at = dragging ? dragging.at : held && !chosen ? held.at : spot(r, w, h);
     const p = spotAt(r, w, h, at, INSET, GAP, view());
-    const left = p.left;
-    // Over the part of the video on screen: one scrolled half out keeps its button in view.
-    // Outside the player it is where it fits (spotAt).
-    const visTop = Math.max(r.top, 0) + INSET;
-    const visBottom = Math.min(r.bottom, innerHeight) - INSET - h;
-    const top = p.out ? p.top : Math.min(Math.max(p.top, visTop), Math.max(visTop, visBottom));
+    const { left, top } = p;
     root.style.setProperty("transform", `translate(${Math.round(left)}px, ${Math.round(top)}px)`, "important");
     // Its end against the edge it was put at: the right one, or (outside, at the player's left)
     // its own end.
@@ -2754,7 +2749,14 @@ button:focus-visible { outline: none; }
     }
     const roomX = Math.max(0, r.width - w - 2 * inset);
     const roomY = Math.max(0, r.height - h - 2 * inset);
-    return { left: r.left + inset + at.x * roomX, top: r.top + inset + at.y * roomY, out: false };
+    const left = r.left + inset + at.x * roomX;
+    const top = r.top + inset + at.y * roomY;
+    // #2731: test for controls where the button will be drawn, even when the player's
+    // corner has scrolled out of view. The drag guide still follows the whole edge.
+    if (view.height === Infinity) return { left, top, out: false };
+    const first = Math.max(r.top, 0) + inset;
+    const last = Math.max(first, Math.min(r.bottom, view.height) - inset - h);
+    return { left, top: Math.min(Math.max(top, first), last), out: false };
   }
 
   // The spot a drag has the button at (its corner at `left`, `top`): over the player while its

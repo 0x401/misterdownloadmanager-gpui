@@ -207,15 +207,15 @@ pub enum Member {
     /// counts again.
     Stalled,
     Complete,
-    /// Failed `tries` times, last at `at`.
+    /// Failed `tries` times. The next try may start at `retry_at`.
     Failed {
-        at: Instant,
+        retry_at: Instant,
         tries: u32,
     },
 }
 
 /// The ids to start now: in queue order, up to `files_at_once` running at once. Failed files
-/// wait `RETRY_DELAY` and are skipped after `retries` attempts.
+/// wait until their retry time and are skipped after `retries` attempts.
 pub fn to_start(q: &Queue, member: impl Fn(u64) -> Member, now: Instant) -> Vec<u64> {
     let running = q
         .items
@@ -230,9 +230,8 @@ pub fn to_start(q: &Queue, member: impl Fn(u64) -> Member, now: Instant) -> Vec<
         }
         let ready = match member(*id) {
             Member::Waiting => true,
-            Member::Failed { at, tries } => {
-                q.schedule.retries.is_none_or(|max| tries < max)
-                    && now.duration_since(at) >= RETRY_DELAY
+            Member::Failed { retry_at, tries } => {
+                q.schedule.retries.is_none_or(|max| tries < max) && now >= retry_at
             }
             Member::Running | Member::Stalled | Member::Complete | Member::Held => false,
         };
@@ -380,7 +379,12 @@ mod tests {
     #[test]
     fn failed_files_wait_and_respect_the_retry_limit() {
         let t0 = Instant::now();
-        let failed = |tries| move |_| Member::Failed { at: t0, tries };
+        let failed = |tries| {
+            move |_| Member::Failed {
+                retry_at: t0 + RETRY_DELAY,
+                tries,
+            }
+        };
         assert!(
             to_start(&q(1, &[7]), failed(1), t0).is_empty(),
             "30 s delay"
@@ -394,6 +398,20 @@ mod tests {
             !finished(&q(1, &[7]), failed(9)),
             "no limit: keeps retrying"
         );
+    }
+
+    #[test]
+    fn a_video_waiting_longer_does_not_hold_other_downloads() {
+        let now = Instant::now();
+        let q = q(1, &[1, 2]);
+        let retry_at = now + Duration::from_secs(120);
+        let member = |id| Member::Failed {
+            retry_at: if id == 1 { retry_at } else { now + RETRY_DELAY },
+            tries: 1,
+        };
+        assert_eq!(to_start(&q, member, now + RETRY_DELAY), [2]);
+        assert!(!finished(&q, member));
+        assert_eq!(to_start(&q, member, retry_at), [1]);
     }
 
     #[test]

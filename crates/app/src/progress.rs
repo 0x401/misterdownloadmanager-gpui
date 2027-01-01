@@ -2136,6 +2136,10 @@ impl Progress {
             // A video before its first byte: what it does (its page read, its streams chosen),
             // not "Connecting..." over figures that all say 0 (`Item::video_start`).
             Status::Downloading if let Some(starting) = item.video_start() => starting.to_owned(),
+            // The transfer has failed and MDM is checking for a newer helper (#3943).
+            Status::Downloading if let Some(why) = item.checking_video_error() => {
+                crate::i18n::fmt(crate::i18n::t("Error: {error}"), &[("error", &why)])
+            }
             Status::Downloading => {
                 // A video (yt-dlp) has no engine connections: data arriving is the sign.
                 let receiving = snap.is_some_and(|s| {

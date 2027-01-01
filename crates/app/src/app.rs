@@ -2753,7 +2753,7 @@ pub struct App {
     last_layout: Option<list::Layout>,
     /// Main download queue (0), synchronization queue (1).
     queues: Vec<Queue>,
-    /// Failure time and count per download, for queue retries.
+    /// Earliest queue retry time and failure count per download.
     failures: HashMap<u64, (Instant, u32)>,
     /// Sites resting after their bot check refused a download (`crate::sitewait`).
     site_waits: crate::sitewait::SiteWaits,
@@ -14776,9 +14776,8 @@ impl App {
             Status::Complete if i.testing => Member::Running,
             Status::Complete => Member::Complete,
             Status::Error => {
-                let long_ago = now.checked_sub(queue::RETRY_DELAY).unwrap_or(now);
-                let (at, tries) = self.failures.get(&id).copied().unwrap_or((long_ago, 0));
-                Member::Failed { at, tries }
+                let (retry_at, tries) = self.failures.get(&id).copied().unwrap_or((now, 0));
+                Member::Failed { retry_at, tries }
             }
         }
     }
@@ -16178,14 +16177,15 @@ impl App {
             }
         }
         for id in failed {
+            let item = self.items.iter().find(|i| i.id == id);
             let e = self.failures.entry(id).or_insert((now, 0));
-            *e = (now, e.1 + 1);
+            e.1 += 1;
+            // Work out the wait once, not on every pass over the queue (#3943).
+            e.0 = now + item.map_or(queue::RETRY_DELAY, |i| i.queue_retry_delay(e.1));
             // The site's bot check refused it: the whole site rests (`crate::sitewait`), so a
             // queue doesn't go on through that site's other files as fast as they are refused.
-            if let Some(site) = self
-                .items
-                .iter()
-                .find(|i| i.id == id && i.refused_by_site)
+            if let Some(site) = item
+                .filter(|i| i.refused_by_site)
                 .and_then(|i| crate::sitewait::site_of(&i.url))
             {
                 let rest = self.site_waits.refused(&site, now);

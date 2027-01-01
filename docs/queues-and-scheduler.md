@@ -28,7 +28,9 @@ The **Q** column shows which downloads are in a queue. Under **Queues** in the c
 - **Downloads → Start queue** and **Downloads → Stop queue** list them too.
 - Or right-click a queue under **Queues** and choose **Start now** or **Stop**.
 
-A running queue starts its downloads in list order, a few at a time (four by default). When one fails, it moves to the end of the queue and is tried again 30 seconds later. The queue stops when nothing is left to download.
+A running queue starts its downloads in list order, a few at a time (four by default). When one fails, it moves to the end of the queue and is usually tried again 30 seconds later. The queue stops when nothing is left to download.
+
+If a YouTube video fails with an error that suggests yt-dlp may be out of date, the queue waits 2 minutes before trying that video again. Further attempts wait 5 minutes, then 15, then 30 minutes each. Other downloads can start while it waits. The download's log keeps the reason it failed, and the progress window shows it while MDM checks for a newer yt-dlp.
 
 ## The Scheduler window
 

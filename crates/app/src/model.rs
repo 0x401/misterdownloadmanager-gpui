@@ -2479,6 +2479,11 @@ impl Item {
                         },
                         self.url.host_str().unwrap_or("no host"),
                     );
+                    // Keep the same redacted answer in the download's own log, before any
+                    // note about looking for a newer yt-dlp or starting again (#3943).
+                    if self.video.is_some() {
+                        self.note(reason);
+                    }
                 }
                 // A video's streams kept after its merge failed: its own, for Delete.
                 if let Some(Job::Video { job, .. }) = self.live.as_ref().map(|l| &*l.dl)
@@ -2949,6 +2954,41 @@ impl Item {
             Status::Stopped => S::Paused,
             Status::Downloading => S::Downloading,
         }
+    }
+
+    /// The video's own failure, kept in the last snapshot even while a newer yt-dlp
+    /// is looked for and the row's error is put aside (#3943).
+    fn video_failure(&self) -> Option<&str> {
+        self.video.as_ref()?;
+        self.snap
+            .as_ref()
+            .filter(|s| s.state == State::Failed)?
+            .error
+            .as_deref()
+    }
+
+    /// A helper check counts as running for the queue, but has no live connection.
+    /// Once a new job starts its predecessor's answer no longer describes it.
+    pub fn checking_video_error(&self) -> Option<String> {
+        if self.status != Status::Downloading || self.live.is_some() {
+            return None;
+        }
+        self.video_failure().map(without_queries)
+    }
+
+    /// A queue that retries every entry of a YouTube playlist every 30 seconds keeps
+    /// getting the same refusal (#3943). Give just that video progressively more time,
+    /// using the site's usual backoff, for failures that warrant a helper check.
+    pub fn queue_retry_delay(&self, tries: u32) -> std::time::Duration {
+        use mdm_tools::autoupdate::{Tool, outdated};
+        if let Some(why) = self.video_failure()
+            && mdm_tools::youtube::is_youtube(self.url.as_str())
+            && outdated(Tool::YtDlp, why)
+        {
+            let rests = crate::sitewait::RESTS;
+            return rests[(tries.saturating_sub(1) as usize).min(rests.len() - 1)];
+        }
+        crate::queue::RETRY_DELAY
     }
 
     /// "Retrying in 16 s (1 of 3)": a failed download about to start again by itself (#2694),
@@ -3641,6 +3681,41 @@ mod file_address_tests {
             container: Default::default(),
         });
         i
+    }
+
+    /// #3943: while a newer helper is being looked for there is no running job, but
+    /// the failure that prompted the check is still the last snapshot's.
+    #[test]
+    fn a_video_failure_stays_visible_during_the_helper_check() {
+        let mut i = video();
+        i.url = "https://www.youtube.com/watch?v=example".parse().unwrap();
+        let reason = "Requested format is not available: https://media.test/file?private=123";
+        i.snap = Some(tool_snapshot(
+            mdm_tools::video::Progress {
+                state: mdm_tools::video::State::Failed(reason.into()),
+                ..Default::default()
+            },
+            &i.url,
+        ));
+        i.status = Status::Downloading;
+        assert_eq!(
+            i.checking_video_error().as_deref(),
+            Some("Requested format is not available: https://media.test/file?…")
+        );
+        i.status = Status::Stopped;
+        assert_eq!(i.checking_video_error(), None);
+        i.status = Status::Error;
+        assert_eq!(i.queue_retry_delay(1), crate::sitewait::RESTS[0]);
+        assert_eq!(i.queue_retry_delay(2), crate::sitewait::RESTS[1]);
+        assert_eq!(i.queue_retry_delay(100), crate::sitewait::RESTS[3]);
+        i.url = PAGE.parse().unwrap();
+        assert_eq!(i.queue_retry_delay(1), crate::queue::RETRY_DELAY);
+        i.url = "https://youtu.be/example".parse().unwrap();
+        i.snap.as_mut().unwrap().error = Some("Private video".into());
+        assert_eq!(i.queue_retry_delay(1), crate::queue::RETRY_DELAY);
+        i.status = Status::Downloading;
+        i.snap = None;
+        assert_eq!(i.checking_video_error(), None);
     }
 
     /// The engine's view of a video's stream carries its address: the snapshot's (#795).

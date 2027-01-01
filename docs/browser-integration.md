@@ -154,6 +154,11 @@ Socks → Use proxy/socks from a browser's request**, on by default; see
 [Options](options.md#proxy--socks)). Switched off, the extension reads nothing of the browser's
 proxy.
 
+**Mullvad Browser on Linux:** what MDM takes is downloaded by MDM, not by Mullvad Browser. A proxy
+set in that browser isn't used unless the switch above is on, and MDM asks your computer's own DNS,
+so the site can see your own internet address. A VPN for the whole computer covers MDM too. Tor
+Browser is left alone: its downloads stay in it.
+
 - **Firefox** asks you once, at the switch, to allow the extension to read the browser's proxy;
   switching it off takes that permission back. MDM gets the proxy the browser's own request for
   the file took, including the ones a VPN extension picks for each request.

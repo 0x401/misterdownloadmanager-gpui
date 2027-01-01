@@ -52,9 +52,15 @@ fn run(
     caller: &str,
     messages: &[serde_json::Value],
 ) -> (Vec<serde_json::Value>, bool) {
-    let mut child = Command::new(HOST)
-        .arg(caller)
-        .env("MDM_DATA_DIR", dir)
+    talk(
+        Command::new(HOST).arg(caller).env("MDM_DATA_DIR", dir),
+        messages,
+    )
+}
+
+/// [`run`], with the host's environment as `host` has it.
+fn talk(host: &mut Command, messages: &[serde_json::Value]) -> (Vec<serde_json::Value>, bool) {
+    let mut child = host
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -692,4 +698,37 @@ fn explicit_magnet_reaches_app_and_implicit_is_refused() {
     assert_ne!(sent["browser_handoff"], true);
     assert!(app.try_recv().is_err());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// #3398: from Mullvad Browser the open app was taken for closed (`mdm_ipc::restore_env`).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_browser_with_a_home_of_its_own_reaches_the_open_app() {
+    let home = data_dir("own-home", serde_json::json!({}));
+    let data = home.join(".local/share/misterdownloadmanager");
+    std::fs::create_dir_all(&data).unwrap();
+    let app = fake_app(&data, "ok");
+    let mut host = Command::new(HOST);
+    host.arg(CALLER)
+        .env("HOME", "/dev/null")
+        .env("BB_ORIGINAL_HOME", &home)
+        .env_remove("TOR_CONTROL_PASSWD")
+        .env_remove("XDG_DATA_HOME")
+        .env_remove("MDM_DATA_DIR");
+    let (replies, _) = talk(
+        &mut host,
+        &[
+            serde_json::json!({ "url": "https://x.test/a.zip", "filename": "a.zip", "userAgent": UA }),
+        ],
+    );
+    assert_eq!(replies[0]["ok"], true, "{replies:?}");
+    let sent = app.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(sent["url"], "https://x.test/a.zip");
+    // Tor Browser: its files stay with it, in Tor.
+    let (replies, _) = talk(
+        host.env("TOR_CONTROL_PASSWD", ""),
+        &[serde_json::json!({ "recent": {} })],
+    );
+    assert_eq!(replies[0]["appState"], "off", "{replies:?}");
+    let _ = std::fs::remove_dir_all(&home);
 }

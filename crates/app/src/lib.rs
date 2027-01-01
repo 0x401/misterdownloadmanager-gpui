@@ -543,6 +543,8 @@ pub fn can_start_in_tray() -> bool {
 
 /// The desktop program (`main.rs`).
 pub fn main() -> std::process::ExitCode {
+    #[cfg(target_os = "linux")]
+    mdm_ipc::restore_env();
     // Setup's check that MDM can run here (#2544): before anything of the app starts, so it
     // opens no window and never touches the data folder.
     if selfcheck::asked() {

@@ -6642,7 +6642,8 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
         winui::LIGHT_BG(),
         |ui, o| {
             let p = ui.painter().clone();
-            let lines = winui::paragraph(
+            let lines = winui::readable_paragraph_live(
+                ui,
                 &p,
                 o.x + 16.0,
                 o.y + 24.0,
@@ -6650,6 +6651,7 @@ pub fn message(ctx: &egui::Context, id: &str, title: &str, text: &str) -> Outcom
                 winui::LIGHT_TEXT(),
                 o.x + width - 16.0,
                 13.0,
+                ("notice-text", id),
             );
             grow_to(ui.ctx(), id, lines, 1);
             let ok = winui::button_light(
@@ -10840,6 +10842,36 @@ mod tests {
         // The archive back at its place (downloaded again): itself, not the folder.
         std::fs::write(&archive, b"an archive").unwrap();
         assert_eq!(opens_as(&archive), archive, "the archive is there");
+    }
+
+    #[test]
+    fn screen_reader_gets_the_complete_notice() {
+        let ctx = egui::Context::default();
+        let mut defs = egui::FontDefinitions::default();
+        winui::install_fonts(&mut defs, None);
+        ctx.set_fonts(defs);
+        ctx.enable_accesskit();
+        let text = "Could not open the file.\nThe operation was cancelled.";
+        let frame = || {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let _ = message(ui.ctx(), "notice", "Open", text);
+            });
+            out.textures_delta.clear();
+            out
+        };
+        // The embedded window's first pass measures it before it becomes visible.
+        let _ = frame();
+        let tree = frame()
+            .platform_output
+            .accesskit_update
+            .expect("AccessKit is on");
+        let notice = tree
+            .nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| node.label() == Some(text) || node.value() == Some(text))
+            .unwrap_or_else(|| panic!("missing message in {:?}", tree.nodes));
+        assert_eq!(notice.live(), Some(egui::accesskit::Live::Polite));
     }
 
     /// Download complete's time line (#2433): none for a download whose time isn't known, the

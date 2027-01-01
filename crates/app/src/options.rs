@@ -1808,13 +1808,6 @@ impl OptionsDialog {
                 Sense::hover()
             },
         );
-        box_resp.ctx.accesskit_node_builder(box_resp.id, |node| {
-            node.set_role(egui::accesskit::Role::Button);
-            node.set_label(base_hk_label.trim_end_matches(':').trim().to_owned());
-            if !hk_supported {
-                node.set_disabled();
-            }
-        });
         let box_resp = if hk_taken && box_resp.hovered() {
             box_resp.on_hover_text(taken_msg)
         } else {
@@ -1895,6 +1888,18 @@ impl OptionsDialog {
             };
             (crate::i18n::ltr(&shown), ink)
         };
+        // Screen readers announce a button's name on focus. Include exactly what the
+        // box displays, after this frame's keystrokes have been applied (#3950).
+        box_resp.ctx.accesskit_node_builder(box_resp.id, |node| {
+            node.set_role(egui::accesskit::Role::Button);
+            node.set_label(format!("{base_hk_label} {hk_text}"));
+            if hk_taken {
+                node.set_description(taken_msg.to_owned());
+            }
+            if !hk_supported {
+                node.set_disabled();
+            }
+        });
         winui::fit(
             ui,
             &p,
@@ -9372,6 +9377,41 @@ mod tests {
         winui::install_fonts(&mut defs, None);
         ctx.set_fonts(defs);
         ctx
+    }
+
+    #[test]
+    #[cfg(any(windows, target_os = "macos"))]
+    fn screen_reader_gets_the_displayed_shortcut() {
+        use egui::accesskit::Role;
+        let ctx = context();
+        ctx.enable_accesskit();
+        let settings = Settings {
+            show_hide_hotkey: "Ctrl+Alt+K".into(),
+            ..Default::default()
+        };
+        let mut dialog = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            dialog.general(ui, Pos2::ZERO)
+        });
+        out.textures_delta.clear();
+        let tree = out
+            .platform_output
+            .accesskit_update
+            .expect("AccessKit is on");
+        let shortcut = crate::hotkey::Shortcut::parse(&settings.show_hide_hotkey).unwrap();
+        let label = crate::i18n::t("Shortcut to show or hide window:").trim_end_matches(':');
+        let node = tree
+            .nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| {
+                node.role() == Role::Button && node.label().is_some_and(|s| s.contains(label))
+            })
+            .expect("the show or hide shortcut has a button");
+        assert!(
+            node.label().unwrap().contains(&shortcut.display()),
+            "{node:?}"
+        );
     }
 
     /// #1407: the strip is one tab list holding the twelve tabs: the count is the strip's (UI

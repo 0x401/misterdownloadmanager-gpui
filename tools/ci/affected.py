@@ -95,6 +95,9 @@ RULES = [
     # monitor's server, with code for each system.
     Rule("third_party/minidumper/**", crates=("mdm-crash",), flags=("windows", "macos"),
          why="minidumper, patched in: the crash monitor's server"),
+    # crash-handler, patched in the same way: what catches a crash, with code for each system.
+    Rule("third_party/crash-handler/**", crates=("mdm-crash",), flags=("windows", "macos", "android"),
+         why="crash-handler, patched in: what catches a crash"),
     Rule("crates/app/assets/icons/app/mdm-256.png", crates=("mdm-remote",), why="mdm-remote serves it"),
     Rule("crates/app/assets/icons/app/mdm.ico", crates=("mdm-cli", "mdm-mcp", "mdm-nmhost"),
          why="the helper programs' build scripts embed it"),

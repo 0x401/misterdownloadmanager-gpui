@@ -3525,10 +3525,9 @@ impl App {
         let remote = crate::remote::start(&rt, sink.clone(), &settings);
         // The aria2 RPC (#2171): off unless Options → Remote → aria2 RPC... turned it on.
         let aria2_server = aria2::start(&rt, sink, &settings);
-        // Started with the session where a window can't be hidden (Wayland, #226), or again while
-        // it was minimized: minimized.
+        // Started again while it was minimized: minimized.
         if start == crate::Start::Minimized {
-            tracing::info!("started minimized (as it was, or a window can't be hidden here)");
+            tracing::info!("started minimized (as it was)");
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
         let mut app = Self::assemble(
@@ -8905,19 +8904,9 @@ impl App {
         }
     }
 
-    /// The main window into the tray: downloads, queues and schedules go on. On Wayland,
-    /// a desktop with a dock or a task list gets it there instead (`unix::can_hide_main_window`).
+    /// The main window into the tray: downloads, queues and schedules go on. A Wayland window is
+    /// taken off the screen, and mapped again as a new one when it comes back.
     fn hide_to_tray(&mut self, ctx: &egui::Context) {
-        #[cfg(target_os = "linux")]
-        let can_hide = crate::unix::can_hide_main_window();
-        #[cfg(not(target_os = "linux"))]
-        let can_hide = true;
-        if !can_hide {
-            // No window state says "minimized" on Wayland, so the menus close here.
-            self.close_menus(ctx);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-            return;
-        }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         // X11: out of the window list too, when it was minimized (#1255).
         #[cfg(target_os = "linux")]
@@ -9460,8 +9449,8 @@ impl App {
         #[cfg(target_os = "linux")]
         self.remaximize_tick();
         // Options → General → "Minimize to the notification area" (#63): Minimize hides the
-        // window there too, where a tray shows the icon. Wayland can't hide a window: there it
-        // stays minimized, in the dock, as it was.
+        // window there too, where a tray shows the icon. Wayland doesn't say that a window was
+        // minimized: there it stays in the dock, as it was.
         #[cfg(target_os = "linux")]
         let can_hide = !crate::unix::on_wayland();
         #[cfg(not(target_os = "linux"))]

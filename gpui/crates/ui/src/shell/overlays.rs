@@ -587,6 +587,8 @@ pub(crate) struct RefreshDialog {
     pub(crate) file_name: String,
     pub(crate) size: Option<u64>,
     pub(crate) old_url: String,
+    /// Whether the download's own unchanged address may be checked again (#4102).
+    pub(crate) can_recheck: bool,
     pub(crate) page: Option<String>,
     /// The host of the address being checked, as the status line shows it.
     pub(crate) checking: Option<String>,
@@ -5355,6 +5357,7 @@ impl Shell {
             file_name: task.name.clone(),
             size: task.size,
             old_url: task.source.clone(),
+            can_recheck: mdm_core::freshlink::can_recheck(&task),
             page,
             checking: None,
             slot: None,
@@ -5391,15 +5394,15 @@ impl Shell {
     /// Pasted or copied text in the Refresh download address window: checks
     /// it as a candidate address, or says why it isn't one.
     pub(crate) fn take_refresh_text(&mut self, text: &str, cx: &mut Context<Self>) {
-        let Some((id, old)) = self
+        let Some((id, old, can_recheck)) = self
             .surfaces
             .refresh_dialog
             .as_ref()
-            .map(|dialog| (dialog.id, dialog.old_url.clone()))
+            .map(|dialog| (dialog.id, dialog.old_url.clone(), dialog.can_recheck))
         else {
             return;
         };
-        match mdm_core::refresh::check_pasted(text, &old) {
+        match mdm_core::refresh::check_pasted(text, &old, can_recheck) {
             Ok(url) => self.start_refresh_check(id, url, RefreshSource::Clipboard, cx),
             Err(why) => self.note_refresh_error(why, cx),
         }
@@ -5667,7 +5670,13 @@ impl Shell {
             page,
             private: cmd.private,
         };
-        let id = mdm_core::freshlink::waiting_for(&self.tasks, &offer)?;
+        let refreshing = |id: u64| {
+            self.surfaces
+                .refresh_dialog
+                .as_ref()
+                .is_some_and(|dialog| dialog.id == id)
+        };
+        let id = mdm_core::freshlink::waiting_for(&self.tasks, &offer, refreshing)?;
         let source = RefreshSource::Browser(cmd.clone());
         if self
             .surfaces

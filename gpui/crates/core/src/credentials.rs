@@ -44,10 +44,26 @@ fn host_matches(host: &str, pattern: &str) -> bool {
     }
 }
 
+/// What an address's path never has as typed, besides letters beyond ASCII (the URL Standard's
+/// path percent-encode set). Not `%`: a path may be typed encoded already.
+const ENCODED_IN_PATH: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'#')
+    .add(b'<')
+    .add(b'>')
+    .add(b'?')
+    .add(b'^')
+    .add(b'`')
+    .add(b'{')
+    .add(b'}');
+
 /// The Sites Logins entry for `url`: its site/path is a prefix of the address
-/// (without the scheme), on whole path segments. Of several entries that match,
-/// the most specific (longest path) gives the login; the first of those when
-/// they are as long. Upstream's exact rule, so saved logins keep working.
+/// (without the scheme), on whole path segments; `*.` matches subdomains; without
+/// a port it is for every port (#3977). Of several entries that match, one with
+/// the port, then the longest (the most specific), gives the login; the first
+/// of equals in the list order. Upstream's exact rule, so saved logins keep
+/// working.
 pub fn site_login<'a>(logins: &'a [SiteLogin], url: &url::Url) -> Option<&'a SiteLogin> {
     let host = url.host_str()?.to_ascii_lowercase();
     let path = url.path().trim_start_matches('/');
@@ -57,16 +73,24 @@ pub fn site_login<'a>(logins: &'a [SiteLogin], url: &url::Url) -> Option<&'a Sit
             let site = entry.site.trim();
             let site = site.split_once("://").map_or(site, |(_, rest)| rest);
             let (site_host, site_path) = site.split_once('/').unwrap_or((site, ""));
+            let (site_host, port) = mdm_ipc::siterules::name_and_port(site_host)?;
+            let site_host = mdm_ipc::siterules::name_in_address(site_host);
             let site_path = site_path.trim_matches('/');
-            let matched = host_matches(&host, site_host)
+            let site_path =
+                percent_encoding::utf8_percent_encode(site_path, ENCODED_IN_PATH).to_string();
+            let matched = host_matches(&host, &site_host)
+                // A name missing after `*.` is no site, though `evil.example.` ends in it.
+                && site_host.trim() != "*."
+                && (port.is_none() || port == mdm_ipc::siterules::port_of(url))
                 && (site_path.is_empty()
                     || path == site_path
                     || path
-                        .strip_prefix(site_path)
+                        .strip_prefix(&site_path)
                         .is_some_and(|rest| rest.starts_with('/')));
-            matched.then_some((site_path.len(), entry))
+            let rank = (port.is_some(), site_path.len());
+            matched.then_some((rank, entry))
         })
-        .min_by_key(|(len, _)| std::cmp::Reverse(*len))
+        .min_by_key(|(rank, _)| std::cmp::Reverse(*rank))
         .map(|(_, entry)| entry)
 }
 
@@ -182,5 +206,60 @@ mod tests {
         let shown = format!("{account:?}");
         assert!(!shown.contains("SUPERSECRET"));
         assert!(account.account().is_some());
+    }
+
+    /// #3977: a login saved for an address with a port is used for that port
+    /// only; a name typed in its own script and a path with a space work.
+    #[test]
+    fn site_logins_match_ports_and_typed_names() {
+        let login = |site: &str, address: &str| {
+            let logins = vec![SiteLogin { site: site.into(), user: "me".into(), password: "1".into() }];
+            site_login(&logins, &url(address)).is_some()
+        };
+        for (site, address) in [
+            ("192.168.1.20:5001", "https://192.168.1.20:5001/a.zip"),
+            ("nas.local:8080", "http://nas.local:8080/a.zip"),
+            ("NAS.local:8080", "http://nas.local:8080/a.zip"),
+            ("http://nas.local:8080/files", "http://nas.local:8080/files/a.zip"),
+            ("http://nas.local:8080", "https://nas.local:8080/a.zip"),
+            ("nas.local", "http://nas.local:8080/a.zip"),
+            ("nas.local:443", "https://nas.local/a.zip"),
+            ("nas.local:80", "http://nas.local/a.zip"),
+            ("nas.local:21", "ftp://nas.local/a.zip"),
+            ("nas.local:990", "ftps://nas.local/a.zip"),
+            ("nas.local:21", "ftpes://nas.local/a.zip"),
+            ("[::1]:8080", "http://[::1]:8080/a.zip"),
+            ("*.corp.net:8443", "https://dl.corp.net:8443/a.zip"),
+            ("bücher.example", "https://bücher.example/a.zip"),
+            ("BÜCHER.example:8443", "https://bücher.example:8443/a.zip"),
+            ("xn--bcher-kva.example", "https://bücher.example/a.zip"),
+            ("nas.local/My files", "http://nas.local/My files/a.zip"),
+            ("nas.local/Bücher/", "http://nas.local/Bücher/a.zip"),
+        ] {
+            assert!(login(site, address), "missed {site} for {address}");
+        }
+        for (site, address) in [
+            ("192.168.1.20:5001", "https://192.168.1.20:9000/a.zip"),
+            ("nas.local:8080", "http://nas.local/a.zip"),
+            ("nas.local:443", "http://nas.local/a.zip"),
+            ("nas.local:21", "ftps://nas.local/a.zip"),
+            ("nas.local:99999", "http://nas.local/a.zip"),
+            ("nas.local:abc", "http://nas.local/a.zip"),
+            ("*", "http://nas.local/a.zip"),
+            ("*.", "http://evil.example./a.zip"),
+            ("nas.local:8080", "http://evil-nas.local:8080/a.zip"),
+            ("nas.local:8080", "http://nas.local@evil.example:8080/a.zip"),
+            ("nas.local/My files", "http://nas.local/My/a.zip"),
+            ("nas.local/100%", "http://nas.local/100/a.zip"),
+        ] {
+            assert!(!login(site, address), "sent to another server: {site} for {address}");
+        }
+        // A login with the port wins over a bare site with the same path.
+        let logins = vec![
+            SiteLogin { site: "nas.local".into(), user: "any".into(), password: "1".into() },
+            SiteLogin { site: "nas.local:8080".into(), user: "port".into(), password: "2".into() },
+        ];
+        assert_eq!(site_login(&logins, &url("http://nas.local:8080/a")).unwrap().user, "port");
+        assert_eq!(site_login(&logins, &url("http://nas.local:9000/a")).unwrap().user, "any");
     }
 }

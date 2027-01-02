@@ -36,7 +36,9 @@ pub fn parse_candidate_url(text: &str) -> Option<Url> {
 
 /// Validates pasted text in the Refresh download address window: the
 /// candidate address, or the window's own error in the interface's words.
-pub fn check_pasted(text: &str, old: &str) -> Result<Url, String> {
+/// A plain HTTP(S) file download may be checked at its old address again
+/// (#4102): a site can restore the download behind a stable link.
+pub fn check_pasted(text: &str, old: &str, can_recheck: bool) -> Result<Url, String> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Err(t("The clipboard holds no text.").to_owned());
@@ -44,7 +46,7 @@ pub fn check_pasted(text: &str, old: &str) -> Result<Url, String> {
     let Some(url) = parse_candidate_url(trimmed) else {
         return Err(t("The clipboard does not hold a valid download link.").to_owned());
     };
-    if Url::parse(old).ok().as_ref() == Some(&url) {
+    if !can_recheck && Url::parse(old).ok().as_ref() == Some(&url) {
         return Err(t("That is the same address. Get a fresh link from the page.").to_owned());
     }
     Ok(url)
@@ -119,11 +121,13 @@ mod tests {
     #[test]
     fn pasted_text_is_checked_against_the_old_address() {
         let old = "https://dl.example.com/old/pack.zip?sig=expired";
-        assert!(check_pasted("  ", old).unwrap_err().contains("no text"));
-        assert!(check_pasted("not a link", old).is_err());
-        assert!(check_pasted(old, old).is_err());
+        assert!(check_pasted("  ", old, false).unwrap_err().contains("no text"));
+        assert!(check_pasted("not a link", old, false).is_err());
+        assert!(check_pasted(old, old, false).is_err());
+        // #4102: a plain HTTP(S) file may be checked again at its own address.
+        assert_eq!(check_pasted(old, old, true).unwrap().as_str(), old);
         let fresh = "https://cdn.example.com/new/pack.zip?sig=fresh";
-        assert_eq!(check_pasted(fresh, old).unwrap().as_str(), fresh);
+        assert_eq!(check_pasted(fresh, old, false).unwrap().as_str(), fresh);
     }
 
     #[test]

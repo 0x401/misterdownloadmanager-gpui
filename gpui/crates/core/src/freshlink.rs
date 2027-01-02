@@ -98,6 +98,22 @@ pub fn same_file(a: &Offer, b: &Offer) -> bool {
     }
 }
 
+/// Whether a Refresh download address window may check the download's own
+/// unchanged address again (#4102): a plain HTTP(S) file download. A form
+/// needs more than its address, and a video, gallery, torrent or aria2 job
+/// has its own way of refreshing.
+pub fn can_recheck(task: &Task) -> bool {
+    let scheme = Url::parse(&task.source).ok().map(|u| u.scheme().to_owned());
+    task.video_id.is_none()
+        && !task.is_video_group()
+        && task.gallery_id.is_none()
+        && task.torrent_id.is_none()
+        && task.torrent_hash.is_none()
+        && task.aria2_gid.is_none()
+        && task.post.is_none()
+        && matches!(scheme.as_deref(), Some("http" | "https"))
+}
+
 /// How well `task` matches the offer as a download waiting for a new address:
 /// None when it can't be the same file (another name, another size, a private
 /// window's); else 2 for the same name and size, 1 for the same name with a
@@ -113,8 +129,7 @@ fn waiting_match(task: &Task, offer: &Offer, offer_url: &Url) -> Option<u8> {
         && task.torrent_id.is_none()
         && task.aria2_gid.is_none()
         && !task.private
-        && !offer.private
-        && task.source != offer.url;
+        && !offer.private;
     if !waiting {
         return None;
     }
@@ -139,14 +154,28 @@ fn waiting_match(task: &Task, offer: &Offer, offer_url: &Url) -> Option<u8> {
 
 /// The download waiting for a new address that `offer` is for: the best match
 /// (same name and size before the name alone), the newest of equals. None:
-/// the offer is a download of its own (#1744).
-pub fn waiting_for(tasks: &[Task], offer: &Offer) -> Option<u64> {
+/// the offer is a download of its own (#1744). The same address belongs to
+/// the duplicate check unless a Refresh window is open for that row and its
+/// address can be checked again (#4102); that exact row is preferred to
+/// another waiting for a similar file.
+pub fn waiting_for(
+    tasks: &[Task],
+    offer: &Offer,
+    refreshing: impl Fn(u64) -> bool,
+) -> Option<u64> {
     let url = Url::parse(offer.url).ok()?;
     tasks
         .iter()
-        .filter_map(|task| waiting_match(task, offer, &url).map(|m| (m, task.id)))
+        .filter_map(|task| {
+            let confidence = waiting_match(task, offer, &url)?;
+            let same = task.source == offer.url;
+            if same && !(can_recheck(task) && refreshing(task.id)) {
+                return None;
+            }
+            Some((same, confidence, task.id))
+        })
         .max()
-        .map(|(_, id)| id)
+        .map(|(_, _, id)| id)
 }
 
 /// A copied `url` may well be waiting download `task`'s new link (#1744): from
@@ -225,7 +254,7 @@ mod tests {
                 page: Some("https://rapidgator.net/file/6e2d0c8a3a7b4f1e9d5c2b1a0f9e8d7c/a.rar.html"),
                 private: false,
             };
-            assert_eq!(waiting_for(&tasks, &o), Some(1), "{name} {size:?}");
+            assert_eq!(waiting_for(&tasks, &o, |_| false), Some(1), "{name} {size:?}");
         }
         // Another size or name is another file; another site too.
         for (name, size) in [
@@ -240,7 +269,7 @@ mod tests {
                 page: Some("https://rapidgator.net/file/6e2d0c8a3a7b4f1e9d5c2b1a0f9e8d7c/a.rar.html"),
                 private: false,
             };
-            assert_eq!(waiting_for(&tasks, &o), None, "{name} {size:?}");
+            assert_eq!(waiting_for(&tasks, &o, |_| false), None, "{name} {size:?}");
         }
         let other = Offer {
             url: "https://files.example.com/Lab.Archive.part1.rar",
@@ -249,7 +278,7 @@ mod tests {
             page: None,
             private: false,
         };
-        assert_eq!(waiting_for(&tasks, &other), None);
+        assert_eq!(waiting_for(&tasks, &other, |_| false), None);
         // A private window's never takes the row's place.
         let mut private = tasks.clone();
         private[0].private = true;
@@ -260,7 +289,7 @@ mod tests {
             page: None,
             private: false,
         };
-        assert_eq!(waiting_for(&private, &o), None);
+        assert_eq!(waiting_for(&private, &o, |_| false), None);
     }
 
     #[test]
@@ -296,5 +325,45 @@ mod tests {
             &task,
             &Url::parse("https://news.other.test/story.html").unwrap()
         ));
+    }
+
+    /// #4102: a stable address may be checked again from an open Refresh
+    /// window; only an HTTP(S) file download can, and the same row wins over
+    /// another waiting for a similar file.
+    #[test]
+    fn an_open_refresh_window_rechecks_its_own_address() {
+        let mut waiting_task = Task::new(1, "Lab.Archive.part1.rar", "/downloads");
+        waiting_task.source = "https://files.example/dl/pack.rar?sig=old".into();
+        waiting_task.size = Some(3_270_000_000);
+        waiting_task.status = Status::Failed;
+        waiting_task.waits_for_address = true;
+        assert!(can_recheck(&waiting_task));
+
+        let mut form = waiting_task.clone();
+        form.id = 2;
+        form.post = Some("file=7".into());
+        assert!(!can_recheck(&form));
+        let mut video = waiting_task.clone();
+        video.id = 2;
+        video.video_id = Some(7);
+        assert!(!can_recheck(&video));
+
+        let mut other = waiting_task.clone();
+        other.id = 2;
+        other.source = "https://files.example/dl/pack.rar?sig=other".into();
+        let tasks = [waiting_task.clone(), other];
+        let offer = Offer {
+            url: &waiting_task.source,
+            name: "Lab.Archive.part1.rar",
+            size: Some(3_270_000_000),
+            page: None,
+            private: false,
+        };
+        // The same address matches only with a Refresh window open for that row.
+        assert_eq!(waiting_for(&tasks, &offer, |_| false), Some(2));
+        assert_eq!(waiting_for(&tasks, &offer, |id| id == 1), Some(1));
+        // A form is still refused: checking its address with a GET means nothing.
+        let forms = [form];
+        assert_eq!(waiting_for(&forms, &offer, |_| true), None);
     }
 }

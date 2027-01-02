@@ -449,6 +449,10 @@ pub struct Task {
     /// When the row was put in that recycle bin, in Unix seconds (0 = unset).
     #[serde(default)]
     pub trashed_at: u64,
+    /// The current list saved this download running (#3979): the Shell starts
+    /// it again once at startup. Never saved.
+    #[serde(skip)]
+    pub resume_at_start: bool,
 }
 
 impl Task {
@@ -510,6 +514,7 @@ impl Task {
             replace_file: None,
             trashed: false,
             trashed_at: 0,
+            resume_at_start: false,
         }
     }
 

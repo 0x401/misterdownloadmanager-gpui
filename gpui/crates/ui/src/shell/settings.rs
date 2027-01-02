@@ -2886,7 +2886,7 @@ impl Shell {
 
     fn add_debrid_key(&mut self, cx: &mut Context<Self>) {
         use mdm_core::debrid::{Credential, ServiceKind};
-        let service = ServiceKind::ALL[self.debrid_service.min(4)];
+        let service = ServiceKind::ALL[self.debrid_service.min(ServiceKind::ALL.len() - 1)];
         let secret = self.debrid_secret.read(cx).value().to_string();
         let credential = if service.signs_in_with_password() {
             let (user, password) = secret.split_once(':').unwrap_or((&secret, ""));
@@ -2905,7 +2905,7 @@ impl Shell {
 
     fn debrid_by_code(&mut self, cx: &mut Context<Self>) {
         use mdm_core::debrid::ServiceKind;
-        let service = ServiceKind::ALL[self.debrid_service.min(4)];
+        let service = ServiceKind::ALL[self.debrid_service.min(ServiceKind::ALL.len() - 1)];
         if !service.signs_in_by_code() {
             self.debrid_note = tr("This service signs in with its API key.").to_string();
             cx.notify();

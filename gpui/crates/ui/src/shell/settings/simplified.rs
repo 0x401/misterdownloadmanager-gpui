@@ -1660,7 +1660,7 @@ impl Shell {
                     .into_any_element()
             })
             .collect();
-        let service = ServiceKind::ALL[self.debrid_service.min(4)];
+        let service = ServiceKind::ALL[self.debrid_service.min(ServiceKind::ALL.len() - 1)];
         let state = self.debrid_signin.clone().unwrap_or_default();
         let state_text = match &state {
             mdm_core::debrid::SignInState::Idle => String::new(),

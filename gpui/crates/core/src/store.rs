@@ -215,7 +215,7 @@ fn parse_list(bytes: &[u8]) -> Option<ListData> {
     }
 }
 
-fn tasks_from_doc(doc: &Map<String, Value>) -> io::Result<Vec<Task>> {
+fn tasks_from_doc(doc: &Map<String, Value>, resume: bool) -> io::Result<Vec<Task>> {
     let Some(items) = doc.get("items").and_then(Value::as_array) else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -225,7 +225,14 @@ fn tasks_from_doc(doc: &Map<String, Value>) -> io::Result<Vec<Task>> {
     let rows: Vec<Task> = items
         .iter()
         .filter_map(|item| item.as_object())
-        .map(task_of)
+        .map(|item| {
+            let mut row = task_of(item);
+            // #3979: a row the current list saved running starts again at the
+            // next start. A recovered or merged copy may predate a pause, so
+            // its rows keep the flag off.
+            row.resume_at_start = resume && text(item, "status") == "Downloading";
+            row
+        })
         .collect();
     Ok(settle(rows))
 }
@@ -238,9 +245,13 @@ pub fn load_from(file: &Path) -> io::Result<Vec<Task>> {
 
 fn load_from_noted(file: &Path) -> (io::Result<Vec<Task>>, Option<Trouble>) {
     let mut trouble = None;
+    let mut current = false;
     let parsed: Option<ListData> = match std::fs::read(file) {
         Ok(bytes) => match parse_list(&bytes) {
-            Some(list) => Some(list),
+            Some(list) => {
+                current = true;
+                Some(list)
+            }
             None => {
                 let stamp = now_stamp();
                 let aside = aside_path(file, &format!("{stamp}.bak"));
@@ -269,10 +280,12 @@ fn load_from_noted(file: &Path) -> (io::Result<Vec<Task>>, Option<Trouble>) {
         }
     };
     let parsed = restore_newer(file, parsed);
+    // A list brought back from a backup is not the current one (#3979).
+    let resume = current && !restored().lock().unwrap().contains(file);
     let result = match parsed {
         Some(ListData::Doc(doc)) => {
             remember_doc(file, &doc);
-            let rows = tasks_from_doc(&doc);
+            let rows = tasks_from_doc(&doc, resume);
             if restored().lock().unwrap().contains(file) {
                 if let Err(e) = write_doc(file, &doc) {
                     eprintln!("the restored download list could not be saved: {e}");
@@ -794,7 +807,9 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
     let mut item = origin.clone();
     let before = task_of(origin);
 
-    if row.status != before.status {
+    // Compared with the text on disk: an item saved "Downloading" reads as
+    // paused here, so pausing it again must still write "Stopped" (#3979).
+    if status_text(row.status) != text(origin, "status") {
         item.insert("status".into(), Value::from(status_text(row.status)));
     }
     if row.done != before.done {
@@ -1674,4 +1689,51 @@ mod tests {
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 
+
+    /// #3979: only rows the current list saved running are marked to continue
+    /// at the next start; a paused row isn't, and the mark never reaches disk.
+    #[test]
+    fn a_row_saved_running_continues_at_the_next_start() {
+        let file = temp("resume");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let mut doc: Value = serde_json::from_str(ORIGINAL).unwrap();
+        doc["items"][0]["status"] = Value::from("Downloading");
+        std::fs::write(&file, doc.to_string()).unwrap();
+
+        let rows = load_from(&file).unwrap();
+        assert_eq!(rows[0].status, Status::Paused);
+        assert!(rows[0].resume_at_start);
+        assert!(!rows[1].resume_at_start, "a completed row is not started");
+
+        // Saving the list doesn't write the one-time mark: the next start
+        // reads the row's still-paused status.
+        let mut rows = rows;
+        rows[0].status = Status::Paused;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert!(doc["items"][0].get("resume_at_start").is_none());
+        assert_eq!(doc["items"][0]["status"], "Stopped");
+        assert!(!load_from(&file).unwrap()[0].resume_at_start);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    /// #3979: a list brought back from a backup may predate a pause, so its
+    /// rows are not started by themselves.
+    #[test]
+    fn a_recovered_list_does_not_start_its_rows() {
+        let file = temp("resume-recovered");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let mut doc: Value = serde_json::from_str(ORIGINAL).unwrap();
+        doc["items"][0]["status"] = Value::from("Downloading");
+        std::fs::write(backup_path(&file), doc.to_string()).unwrap();
+        std::fs::write(&file, "{ not json").unwrap();
+
+        let (rows, trouble) = load_from_noted(&file);
+        let rows = rows.unwrap();
+        assert!(trouble.is_some());
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].status, Status::Paused);
+        assert!(!rows[0].resume_at_start);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
 }

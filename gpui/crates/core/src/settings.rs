@@ -1656,6 +1656,62 @@ pub fn engine_proxy(p: &ProxySettings) -> mdm_engine::Proxy {
     }
 }
 
+/// The proxy for a download whose browser context carries `url` (#42): the
+/// browser's own proxy. When it is the very same proxy as Options' manual one,
+/// that choice's login is kept (#3996): browsers send a proxy's address
+/// without its login.
+pub fn browser_proxy(settings: &Settings, url: &str) -> ProxySettings {
+    if let Some(same) = matching_manual_proxy(settings, url) {
+        return same;
+    }
+    ProxySettings {
+        mode: ProxyMode::Manual,
+        url: url.to_owned(),
+        http: true,
+        https: true,
+        ..Default::default()
+    }
+}
+
+/// Options' manual proxy when it is the proxy `browser_url` names: same
+/// scheme, host and port, no path or login in either. Compared as parsed
+/// addresses; the address from Options is used throughout.
+fn matching_manual_proxy(settings: &Settings, browser_url: &str) -> Option<ProxySettings> {
+    let manual = &settings.proxy;
+    if manual.mode != ProxyMode::Manual || manual.user.is_empty() {
+        return None;
+    }
+    let browser = url::Url::parse(browser_url).ok()?;
+    let ours = url::Url::parse(&manual.url).ok()?;
+    // A SOCKS host is opaque to Url, so its DNS name may keep mixed case.
+    let bare = |u: &url::Url| {
+        u.username().is_empty()
+            && u.password().is_none()
+            && matches!(u.path(), "" | "/")
+            && u.query().is_none()
+            && u.fragment().is_none()
+    };
+    if !bare(&ours)
+        || !bare(&browser)
+        || ours.scheme() != browser.scheme()
+        || ours.port_or_known_default() != browser.port_or_known_default()
+        || !ours
+            .host_str()?
+            .eq_ignore_ascii_case(browser.host_str()?)
+    {
+        return None;
+    }
+    Some(ProxySettings {
+        mode: ProxyMode::Manual,
+        url: manual.url.clone(),
+        user: manual.user.clone(),
+        password: manual.password.clone(),
+        http: true,
+        https: true,
+        script: String::new(),
+    })
+}
+
 /// Keep yt-dlp on the same proxy as MDM's downloads. The stock app shares
 /// this with its helpers on every settings tick; without it a video look-up,
 /// a playlist listing or a fresh yt-dlp run goes straight to the network even
@@ -2410,10 +2466,43 @@ mod tests {
 
 #[cfg(test)]
 mod default_choices_tests {
-    use super::Settings;
+    use super::{ProxyMode, Settings, browser_proxy};
 
     #[test]
     fn new_installs_do_not_start_downloads_behind_the_dialog() {
         assert!(!Settings::default().start_immediately);
+    }
+
+    /// #3996: the browser sends a proxy's address without its login; Options'
+    /// manual login is used for that very proxy, never for another.
+    #[test]
+    fn browser_proxy_keeps_the_matching_manual_login() {
+        let mut settings = Settings::default();
+        settings.proxy.mode = ProxyMode::Manual;
+        settings.proxy.url = "http://proxy.test:8080".into();
+        settings.proxy.user = "me".into();
+        settings.proxy.password = "secret".into();
+        settings.proxy.https = false;
+        let same = browser_proxy(&settings, "http://PROXY.test:8080/");
+        assert_eq!(same.mode, ProxyMode::Manual);
+        assert_eq!(same.url, "http://proxy.test:8080");
+        assert_eq!(same.user, "me");
+        assert_eq!(same.password, "secret");
+        assert!(same.http && same.https, "the browser chose this route for the request");
+        // Another port, host, scheme or a path is another proxy: no login.
+        for other in [
+            "http://proxy.test:8081",
+            "http://other.test:8080",
+            "socks5h://proxy.test:8080",
+            "http://proxy.test:8080/path",
+        ] {
+            let got = browser_proxy(&settings, other);
+            assert_eq!(got.url, other, "{other}");
+            assert!(got.user.is_empty() && got.password.is_empty(), "{other}");
+        }
+        // A manual proxy without a login changes nothing.
+        settings.proxy.user.clear();
+        let plain = browser_proxy(&settings, "http://proxy.test:8080");
+        assert!(plain.user.is_empty());
     }
 }

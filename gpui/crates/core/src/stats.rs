@@ -105,7 +105,7 @@ impl Entry {
             Kind::Video
         } else if task.gallery_id.is_some() {
             Kind::Gallery
-        } else if task.source.starts_with("ftp://") || task.source.starts_with("ftps://") {
+        } else if url::Url::parse(&task.source).is_ok_and(|url| mdm_engine::ftp::is_ftp(&url)) {
             Kind::Ftp
         } else {
             Kind::File
@@ -659,5 +659,19 @@ mod tests {
         assert_eq!(reason_of(Some("No space left on the disk")), "disk");
         assert_eq!(reason_of(None), "other");
         assert!(reason_text("http-503").contains("503"));
+    }
+
+    /// #3923: a download over FTP counts as FTP however its connection is secured.
+    #[test]
+    fn every_ftp_address_counts_as_ftp() {
+        let kind = |url: &str| {
+            let mut task = Task::new(1, "a.iso", "/tmp");
+            task.source = url.to_owned();
+            Entry::of(&task, Outcome::Finished, 0).kind
+        };
+        for scheme in ["ftp", "ftps", "ftpes"] {
+            assert_eq!(kind(&format!("{scheme}://example.org/a.iso")), Kind::Ftp);
+        }
+        assert_eq!(kind("https://example.org/a.iso"), Kind::File);
     }
 }

@@ -183,6 +183,16 @@ impl Shell {
         let to = (from + by).clamp(0, last as isize) as usize;
         self.move_to(to, range, cx);
     }
+    /// Page Up / Page Down: one screenful of rows at a time (#3922).
+    pub(crate) fn page_step(&mut self, pages: isize, range: bool, cx: &mut Context<Self>) {
+        let row_h = layout::TASK_ROW_H.as_f32().max(1.0);
+        let rows = self
+            .list_bounds
+            .get()
+            .map_or(8.0, |bounds| bounds.size.height.as_f32() / row_h);
+        let page = rows.floor().max(1.0) as isize;
+        self.step(pages * page, range, cx);
+    }
     pub(crate) fn move_to(&mut self, to: usize, range: bool, cx: &mut Context<Self>) {
         if self.tasks.is_empty() {
             return;
@@ -353,6 +363,33 @@ impl Shell {
             }
         }
         cx.notify();
+    }
+    /// #3979: a download or torrent the current list saved running continues
+    /// when MDM opens again. A row paused by hand was saved stopped, so it
+    /// stays; a video, gallery or aria2 row has its own way back.
+    pub(crate) fn resume_interrupted(&mut self, cx: &mut Context<Self>) {
+        let mut start = Vec::new();
+        for (at, task) in self.tasks.iter_mut().enumerate() {
+            if !std::mem::take(&mut task.resume_at_start) {
+                continue;
+            }
+            if task.trashed
+                || task.waits_for_address
+                || task.video_id.is_some()
+                || task.is_video_group()
+                || task.gallery_id.is_some()
+                || task.aria2_gid.is_some()
+            {
+                continue;
+            }
+            if task.torrent_hash.is_none() && task.source.is_empty() {
+                continue;
+            }
+            start.push(at);
+        }
+        for at in start {
+            self.start_at(at, cx);
+        }
     }
     /// Starts the row at `at`: continues it from its resume state when there is
     /// one, else puts it back in the queue to start from the beginning. Whether
@@ -1132,6 +1169,8 @@ impl Shell {
             }
             ("up", _) => self.step(-1, shift, cx),
             ("down", _) => self.step(1, shift, cx),
+            ("pageup", _) => self.page_step(-1, shift, cx),
+            ("pagedown", _) => self.page_step(1, shift, cx),
             ("home", _) => self.move_to(0, shift, cx),
             ("end", _) => {
                 let last = self.tasks.len().saturating_sub(1);
@@ -1627,13 +1666,9 @@ impl Shell {
             return proxy;
         }
         match (&task.proxy, &task.proxy_pac) {
-            (Some(url), _) if !url.is_empty() => mdm_core::settings::ProxySettings {
-                mode: ProxyMode::Manual,
-                url: url.clone(),
-                http: true,
-                https: true,
-                ..Default::default()
-            },
+            (Some(url), _) if !url.is_empty() => {
+                mdm_core::settings::browser_proxy(settings, url)
+            }
             (_, Some(pac)) if !pac.is_empty() => mdm_core::settings::ProxySettings {
                 mode: ProxyMode::Pac,
                 script: pac.clone(),

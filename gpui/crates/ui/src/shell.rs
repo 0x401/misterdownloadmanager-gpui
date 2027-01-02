@@ -534,6 +534,9 @@ pub struct Shell {
     pub(crate) torrent_watch: mdm_core::torrentwatch::Watch,
     /// The start check (#2544) runs once per window, beside the window's thread.
     pub(crate) start_check_started: bool,
+    /// Downloads the current list saved running (#3979) are started at the
+    /// first tick, once the torrent session and the queue are ready.
+    pub(crate) resume_pending: bool,
     /// Its files being looked up to add without asking.
     pub(crate) watch_probes: Vec<(std::path::PathBuf, mdm_core::torrent::Probe)>,
     pub(crate) torrent_ratio: Entity<InputState>,
@@ -1687,6 +1690,7 @@ impl Shell {
             torrent_watch: Default::default(),
             watch_probes: Vec::new(),
             start_check_started: false,
+            resume_pending: true,
             torrent_ratio,
             torrent_blocklist,
             torrent_port,
@@ -1935,6 +1939,10 @@ impl Shell {
                         }
                         shell.poll_debrid(cx);
                         shell.poll_sends();
+                        if shell.resume_pending {
+                            shell.resume_pending = false;
+                            shell.resume_interrupted(cx);
+                        }
                         shell.poll_jobs(window, cx);
                         shell.poll_refresh_dialog(window, cx);
                         // A download that failed for a reason that may pass
@@ -2279,7 +2287,7 @@ impl Shell {
                     {
                         let id = self.settings.next_debrid_id();
                         let service =
-                            mdm_core::debrid::ServiceKind::ALL[self.debrid_service.min(4)];
+                            mdm_core::debrid::ServiceKind::ALL[self.debrid_service.min(mdm_core::debrid::ServiceKind::ALL.len() - 1)];
                         self.settings
                             .debrid_accounts
                             .push(mdm_core::credentials::DebridAccount {

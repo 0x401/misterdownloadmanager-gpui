@@ -564,7 +564,7 @@ pub(crate) fn read_clipboard() -> Option<String> {
 /// Does this look like something the engine can fetch?
 pub(crate) fn looks_like_link(text: &str) -> bool {
     let text = text.trim();
-    ["http://", "https://", "ftp://", "ftps://", "magnet:"]
+    ["http://", "https://", "ftp://", "ftps://", "ftpes://", "magnet:"]
         .iter()
         .any(|scheme| text.starts_with(scheme))
 }

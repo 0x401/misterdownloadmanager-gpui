@@ -178,7 +178,7 @@ impl Shell {
     }
     /// The keyboard moved `by` rows. Shift takes the range, as every list does.
     pub(crate) fn step(&mut self, by: isize, range: bool, cx: &mut Context<Self>) {
-        let last = self.tasks.len().saturating_sub(1);
+        let last = self.row_ids().len().saturating_sub(1);
         let from = self.focus_index() as isize;
         let to = (from + by).clamp(0, last as isize) as usize;
         self.move_to(to, range, cx);
@@ -194,15 +194,20 @@ impl Shell {
         self.step(pages * page, range, cx);
     }
     pub(crate) fn move_to(&mut self, to: usize, range: bool, cx: &mut Context<Self>) {
-        if self.tasks.is_empty() {
+        let rows = self.row_ids().len();
+        if rows == 0 {
             return;
         }
+        let to = to.min(rows - 1);
         let pick = if range {
             Pick::Range { to, add: false }
         } else {
             Pick::Only(to)
         };
         self.select(pick, cx);
+        // The visible list is virtual: a page or the end key can move the
+        // focus past the rows on screen, so bring the chosen row into view.
+        self.list_scroll.scroll_to_item(to, ScrollStrategy::Nearest);
     }
     /// Space: starts or stops what is selected — one row, or all of them.
     pub(crate) fn toggle_selected(&mut self, cx: &mut Context<Self>) {

@@ -3,13 +3,19 @@
 use std::panic::Location;
 
 use gpui_kit::base::{
-    InteractiveElementExt as _, ScrollBounce, Scrollbar, ScrollbarAxis, StyledExt as _,
+    InteractiveElementExt as _, ScrollBounce, Scrollbar, ScrollbarAxis, ScrollbarHandle,
+    ScrollbarMode, StyledExt as _,
 };
 use gpui_kit::*;
 
 /// Paints the base vertical scrollbar over a `relative()` parent that holds
 /// the scrolling element. The parent must be the scroll area's visual bounds.
-pub(crate) fn scrollbar_overlay(id: impl Into<ElementId>, handle: &ScrollHandle) -> AnyElement {
+/// Works for any gpui-base scroll handle, including a `uniform_list`'s
+/// `UniformListScrollHandle`.
+pub(crate) fn scrollbar_overlay<H: ScrollbarHandle + Clone>(
+    id: impl Into<ElementId>,
+    handle: &H,
+) -> AnyElement {
     div()
         .absolute()
         .inset_0()
@@ -17,6 +23,27 @@ pub(crate) fn scrollbar_overlay(id: impl Into<ElementId>, handle: &ScrollHandle)
             Scrollbar::new(handle)
                 .id(id)
                 .axis(ScrollbarAxis::Vertical)
+                .styles(|s| s.thumb(|t| t.radius(px(8.))))
+                .viewport_from_layout(),
+        )
+        .into_any_element()
+}
+
+/// Like [`scrollbar_overlay`], but keeps the scrollbar visible whenever the
+/// content overflows instead of fading out after scrolling: the download
+/// list's own scrollbar.
+pub(crate) fn scrollbar_always_overlay<H: ScrollbarHandle + Clone>(
+    id: impl Into<ElementId>,
+    handle: &H,
+) -> AnyElement {
+    div()
+        .absolute()
+        .inset_0()
+        .child(
+            Scrollbar::new(handle)
+                .id(id)
+                .axis(ScrollbarAxis::Vertical)
+                .mode(ScrollbarMode::Always)
                 .styles(|s| s.thumb(|t| t.radius(px(8.))))
                 .viewport_from_layout(),
         )

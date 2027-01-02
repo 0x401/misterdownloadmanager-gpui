@@ -207,6 +207,11 @@ pub struct Settings {
     /// finished torrent that only shares doesn't keep it open. Off.
     #[serde(default)]
     pub exit_when_all_done: bool,
+    /// Options → Downloads: continue downloads and torrents that were running
+    /// when MDM last closed (#3979). Off by default: rows saved running come
+    /// back paused until this is turned on.
+    #[serde(default)]
+    pub resume_running_on_start: bool,
     /// What to do when a download's address is already listed: 0 ask, 1 add
     /// with a numbered name, 2 overwrite, 3 use the one already there.
     #[serde(default)]
@@ -796,6 +801,7 @@ impl Default for Settings {
             ignore_mtime: false,
             retry_failed: 0,
             exit_when_all_done: false,
+            resume_running_on_start: false,
             duplicate_action: 0,
             user_agent: String::new(),
             sounds: default_sounds(),
@@ -1887,6 +1893,7 @@ mod tests {
             aria2_network: true,
             aria2_pages: true,
             aria2_token: "0123456789abcdef".into(),
+            resume_running_on_start: true,
             lang: Some("zh-hans".into()),
         };
         save_to(&file, &settings).expect("saved");
@@ -2471,6 +2478,11 @@ mod default_choices_tests {
     #[test]
     fn new_installs_do_not_start_downloads_behind_the_dialog() {
         assert!(!Settings::default().start_immediately);
+    }
+
+    #[test]
+    fn resuming_running_downloads_at_start_is_off_by_default() {
+        assert!(!Settings::default().resume_running_on_start);
     }
 
     /// #3996: the browser sends a proxy's address without its login; Options'

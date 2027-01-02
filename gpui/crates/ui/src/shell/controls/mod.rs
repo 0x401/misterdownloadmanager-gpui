@@ -35,7 +35,7 @@ pub(crate) use menu::{
     menu_row, menu_separator, place_menu,
 };
 pub(crate) use pill::{pill_button, pill_danger_button};
-pub(crate) use scroll::{ScrollableElement, scrollbar_overlay};
+pub(crate) use scroll::{ScrollableElement, scrollbar_always_overlay, scrollbar_overlay};
 pub(crate) use text::max_text_width;
 pub(crate) use toast::toast_card;
 pub(crate) use tooltip::{HoverTip, tooltip_overlay};

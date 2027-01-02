@@ -200,7 +200,7 @@ pub(crate) fn marquee_canvas(
                     return;
                 }
                 // Leave the overlay scrollbar strip alone.
-                if event.position.x > bounds.right() - px(14.) {
+                if event.position.x > bounds.right() - px(16.) {
                     return;
                 }
                 down_shell.update(cx, |shell, _cx| {

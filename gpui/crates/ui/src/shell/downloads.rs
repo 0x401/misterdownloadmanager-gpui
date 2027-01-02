@@ -370,12 +370,15 @@ impl Shell {
         cx.notify();
     }
     /// #3979: a download or torrent the current list saved running continues
-    /// when MDM opens again. A row paused by hand was saved stopped, so it
-    /// stays; a video, gallery or aria2 row has its own way back.
+    /// when MDM opens again, only when Options → Downloads turns this on
+    /// (`resume_running_on_start`, off by default). A row paused by hand was
+    /// saved stopped, so it stays; a video, gallery or aria2 row has its own
+    /// way back. The one-time flag is cleared either way.
     pub(crate) fn resume_interrupted(&mut self, cx: &mut Context<Self>) {
+        let enabled = self.settings.resume_running_on_start;
         let mut start = Vec::new();
         for (at, task) in self.tasks.iter_mut().enumerate() {
-            if !std::mem::take(&mut task.resume_at_start) {
+            if !std::mem::take(&mut task.resume_at_start) || !enabled {
                 continue;
             }
             if task.trashed
@@ -3944,6 +3947,7 @@ impl Shell {
             None
         };
         let on_key = cx.listener(Self::on_key);
+        let has_rows = !visible.is_empty();
         let list = list::element(
             cx.entity(),
             visible,
@@ -4015,6 +4019,12 @@ impl Shell {
                     )
                     .child(list)
                     .child(div().absolute().inset_0().child(marquee))
+                    .when(has_rows, |this| {
+                        this.child(scrollbar_always_overlay(
+                            "download-list-scrollbar",
+                            &self.list_scroll,
+                        ))
+                    })
             })
             .child(tools)
             .when_some(sort_menu, |this, menu| this.child(menu))

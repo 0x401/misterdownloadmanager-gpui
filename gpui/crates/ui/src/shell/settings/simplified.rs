@@ -973,6 +973,13 @@ impl Shell {
             self.settings.exit_when_all_done,
             |this, on| this.settings.exit_when_all_done = on,
         );
+        let resume_running = check_row(
+            cx,
+            "simple-resume-running-on-start",
+            tr("Continue downloads and torrents that were running when MDM closed"),
+            self.settings.resume_running_on_start,
+            |this, on| this.settings.resume_running_on_start = on,
+        );
         let chapters = check_row(
             cx,
             "simple-video-chapters",
@@ -1260,6 +1267,7 @@ impl Shell {
                     start_immediately,
                     ignore_mtime,
                     exit_when_done,
+                    resume_running,
                     chapters,
                     split_chapters,
                     field_block(
